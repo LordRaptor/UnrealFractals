@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A current, reproducible Gradle build with a GUI-free `core`, a JavaFX `app` that opens a window, and a working benchmark setup.
+**Goal:** A current, reproducible Gradle build with a GUI-free `core`, a JavaFX `app` that opens a window, a working benchmark setup, and CI on GitHub.
 
 **Architecture:** Two Gradle subprojects, `core` and `app`, where `app` depends on `core`. Settings common to both live in the root `build.gradle`. Existing sources move to `core` with unchanged packages.
 
@@ -10,13 +10,15 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-23-fractal-explorer-design.md`, sections 3 and 9. This is task 1 of `docs/roadmap.md`.
 
+**Order:** Tasks 1 to 5, in sequence.
+
 ## Global Constraints
 
 - Java 25 through a Gradle toolchain; Gradle 9.9.4.
 - JavaFX 25.0.5 with plugin `org.openjfx.javafxplugin` 0.1.0; JUnit 6.1.3 plus `junit-platform-launcher`; JMH 1.37 with plugin `me.champeau.jmh` 0.7.4.
 - Guava and commons-math3 are removed. Gson is not added until a task needs it.
 - `core` must not depend on JavaFX. Base package: `lu.unreal.newtonfractals`.
-- Never use git worktrees. Work on branch `project-setup` in the current directory. Do not push.
+- Never use git worktrees. Work on branch `project-setup` in the current directory. Push only as described in Task 5.
 - End every commit message with `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`.
 - This task fixes no math or formatting bugs. Those belong to roadmap tasks 2 and 5.
 
@@ -31,6 +33,7 @@
 ## Files after this plan
 
     .gitattributes, .gitignore, README.md
+    .github/workflows/build.yml
     settings.gradle                 includes core and app
     build.gradle                    group, version, repositories, toolchain, encoding, JUnit
     gradle/wrapper/...              now tracked
@@ -153,7 +156,7 @@
 
 **Files:**
 - Create: `app/build.gradle`, `README.md`, and the two `ExplorerApp` files listed above
-- Modify: `settings.gradle`, `docs/roadmap.md`
+- Modify: `settings.gradle`
 
 **Interfaces:**
 - Consumes: project `:core`.
@@ -186,4 +189,67 @@
 
 - [ ] **Step 5: Open the window** with `./gradlew :app:run`. Expected: an empty window titled `Fractal Explorer`, no errors or native-access warnings in the console, and the command ends when the window is closed. Ask the user to confirm what they see.
 
-- [ ] **Step 6: Write `README.md`, update the roadmap, commit.** The README says what the project is, that JDK 25 is required, how to build, run and benchmark (`./gradlew build`, `:app:run`, `:core:jmh`), what `core` and `app` contain, and links the design and roadmap. Set roadmap task 1 to `Done`. Commit as `Add JavaFX app skeleton and README`. Then clone the repository into a new directory whose name contains a space, inside the session's scratchpad, and run `./gradlew build` there. Expected: PASS.
+- [ ] **Step 6: Write `README.md`, update the roadmap, commit.** The README says what the project is, that JDK 25 is required, how to build, run and benchmark (`./gradlew build`, `:app:run`, `:core:jmh`), what `core` and `app` contain, and links the design and roadmap. Commit as `Add JavaFX app skeleton and README`. Then clone the repository into a new directory whose name contains a space, inside the session's scratchpad, and run `./gradlew build` there. Expected: PASS.
+
+---
+
+### Task 5: Continuous integration on GitHub
+
+**Files:**
+- Create: `.github/workflows/build.yml`
+- Modify: `README.md`, `docs/roadmap.md`
+
+**Interfaces:**
+- Consumes: `./gradlew build` and `./gradlew :core:build`.
+- Produces: a `Build` workflow with the jobs `windows` and `core-linux`.
+
+- [ ] **Step 1: Create the workflow.** Linux builds only `core`, because the `app` test needs a display. That job also proves that `gradlew` is executable after a checkout.
+
+  ```yaml
+  name: Build
+  on:
+    push:
+      branches: [master]
+    pull_request:
+  permissions:
+    contents: read
+  concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+  jobs:
+    windows:
+      runs-on: windows-latest
+      timeout-minutes: 20
+      steps:
+        - uses: actions/checkout@v7
+        - uses: actions/setup-java@v6
+          with:
+            distribution: temurin
+            java-version: '25'
+        - uses: gradle/actions/setup-gradle@v6
+        - run: ./gradlew build
+        - uses: actions/upload-artifact@v7
+          if: failure()
+          with:
+            name: test-reports
+            path: '**/build/reports/tests/'
+    core-linux:
+      runs-on: ubuntu-latest
+      timeout-minutes: 20
+      steps:
+        - uses: actions/checkout@v7
+        - uses: actions/setup-java@v6
+          with:
+            distribution: temurin
+            java-version: '25'
+        - uses: gradle/actions/setup-gradle@v6
+        - run: ./gradlew :core:build
+  ```
+
+- [ ] **Step 2: Add the build badge** for `LordRaptor/newton-fractals` to the top of the README, and commit as `Add GitHub Actions build`.
+
+- [ ] **Step 3: Ask the user** before pushing `project-setup` and opening a pull request against `master`. The workflow only runs once it is on GitHub.
+
+- [ ] **Step 4: After approval, push and open the pull request,** then follow it with `gh pr checks --watch`. Expected: both jobs pass. If the JavaFX toolkit cannot start on the Windows runner, do not skip the test silently: report it to the user with the log.
+
+- [ ] **Step 5: Set roadmap task 1 to `Done`,** commit as `Mark project setup as done`, and push. Leave merging to the user.

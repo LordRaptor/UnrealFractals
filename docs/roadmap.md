@@ -23,8 +23,9 @@ exploring.** After task 9 the first version is complete.
 
 ## 1. Project setup
 **Scope:** `core` and `app` subprojects, the versions in design section 3, committed Gradle wrapper, removal of unused
-dependencies, existing code and tests moved to `core`, an empty JavaFX window, README.
-**Done when:** a fresh clone builds and tests with `gradlew build`, and `gradlew :app:run` opens a window.
+dependencies, existing code and tests moved to `core`, benchmark setup, an empty JavaFX window, README, GitHub Actions CI.
+**Done when:** a fresh clone builds and tests with `gradlew build`, `gradlew :app:run` opens a window, and CI passes
+on GitHub.
 
 ## 2. Newton kernel and benchmarks
 **Scope:** design section 5 except coloring: three A loops, stopping rules, channels, a reference implementation for
@@ -39,13 +40,14 @@ fine passes, failure reporting. Uses a trivial test fractal.
 **Done when:** the engine tests in design section 8 pass and nothing in the engine refers to Newton.
 
 ## 4. Explorer: preview and navigation
-**Scope:** live preview of a fixed Newton scene with one simple coloring; wheel zoom, rectangle zoom, pan, reset, window
-resizing, status bar, zoom limit.
+**Scope:** live preview of a fixed Newton scene with one simple coloring; wheel zoom, rectangle zoom, pan, reset, numeric
+viewport fields, fixed or window aspect ratio, window resizing, status bar, zoom limit, preview quality settings including
+supersampling.
 **Done when:** navigation stays responsive during calculation, and measured speed is recorded against the targets.
 
 ## 5. Explorer: roots, A and sidebar
-**Scope:** add, drag, select and delete roots; numeric editing; the polynomial display; A controls and hint; iteration
-limit and epsilon; undo and redo; saving and opening scenes.
+**Scope:** add, drag, select and delete roots; numeric editing; the polynomial display; A controls and hint; epsilon; final quality settings and the preview-at-final-quality switch;
+undo and redo; saving and opening scenes.
 **Done when:** a fractal can be designed, saved and reopened with an identical result.
 
 ## 6. Coloring
@@ -67,7 +69,7 @@ with one or more color models. No GUI.
 **Done when:** a print-size render exports with memory use that does not grow with image height.
 
 ## 9. Export in the app
-**Scope:** export dialog with size, cm/DPI, frame preview and disk estimate; progress, pause and cancel; opening
+**Scope:** export dialog with size, cm/DPI, viewport frame and disk estimate; progress, pause and cancel; opening
 existing renders to continue or recolor; packaging the app as a Windows application image.
 **Done when:** the whole path works from exploring to a finished PNG, including closing the app mid-export and
 continuing later.

@@ -58,6 +58,10 @@ Base package stays `lu.unreal.newtonfractals` **(call)**, with `engine`, `storag
 If a plugin turns out not to work with this Gradle version, the builder may replace it or configure the task by hand.
 The Gradle wrapper files are currently git-ignored and must be committed, so that a fresh clone builds. Add a README.
 
+**Continuous integration:** GitHub Actions runs on every push to `master` and every pull request. It does a full build on
+Windows, the platform the app is used on, and builds `core` on Linux as a portability check. Benchmarks do not run
+there, since shared machines give unreliable timings.
+
 ## 4. Render system
 
 ### Data flow
@@ -99,7 +103,16 @@ between threads; any scratch memory belongs to the call.
 - One stored render can be exported with several models, each to its own PNG, from the same tiles.
 
 ### Viewport
-- Center (two doubles) and complex units per pixel. Pixels are square.
+The viewport is the region of the complex plane being looked at. **It is the single source for both the preview and the
+final image:** zooming and panning change it, and the final render calculates exactly that region.
+
+- Stored as a center (two doubles) and a height in complex units. The width follows from the aspect ratio. Pixels are
+  square, and units per pixel come from the height and the pixel height of whatever is being rendered.
+- The aspect ratio is either **match window** (default) or that of the chosen output size **(call)**. With a fixed
+  output size, the preview fits the whole viewport in the window and dims everything outside it, so the frame you see is
+  the frame you get.
+- Resizing the window keeps the center and height.
+- The viewport is part of the scene and of undo.
 - Samples are taken at pixel centers. **Imaginary values increase upwards** (the old project had them flipped).
 - Coordinates are computed from the full-image pixel index, never accumulated, so tiles join exactly.
 - Zooming stops, with a message, when neighbouring pixels are no longer safely distinct in `double` precision.
@@ -112,16 +125,35 @@ between threads; any scratch memory belongs to the call.
 - An export uses its own low-priority workers, one fewer than the processor count, so exploring remains possible **(call)**.
 - A tile that fails marks the whole render as failed and is reported.
 
+### Preview and final quality
+The same viewport and fractal parameters are rendered with two separate sets of quality settings, both in the sidebar:
+
+| Setting | Preview default | Final default |
+|---|---|---|
+| Iteration limit | 100 | 500 |
+| Supersampling (1x1 to 4x4 samples per pixel) | 1 | 2 |
+| Size | the window | the chosen output size |
+
+- The preview defaults are proposals **(call)**, to be adjusted after measuring.
+- Epsilon is shared, because it changes the iteration count of every pixel, not only of slow ones.
+- With fewer iterations, slow pixels show as unconverged in the preview although the final render resolves them. A
+  **preview at final quality** switch uses the final limit and supersampling in the preview, to check before exporting.
+- **Colors must not depend on the iteration limit in use**, or the preview and the final image would differ
+  everywhere. Where the old Smooth formula divides by the limit, the color model has its own constant instead, 500 by
+  default.
+- Supersampling works the same in both: calculate more samples, color each one, then average them. Recoloring also works
+  on the stored samples.
+
 ### Preview refinement
 1. During a drag, calculate at reduced resolution. The factor (1, 2, 4 or 8) adapts to measured speed.
 2. When input pauses for about 150 ms, calculate at full resolution.
-3. Optionally refine with 2x2 supersampling when idle; off by default **(call)**.
+3. Then add the preview supersampling, if it is set above 1.
 
 While panning and zooming, the previous image is moved or scaled as a placeholder. Preview channels stay in memory, so
 recoloring needs no recalculation.
 
-Targets **(call)**, for degree 8 or lower, A = 1, 1200x800, at the default view on the user's machine: at least 30
-updates per second while dragging, and full resolution within 500 ms of pausing. These are unmeasured. Phase 2 measures
+Targets **(call)**, for degree 8 or lower, A = 1, 1200x800, the default viewport and default preview quality on the user's machine: at least 30
+updates per second while dragging, and full resolution within 500 ms of pausing. These are unmeasured. Roadmap task 2 measures
 them before GUI work depends on them.
 
 ## 5. Newton fractal
@@ -154,7 +186,7 @@ magnitudes), no interface calls.
 ### Stopping
 - **Converged:** |p/p'| <= epsilon, *before* multiplying by A, so that a small A does not stop the loop early. A root
   is guaranteed to lie within degree * |p/p'| of z. Default epsilon is 1e-6, as in the old project.
-- **Not converged:** the iteration limit is reached. Default limit 500, maximum 65,535.
+- **Not converged:** the iteration limit is reached. Defaults are in section 4; the maximum is 65,535.
 - **Undefined:** p' = 0 while p != 0, or z itself stops being finite. This must never be reported as converged.
 - **Overflow is not "undefined":** with many roots, p, p' or |p'|^2 can overflow while z is still ordinary (at degree 64,
   |p'|^2 overflows from about |z| = 250). The kernel must avoid this or fall back to a form that does not overflow,
@@ -197,8 +229,16 @@ No roots: an empty dark canvas with a hint. One root: works normally.
     |                                            |  z^3 - 1             |
     |               (o)                          | A  re [1.0] im [0.0] |
     |                                            |  [drag pad]  [reset] |
-    |                                            | Render settings      |
-    |                                            | Coloring             |
+    |                                            | Viewport             |
+    |                                            |  center, height      |
+    |                                            |  [reset]             |
+    |                                            | Preview quality      |
+    |                                            |  iterations, samples |
+    |                                            | Final render         |
+    |                                            |  size, iterations,   |
+    |                                            |  samples             |
+    |                                            | Color model [v]      |
+    |                                            |  model settings      |
     |                                            | [Export...]          |
     +--------------------------------------------+----------------------+
     | cursor -0.21 + 0.43i   zoom 12x   full resolution, 84 ms         |
@@ -212,23 +252,26 @@ Mouse and keyboard mapping **(call)**:
 | Move a root | Drag its handle |
 | Delete a root | Select it and press Delete, or use the sidebar |
 | Zoom at the pointer | Mouse wheel |
-| Zoom to a rectangle | Shift + drag; grows to the window's aspect ratio |
+| Zoom to a rectangle | Shift + drag; grows to the viewport's aspect ratio |
 | Pan | Drag empty space |
 | Undo / redo | Ctrl+Z / Ctrl+Y; one drag is one step |
-| Reset view | Home |
+| Reset viewport | Home |
 
 - Roots and A can be edited as numbers in the sidebar. A can also be dragged on a small pad, with live updates.
+- The viewport can be typed as numbers, so an exact region can be set, copied or returned to. Zooming and panning update
+  the fields.
 - Root handles can be hidden, and are never part of an export.
-- Undo covers roots, A and the view **(call)**.
-- A **scene** (fractal, parameters, view, coloring) can be saved to and opened from a JSON file, so good finds are kept
+- Undo covers roots, A and the viewport **(call)**.
+- A **scene** (fractal, parameters, viewport, preview and final quality, coloring) can be saved to and opened from a JSON file, so good finds are kept
   **(call)**.
 - Starting scene: the roots of z^3 - 1, with A = 1.
 
 ## 7. Export and stored renders
 
-The user picks the width, height, supersampling (1 to 4, default 2) and a location. Width and height can also be entered
-as centimetres plus DPI, as in the old print presets. Center and scale come from the preview: the whole visible area is
-included, and a different aspect ratio shows more on one axis. The dialog previews that frame.
+An export renders the current viewport (section 4) with the final quality settings. The user picks the output size and a
+location. The size can be entered in pixels or as centimetres plus DPI, as in the old print presets. If its aspect ratio
+differs from the current viewport, the center and height are kept, the width adjusts, and the preview shows the new frame
+before anything is rendered. The export is a snapshot: exploring further does not change it.
 
 A render is a directory:
 
@@ -247,7 +290,7 @@ A render is a directory:
 
 ### Resuming
 - Existing tiles are accepted only if their header, hash and checksums are valid. Others are recalculated.
-- The hash covers everything that affects calculated values: fractal id, kernel version, parameters, view, dimensions,
+- The hash covers everything that affects calculated values: fractal id, kernel version, parameters, iteration limit, viewport, dimensions,
   supersampling and tile size. A mismatch is reported and never silently reused or overwritten.
 - Color settings are not in the hash.
 - Pause, cancel, closing the app or a crash lose only unfinished tiles. Reopening the directory offers to continue.
