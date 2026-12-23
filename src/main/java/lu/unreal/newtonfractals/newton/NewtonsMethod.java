@@ -9,7 +9,7 @@ public class NewtonsMethod {
 
     public static final double HIGH_PRECISION_EPSILON = 0.000001;
 
-    private NewtonPixel findRoot(Polynomial p, Complex x0, long iterationLimit, double epsilon) {
+    private NewtonPixel calculate(Polynomial p, Complex x0, long iterationLimit, double epsilon) {
         Polynomial derivative = p.derivative();
 
         Complex xn = new Complex(0, 0);
