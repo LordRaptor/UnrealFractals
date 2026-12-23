@@ -3,8 +3,8 @@ package lu.unreal.newtonfractals.scene;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
+import lu.unreal.newtonfractals.coloring.Coloring;
 import lu.unreal.newtonfractals.engine.Viewport;
-import lu.unreal.newtonfractals.fractal.ColoringSettings;
 import lu.unreal.newtonfractals.fractal.Fractal;
 import lu.unreal.newtonfractals.fractal.FractalDefinition;
 import lu.unreal.newtonfractals.json.FileFormatException;
@@ -75,7 +75,7 @@ public final class SceneCodec {
         FrameShape shape = FrameShape.byId(frame)
                 .orElseThrow(() -> new FileFormatException("\"frame\" has the unknown value \"" + frame + "\""));
         JsonFields preview = json.object("previewQuality");
-        ColoringSettings coloring = DescriptionJson.readColoring(json.object("coloring"));
+        Coloring coloring = DescriptionJson.readColoring(json.object("coloring"), definition);
         return new FractalScene(definition, viewport, shape, DescriptionJson.readQuality(preview),
                 preview.flag("useFinalQuality"), DescriptionJson.readQuality(json.object("finalQuality")),
                 DescriptionJson.readSize(json.object("outputSize")), coloring);

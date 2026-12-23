@@ -3,6 +3,7 @@ package lu.unreal.newtonfractals.app;
 import javafx.geometry.HPos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.ColorPicker;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
@@ -21,6 +22,7 @@ import java.util.OptionalInt;
 import java.util.function.Consumer;
 import java.util.function.DoublePredicate;
 import java.util.function.Function;
+import java.util.function.IntConsumer;
 import java.util.function.IntPredicate;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
@@ -40,11 +42,12 @@ final class Settings {
         return section;
     }
 
-    record Row(String label, Node control) {
+    /** @param description shown when the mouse is over the label; may be null */
+    record Row(String label, Node control, String description) {
     }
 
     static Row row(String label, Node control) {
-        return new Row(label, control);
+        return new Row(label, control, null);
     }
 
     static GridPane rows(Row... rows) {
@@ -59,6 +62,9 @@ final class Settings {
         for (int i = 0; i < rows.length; i++) {
             Label label = new Label(rows[i].label());
             label.setLabelFor(rows[i].control());
+            if (rows[i].description() != null) {
+                label.setTooltip(new Tooltip(rows[i].description()));
+            }
             grid.addRow(i, label, rows[i].control());
         }
         return grid;
@@ -103,6 +109,16 @@ final class Settings {
         model.stateProperty().subscribe(state -> box.setValue(current.get()));
         box.setOnAction(event -> change.accept(box.getValue()));
         return box;
+    }
+
+    /** A button with a color that opens a palette. The caller has to set the color whenever it changes in the model. */
+    static ColorPicker color(String id, String description, IntConsumer change) {
+        ColorPicker picker = new ColorPicker();
+        picker.setId(id);
+        picker.getStyleClass().addAll("button", "color-button");
+        picker.setTooltip(new Tooltip(description));
+        picker.setOnAction(event -> change.accept(RootHandles.toRgb(picker.getValue())));
+        return picker;
     }
 
     static Row[] quality(String idPrefix, ExplorerModel model, Supplier<Quality> current, Consumer<Quality> change) {

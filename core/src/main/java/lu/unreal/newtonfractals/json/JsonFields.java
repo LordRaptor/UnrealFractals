@@ -48,11 +48,6 @@ public final class JsonFields {
         return new JsonFields(object, "");
     }
 
-    /** A copy of the object that the fields are read from. */
-    public JsonObject toJson() {
-        return object.deepCopy();
-    }
-
     public boolean has(String name) {
         return object.has(name);
     }
@@ -109,6 +104,11 @@ public final class JsonFields {
             }
         }
         throw new FileFormatException("\"" + path + name + "\" must be a whole number from " + min + " to " + max);
+    }
+
+    /** For a value that was read but does not make sense. The message continues after the name of the field. */
+    public FileFormatException problem(String name, String message) {
+        return new FileFormatException("\"" + path + name + "\" " + message);
     }
 
     private JsonElement get(String name) throws FileFormatException {

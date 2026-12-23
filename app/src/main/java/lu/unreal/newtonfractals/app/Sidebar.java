@@ -32,7 +32,7 @@ final class Sidebar extends ScrollPane {
         setFitToWidth(true);
         setHbarPolicy(ScrollBarPolicy.NEVER);
         VBox sections = new VBox(new RootsSection(model), new PolynomialSection(model).node(), factorSection(),
-                viewportSection(), previewQualitySection(), finalRenderSection());
+                viewportSection(), previewQualitySection(), finalRenderSection(), new ColoringSection(model).node());
         sections.getStyleClass().add("sections");
         setContent(sections);
     }

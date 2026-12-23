@@ -1,9 +1,9 @@
 package lu.unreal.newtonfractals.scene;
 
 import com.google.gson.JsonObject;
+import lu.unreal.newtonfractals.coloring.Coloring;
 import lu.unreal.newtonfractals.engine.Downsampler;
 import lu.unreal.newtonfractals.engine.Viewport;
-import lu.unreal.newtonfractals.fractal.ColoringSettings;
 import lu.unreal.newtonfractals.fractal.Fractal;
 import lu.unreal.newtonfractals.fractal.FractalDefinition;
 import lu.unreal.newtonfractals.json.FileFormatException;
@@ -82,15 +82,12 @@ public final class DescriptionJson {
         return new ImageSize(json.integer("width", 1, ImageSize.MAX_SIDE), json.integer("height", 1, ImageSize.MAX_SIDE));
     }
 
-    public static JsonObject write(ColoringSettings coloring) {
-        JsonObject json = new JsonObject();
-        json.addProperty("model", coloring.model());
-        json.add("settings", coloring.settings());
-        return json;
+    public static JsonObject write(Coloring coloring) {
+        return coloring.toJson();
     }
 
-    /** Only the color model itself can tell whether its settings make sense. */
-    public static ColoringSettings readColoring(JsonFields json) throws FileFormatException {
-        return new ColoringSettings(json.string("model"), json.object("settings").toJson());
+    /** @param definition the fractal that is to be colored */
+    public static Coloring readColoring(JsonFields json, FractalDefinition<?> definition) throws FileFormatException {
+        return Coloring.read(json, definition.fractal().colorModels(), definition.coloredParts());
     }
 }

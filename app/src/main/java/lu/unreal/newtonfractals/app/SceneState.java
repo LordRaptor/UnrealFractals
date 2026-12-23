@@ -1,12 +1,12 @@
 package lu.unreal.newtonfractals.app;
 
+import lu.unreal.newtonfractals.coloring.Coloring;
 import lu.unreal.newtonfractals.engine.Viewport;
 import lu.unreal.newtonfractals.fractal.FractalDefinition;
 import lu.unreal.newtonfractals.fractal.newton.NewtonFormula;
 import lu.unreal.newtonfractals.fractal.newton.NewtonFractal;
 import lu.unreal.newtonfractals.fractal.newton.NewtonParameters;
 import lu.unreal.newtonfractals.fractal.newton.Root;
-import lu.unreal.newtonfractals.fractal.newton.RootColoring;
 import lu.unreal.newtonfractals.json.FileFormatException;
 import lu.unreal.newtonfractals.scene.FractalScene;
 import lu.unreal.newtonfractals.scene.FrameShape;
@@ -24,7 +24,8 @@ record SceneState(Design design, double epsilon, FrameShape frameShape, Quality 
             List.of(new Root(1, 0), new Root(-0.5, Math.sqrt(0.75)), new Root(-0.5, -Math.sqrt(0.75)));
 
     static SceneState startingWith(List<Root> roots) {
-        return new SceneState(new Design(RootList.of(roots), Factor.ONE, Viewport.DEFAULT),
+        return new SceneState(new Design(RootList.of(roots), Factor.ONE, Viewport.DEFAULT,
+                Coloring.defaults(NewtonFractal.INSTANCE.colorModels())),
                 NewtonParameters.DEFAULT_EPSILON, FrameShape.MATCH_WINDOW, new Quality(100, 1), false,
                 new Quality(500, 2), new ImageSize(1920, 1080));
     }
@@ -34,16 +35,17 @@ record SceneState(Design design, double epsilon, FrameShape frameShape, Quality 
         if (!(scene.definition().parameters() instanceof NewtonFormula formula)) {
             throw new FileFormatException("This version of the app only shows Newton fractals");
         }
-        List<Integer> colors = RootColoring.fromSettings(scene.coloring(), formula.roots().size());
-        return new SceneState(new Design(RootList.of(formula.roots(), colors), new Factor(formula.aRe(), formula.aIm()),
-                scene.viewport()), formula.epsilon(), scene.frameShape(), scene.previewQuality(),
+        List<Integer> colors = scene.coloring().partColors();
+        RootList roots = colors.isEmpty() ? RootList.of(formula.roots()) : RootList.of(formula.roots(), colors);
+        return new SceneState(new Design(roots, new Factor(formula.aRe(), formula.aIm()), scene.viewport(),
+                scene.coloring().withPartColors(List.of())), formula.epsilon(), scene.frameShape(), scene.previewQuality(),
                 scene.previewAtFinalQuality(), scene.finalQuality(), scene.outputSize());
     }
 
     FractalScene toScene() {
         return new FractalScene(new FractalDefinition<>(NewtonFractal.INSTANCE, formula()), design.viewport(), frameShape,
                 previewQuality, previewAtFinalQuality, finalQuality, outputSize,
-                RootColoring.toSettings(design.roots().colors()));
+                design.coloring().withPartColors(design.roots().colors()));
     }
 
     NewtonFormula formula() {
@@ -63,6 +65,16 @@ record SceneState(Design design, double epsilon, FrameShape frameShape, Quality 
             case THREE_TO_TWO -> AspectRatio.of(3, 2);
             case SIXTEEN_TO_NINE -> AspectRatio.of(16, 9);
         };
+    }
+
+    SceneColoring sceneColoring() {
+        return new SceneColoring(design.coloring(), design.roots());
+    }
+
+    /** Whether the scenes show the same fractal in the same colors, but maybe another part of it or in another quality. */
+    boolean differsOnlyInViewOrQuality(SceneState other) {
+        return withDesign(design.withViewport(other.design.viewport())).withPreviewQuality(other.previewQuality)
+                .withPreviewAtFinalQuality(other.previewAtFinalQuality).withFinalQuality(other.finalQuality).equals(other);
     }
 
     SceneState withDesign(Design newDesign) {

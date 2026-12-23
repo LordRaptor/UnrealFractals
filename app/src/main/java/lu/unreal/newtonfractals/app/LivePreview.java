@@ -7,16 +7,21 @@ import lu.unreal.newtonfractals.engine.PreviewListener;
 import lu.unreal.newtonfractals.engine.PreviewRenderer;
 import lu.unreal.newtonfractals.engine.PreviewRequest;
 import lu.unreal.newtonfractals.engine.RenderEngine;
-import lu.unreal.newtonfractals.engine.TileColoring;
 import lu.unreal.newtonfractals.engine.TileKernel;
 
 import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Calculates and colors pictures in the background and hands them to the user interface.
+ *
+ * <p>The values of the newest picture are kept, so that new colors need no calculation. Painting always takes the newest
+ * values and the newest colors, and only one painting is done at a time. So no picture is ever replaced by an older one,
+ * and changes that arrive while painting are covered together by the next one.
  *
  * <p>Everything public to the views happens on the JavaFX thread. If pictures are finished faster than that thread can
  * take them, only the newest one is delivered, so that work never piles up there.
@@ -25,22 +30,41 @@ final class LivePreview implements AutoCloseable {
 
     private final RenderEngine engine = RenderEngine.forPreview();
     private final PreviewRenderer renderer = new PreviewRenderer(engine, new Listener());
-    /** The newest coloring for each kernel. An older picture may still be calculated while the roots already changed. */
-    private final Map<TileKernel, TileColoring> colorings = Collections.synchronizedMap(new WeakHashMap<>());
+    private final ExecutorService recolorer = Executors.newSingleThreadExecutor(
+            Thread.ofPlatform().name("recoloring").daemon().factory());
+    /** What each kernel was made for. An older picture may still be calculated while the roots already changed. */
+    private final Map<TileKernel, RootList> roots = Collections.synchronizedMap(new WeakHashMap<>());
     private final Executor uiThread;
 
     private final ReadOnlyObjectWrapper<PaintedFrame> frame = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyObjectWrapper<Throwable> failure = new ReadOnlyObjectWrapper<>();
 
-    // What the next delivery will bring. Guarded by this object's lock.
+    /** Held while painting. Never taken by the JavaFX thread. */
+    private final Object paintLock = new Object();
+
+    // Everything below is guarded by this object's lock, which is never held for long.
+
+    /** The values to paint. Replaced by every new picture, so that at most one with supersampling is in memory. */
+    private PreviewFrame calculated;
+    private PictureColoring coloring;
+    /** The coloring with which {@link #calculated} was painted; null if it was not painted yet. */
+    private PictureColoring paintedColoring;
+    private boolean recoloringPending;
+
+    // What the next delivery will bring.
     private boolean deliveryPending;
     private PaintedFrame newFrame;
-    private Throwable newFailure;
+    private Throwable calculationFailure;
+    private Throwable paintingFailure;
 
     private volatile boolean closed;
 
-    /** @param uiThread runs actions on the JavaFX thread, normally {@code Platform::runLater} */
-    LivePreview(Executor uiThread) {
+    /**
+     * @param coloring how to color until {@link #recolor} is called
+     * @param uiThread runs actions on the JavaFX thread, normally {@code Platform::runLater}
+     */
+    LivePreview(PictureColoring coloring, Executor uiThread) {
+        this.coloring = coloring;
         this.uiThread = uiThread;
     }
 
@@ -49,32 +73,85 @@ final class LivePreview implements AutoCloseable {
         return frame.getReadOnlyProperty();
     }
 
-    /** Why the latest calculation failed; null if it did not. */
+    /** Why the latest calculation or coloring failed; null if it did not. */
     ReadOnlyObjectProperty<Throwable> failureProperty() {
         return failure.getReadOnlyProperty();
     }
 
-    /** Starts calculating this and returns at once. The coloring must fit the kernel of the request. */
-    void show(PreviewRequest request, TileColoring coloring) {
+    /**
+     * Starts calculating this and returns at once.
+     *
+     * @param roots those that the kernel of the request was made for
+     */
+    void show(PreviewRequest request, RootList roots) {
         if (!closed) {
-            colorings.put(request.kernel(), coloring);
+            this.roots.put(request.kernel(), roots);
             renderer.update(request);
+        }
+    }
+
+    /** Uses these colors from now on, also for the current picture. Returns at once and does not calculate anything. */
+    synchronized void recolor(PictureColoring newColoring) {
+        coloring = newColoring;
+        if (!closed && calculated != null && !recoloringPending) {
+            recoloringPending = true;
+            recolorer.execute(this::recolorNow);
+        }
+    }
+
+    private void recolorNow() {
+        synchronized (this) {
+            recoloringPending = false; // later changes need another run
+        }
+        paint();
+    }
+
+    /** Paints the newest values with the newest colors, unless that was already done. */
+    private void paint() {
+        synchronized (paintLock) {
+            PreviewFrame values;
+            PictureColoring colors;
+            synchronized (this) {
+                if (closed || calculated == null || coloring == paintedColoring) {
+                    return;
+                }
+                values = calculated;
+                colors = coloring;
+            }
+            PaintedFrame painted = null;
+            Throwable problem = null;
+            try {
+                painted = PaintedFrame.paint(values, colors, roots.get(values.request().kernel()));
+            } catch (Throwable e) {
+                problem = e;
+            }
+            synchronized (this) {
+                if (values == calculated) {
+                    paintedColoring = colors;
+                }
+                paintingFailure = problem;
+                deliverLater(painted);
+            }
         }
     }
 
     /** Stops all calculations and waits for the threads to end. */
     @Override
     public void close() {
-        closed = true;
+        synchronized (this) {
+            closed = true;
+            calculated = null;
+        }
+        recolorer.shutdown();
         renderer.close();
         engine.close();
+        recolorer.close();
     }
 
-    private synchronized void deliverLater(PaintedFrame finished, Throwable cause) {
+    private synchronized void deliverLater(PaintedFrame finished) {
         if (finished != null) {
             newFrame = finished;
         }
-        newFailure = cause;
         if (!deliveryPending) {
             deliveryPending = true;
             uiThread.execute(this::deliver);
@@ -86,13 +163,18 @@ final class LivePreview implements AutoCloseable {
         return newFrame;
     }
 
+    /** For tests: the values that are kept for recoloring, or null. */
+    synchronized PreviewFrame calculatedFrame() {
+        return calculated;
+    }
+
     private void deliver() {
         PaintedFrame finished;
         Throwable cause;
         synchronized (this) {
             deliveryPending = false;
             finished = newFrame;
-            cause = newFailure;
+            cause = calculationFailure != null ? calculationFailure : paintingFailure;
             newFrame = null;
         }
         if (closed) {
@@ -107,14 +189,26 @@ final class LivePreview implements AutoCloseable {
     /** Called on the threads of the engine. */
     private final class Listener implements PreviewListener {
 
+        /** Paints before returning, so that the next calculation waits and the resolution adapts to the whole effort. */
         @Override
-        public void frameReady(PreviewFrame calculated) {
-            deliverLater(PaintedFrame.paint(calculated, colorings.get(calculated.request().kernel())), null);
+        public void frameReady(PreviewFrame finished) {
+            synchronized (LivePreview.this) {
+                if (closed) {
+                    return;
+                }
+                calculated = finished;
+                paintedColoring = null;
+                calculationFailure = null;
+            }
+            paint();
         }
 
         @Override
         public void failed(PreviewRequest request, Throwable cause) {
-            deliverLater(null, cause);
+            synchronized (LivePreview.this) {
+                calculationFailure = cause;
+                deliverLater(null);
+            }
         }
     }
 }

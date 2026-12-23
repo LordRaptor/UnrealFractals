@@ -33,7 +33,7 @@ class ExplorerAppTest extends WindowTest {
             Color right = colorAt(shown, geometry, SceneState.START_ROOTS.get(0));
             Color above = colorAt(shown, geometry, SceneState.START_ROOTS.get(1));
             Color below = colorAt(shown, geometry, SceneState.START_ROOTS.get(2));
-            assertEquals(210, right.getHue(), 25);  // blue, see RootColoring
+            assertEquals(210, right.getHue(), 25);  // blue, see ByRootModel
             assertEquals(343, above.getHue(), 25);  // red
             assertEquals(120, below.getHue(), 25);  // green
         });

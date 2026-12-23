@@ -20,7 +20,7 @@ final class ExplorerView implements AutoCloseable {
     private static final KeyCombination OTHER_REDO =
             new KeyCodeCombination(KeyCode.Z, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN);
 
-    private final LivePreview preview = new LivePreview(Platform::runLater);
+    private final LivePreview preview;
     private final ExplorerModel model;
     private final SceneDocument document;
     private final PreviewPane previewPane;
@@ -34,6 +34,7 @@ final class ExplorerView implements AutoCloseable {
     ExplorerView(ExplorerModel model, Dialogs dialogs) {
         this.model = model;
         document = new SceneDocument(model, dialogs != null ? dialogs : new WindowDialogs(() -> scene().getWindow()));
+        preview = new LivePreview(model.sceneColoring(), Platform::runLater);
         previewPane = new PreviewPane(model, preview);
         RootMouseHandler.install(previewPane, model);
         NavigationHandler.install(previewPane, model);

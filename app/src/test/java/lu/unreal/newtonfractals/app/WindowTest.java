@@ -55,7 +55,8 @@ abstract class WindowTest {
     void waitForFinalPicture() throws Exception {
         Fx.waitFor("the final picture is shown", () -> {
             PaintedFrame frame = view.preview().frameProperty().get();
-            return frame != null && frame.isFinal() && frame.request().equals(model.previewRequestProperty().get());
+            return frame != null && frame.isFinal() && frame.request().equals(model.previewRequestProperty().get())
+                    && frame.coloring() == model.sceneColoring();
         });
     }
 
