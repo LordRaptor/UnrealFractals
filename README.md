@@ -1,5 +1,7 @@
 # Newton Fractals
 
+[![Build](https://github.com/LordRaptor/newton-fractals/actions/workflows/build.yml/badge.svg)](https://github.com/LordRaptor/newton-fractals/actions/workflows/build.yml)
+
 An interactive fractal explorer, starting with Newton fractals: place and drag the roots of a polynomial, watch the
 fractal change, then export it in high resolution. The render system underneath is meant to work for other fractals too.
 
