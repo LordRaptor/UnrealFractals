@@ -13,6 +13,7 @@ dependencies {
 }
 
 application {
+    mainModule = 'lu.unreal.newtonfractals.app'
     mainClass = 'lu.unreal.newtonfractals.app.ExplorerApp'
     applicationDefaultJvmArgs = ['--enable-native-access=javafx.graphics']
 }

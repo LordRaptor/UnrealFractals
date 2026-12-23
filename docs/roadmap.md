@@ -71,7 +71,6 @@ with one or more color models. No GUI.
 ## 9. Export in the app
 **Scope:** export dialog with size, cm/DPI, viewport frame and disk estimate; progress, pause and cancel; opening
 existing renders to continue or recolor; packaging the app as a Windows application image.
-The zip from the standard `distZip` task does not start, because it puts JavaFX on the classpath.
 **Done when:** the whole path works from exploring to a finished PNG, including closing the app mid-export and
 continuing later.
 
