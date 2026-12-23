@@ -13,8 +13,10 @@ import java.util.List;
 /**
  * Iterates {@code z - A * p(z) / p'(z)} for every sample, working directly from the roots of p.
  *
+ * <p>Uses {@code p / p' = 1 / sum(1 / (z - r))}. See docs/benchmarks/newton-kernel.md for how it compares with other ways.
+ *
  * <p>There are three nearly identical loops, for A = 1, real A and complex A, so that a simple A costs nothing. They are
- * written out because sharing the evaluation of p and p' would need an object to return both. <b>Apply every change to
+ * written out because sharing the evaluation would need an object to return the complex quotient. <b>Apply every change to
  * all three.</b>
  */
 public final class NewtonKernel implements TileKernel {
@@ -38,9 +40,8 @@ public final class NewtonKernel implements TileKernel {
     private static final int CONVERGED = 0;
     private static final int CONTINUE = 1;
 
-    /** Outside this range, squares and products of p and p' may overflow or lose all precision. */
+    /** Below this, the squared sum of reciprocals has underflowed or is about to. */
     private static final double SMALLEST_SAFE_SQUARE = 1e-280;
-    private static final double LARGEST_SAFE_SQUARE = 1e280;
 
     enum Loop {
         UNIT_A, REAL_A, COMPLEX_A;
@@ -123,33 +124,27 @@ public final class NewtonKernel implements TileKernel {
             int n = 0;
             int result;
             while (true) {
-                double pRe = zRe - rootsRe[0];
-                double pIm = zIm - rootsIm[0];
-                double dRe = 1;
-                double dIm = 0;
-                for (int k = 1; k < rootsRe.length; k++) {
+                double sumRe = 0;
+                double sumIm = 0;
+                for (int k = 0; k < rootsRe.length; k++) {
                     double uRe = zRe - rootsRe[k];
                     double uIm = zIm - rootsIm[k];
-                    double nextDRe = dRe * uRe - dIm * uIm + pRe;
-                    dIm = dRe * uIm + dIm * uRe + pIm;
-                    dRe = nextDRe;
-                    double nextPRe = pRe * uRe - pIm * uIm;
-                    pIm = pRe * uIm + pIm * uRe;
-                    pRe = nextPRe;
+                    double inverse = 1 / (uRe * uRe + uIm * uIm);
+                    sumRe += uRe * inverse;
+                    sumIm -= uIm * inverse;
                 }
-                double pSquare = pRe * pRe + pIm * pIm;
-                double dSquare = dRe * dRe + dIm * dIm;
+                double sumSquare = sumRe * sumRe + sumIm * sumIm;
                 double qRe;
                 double qIm;
-                if (dSquare > SMALLEST_SAFE_SQUARE && dSquare < LARGEST_SAFE_SQUARE && pSquare < LARGEST_SAFE_SQUARE) {
-                    if (pSquare <= epsilonSquared * dSquare) {
+                if (sumSquare > SMALLEST_SAFE_SQUARE) {
+                    if (sumSquare * epsilonSquared >= 1) {
                         result = CONVERGED;
                         break;
                     }
-                    double inverse = 1 / dSquare;
-                    qRe = (pRe * dRe + pIm * dIm) * inverse;
-                    qIm = (pIm * dRe - pRe * dIm) * inverse;
-                } else {
+                    double inverse = 1 / sumSquare;
+                    qRe = sumRe * inverse;
+                    qIm = -sumIm * inverse;
+                } else { // also for NaN, which is what a sample exactly on a root gives
                     result = evaluateSafely(zRe, zIm, out);
                     if (result != CONTINUE) {
                         break;
@@ -191,33 +186,27 @@ public final class NewtonKernel implements TileKernel {
             int n = 0;
             int result;
             while (true) {
-                double pRe = zRe - rootsRe[0];
-                double pIm = zIm - rootsIm[0];
-                double dRe = 1;
-                double dIm = 0;
-                for (int k = 1; k < rootsRe.length; k++) {
+                double sumRe = 0;
+                double sumIm = 0;
+                for (int k = 0; k < rootsRe.length; k++) {
                     double uRe = zRe - rootsRe[k];
                     double uIm = zIm - rootsIm[k];
-                    double nextDRe = dRe * uRe - dIm * uIm + pRe;
-                    dIm = dRe * uIm + dIm * uRe + pIm;
-                    dRe = nextDRe;
-                    double nextPRe = pRe * uRe - pIm * uIm;
-                    pIm = pRe * uIm + pIm * uRe;
-                    pRe = nextPRe;
+                    double inverse = 1 / (uRe * uRe + uIm * uIm);
+                    sumRe += uRe * inverse;
+                    sumIm -= uIm * inverse;
                 }
-                double pSquare = pRe * pRe + pIm * pIm;
-                double dSquare = dRe * dRe + dIm * dIm;
+                double sumSquare = sumRe * sumRe + sumIm * sumIm;
                 double qRe;
                 double qIm;
-                if (dSquare > SMALLEST_SAFE_SQUARE && dSquare < LARGEST_SAFE_SQUARE && pSquare < LARGEST_SAFE_SQUARE) {
-                    if (pSquare <= epsilonSquared * dSquare) {
+                if (sumSquare > SMALLEST_SAFE_SQUARE) {
+                    if (sumSquare * epsilonSquared >= 1) {
                         result = CONVERGED;
                         break;
                     }
-                    double inverse = 1 / dSquare;
-                    qRe = (pRe * dRe + pIm * dIm) * inverse;
-                    qIm = (pIm * dRe - pRe * dIm) * inverse;
-                } else {
+                    double inverse = 1 / sumSquare;
+                    qRe = sumRe * inverse;
+                    qIm = -sumIm * inverse;
+                } else { // also for NaN, which is what a sample exactly on a root gives
                     result = evaluateSafely(zRe, zIm, out);
                     if (result != CONTINUE) {
                         break;
@@ -260,33 +249,27 @@ public final class NewtonKernel implements TileKernel {
             int n = 0;
             int result;
             while (true) {
-                double pRe = zRe - rootsRe[0];
-                double pIm = zIm - rootsIm[0];
-                double dRe = 1;
-                double dIm = 0;
-                for (int k = 1; k < rootsRe.length; k++) {
+                double sumRe = 0;
+                double sumIm = 0;
+                for (int k = 0; k < rootsRe.length; k++) {
                     double uRe = zRe - rootsRe[k];
                     double uIm = zIm - rootsIm[k];
-                    double nextDRe = dRe * uRe - dIm * uIm + pRe;
-                    dIm = dRe * uIm + dIm * uRe + pIm;
-                    dRe = nextDRe;
-                    double nextPRe = pRe * uRe - pIm * uIm;
-                    pIm = pRe * uIm + pIm * uRe;
-                    pRe = nextPRe;
+                    double inverse = 1 / (uRe * uRe + uIm * uIm);
+                    sumRe += uRe * inverse;
+                    sumIm -= uIm * inverse;
                 }
-                double pSquare = pRe * pRe + pIm * pIm;
-                double dSquare = dRe * dRe + dIm * dIm;
+                double sumSquare = sumRe * sumRe + sumIm * sumIm;
                 double qRe;
                 double qIm;
-                if (dSquare > SMALLEST_SAFE_SQUARE && dSquare < LARGEST_SAFE_SQUARE && pSquare < LARGEST_SAFE_SQUARE) {
-                    if (pSquare <= epsilonSquared * dSquare) {
+                if (sumSquare > SMALLEST_SAFE_SQUARE) {
+                    if (sumSquare * epsilonSquared >= 1) {
                         result = CONVERGED;
                         break;
                     }
-                    double inverse = 1 / dSquare;
-                    qRe = (pRe * dRe + pIm * dIm) * inverse;
-                    qIm = (pIm * dRe - pRe * dIm) * inverse;
-                } else {
+                    double inverse = 1 / sumSquare;
+                    qRe = sumRe * inverse;
+                    qIm = -sumIm * inverse;
+                } else { // also for NaN, which is what a sample exactly on a root gives
                     result = evaluateSafely(zRe, zIm, out);
                     if (result != CONTINUE) {
                         break;
@@ -323,8 +306,8 @@ public final class NewtonKernel implements TileKernel {
     }
 
     /**
-     * Calculates p / p' as {@code 1 / sum(1 / (z - r))}, which neither overflows nor underflows where p and p' do. Slower,
-     * and only needed for extreme values and where p' is 0.
+     * Calculates p / p' without squares that could overflow or underflow. Slower, and only needed exactly on a root, where
+     * p' is 0, and for extreme values.
      *
      * @return CONTINUE with the quotient in {@code out}, CONVERGED or UNDEFINED
      */

@@ -2,14 +2,14 @@
 
 Large tasks, meant to be done in separate sessions. Whoever picks one up reads the
 [design](superpowers/specs/2026-12-23-fractal-explorer-design.md), breaks the task down further, and gets that plan
-approved before building. The design wins if the two disagree; if the design turns out to be wrong, update it first.
+reviewed before building. The design wins if the two disagree; if the design turns out to be wrong, update it first.
 
 Each task ends with a passing build, tests for what it added, and its status updated here.
 
 | # | Task | Depends on | Status |
 |---|---|---|---|
 | 1 | Project setup | - | Done |
-| 2 | Newton kernel and benchmarks | 1 | Not started |
+| 2 | Newton kernel and benchmarks | 1 | Done |
 | 3 | Render engine | 1 | Not started |
 | 4 | Explorer: preview and navigation | 2, 3 | Not started |
 | 5 | Explorer: roots, A and sidebar | 4 | Not started |

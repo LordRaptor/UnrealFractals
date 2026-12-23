@@ -69,6 +69,26 @@ class NewtonKernelTest {
         assertMatchesReference(new NewtonKernel(parameters), parameters);
     }
 
+    static Stream<Arguments> candidates() {
+        List<Arguments> cases = new ArrayList<>();
+        for (List<Root> roots : rootSets()) {
+            NewtonParameters parameters = parameters(roots, 1, 0, 100);
+            cases.add(Arguments.of("product", new ProductFormKernel(parameters), parameters));
+            cases.add(Arguments.of("Horner", new HornerKernel(parameters), parameters));
+            if (roots.size() == 3) {
+                cases.add(Arguments.of("unrolled cubic", new UnrolledCubicKernel(parameters), parameters));
+            }
+        }
+        return cases.stream();
+    }
+
+    /** The other ways to evaluate p / p', which the benchmarks compare with the kernel. */
+    @ParameterizedTest(name = "{0} {2}")
+    @MethodSource("candidates")
+    void candidatesMatchReference(String name, TileKernel kernel, NewtonParameters parameters) {
+        assertMatchesReference(kernel, parameters);
+    }
+
     private static void assertMatchesReference(TileKernel kernel, NewtonParameters parameters) {
         SampleGrid grid = new SampleGrid(0, 0, 4.0 / 20, 20, 20);
         TileData data = compute(kernel, grid);
@@ -132,10 +152,11 @@ class NewtonKernelTest {
 
     @Test
     void farOrbitOfHighDegreeConverges() {
+        // |p| is about 1e192 here, so its square overflows.
         NewtonParameters parameters = parameters(rootsOfUnity(64), 1, 0, 500);
-        ReferenceNewton.Outcome expected = ReferenceNewton.iterate(parameters, 250, 10);
+        ReferenceNewton.Outcome expected = ReferenceNewton.iterate(parameters, 1000, 10);
         assertTrue(expected.root() >= 0, "The reference should converge");
-        assertSample(expected, computeAt(parameters, 250, 10), 0, "far start");
+        assertSample(expected, computeAt(parameters, 1000, 10), 0, "far start");
     }
 
     @Test
