@@ -13,6 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -234,6 +235,8 @@ class RenderEngineTest {
     void closingCancelsJobsAndLeavesNoThreads() {
         Set<Thread> workers = ConcurrentHashMap.newKeySet();
         CountDownLatch allRunning = new CountDownLatch(3);
+        AtomicBoolean checked = new AtomicBoolean();
+        Thread closer = Thread.currentThread();
         RenderEngine engine = engine(3);
         RenderJob running = engine.submit(new PositionKernel((region, cancel) -> {
             workers.add(Thread.currentThread());
@@ -241,12 +244,18 @@ class RenderEngineTest {
             while (!cancel.isCancelled()) {
                 Thread.onSpinWait();
             }
+            // Holds on until close() waits for this thread, or has wrongly returned without doing so.
+            while (closer.getState() != Thread.State.WAITING && !checked.get()) {
+                Thread.onSpinWait();
+            }
         }), GRID, 5, IGNORE);
         RenderJob waiting = engine.submit(new PositionKernel(), GRID, 5, IGNORE);
         await(allRunning);
         engine.close();
         assertEquals(3, workers.size());
-        assertTrue(workers.stream().noneMatch(Thread::isAlive));
+        boolean anyAlive = workers.stream().anyMatch(Thread::isAlive);
+        checked.set(true);
+        assertFalse(anyAlive);
         assertEquals(RenderOutcome.CANCELLED, running.completion().getNow(null));
         assertEquals(RenderOutcome.CANCELLED, waiting.completion().getNow(null));
         assertThrows(IllegalStateException.class, () -> engine.submit(new PositionKernel(), GRID, 5, IGNORE));
