@@ -3,7 +3,6 @@ package lu.unreal.newtonfractals.newton;
 import lu.unreal.newtonfractals.math.Complex;
 import lu.unreal.newtonfractals.math.ComplexMath;
 import lu.unreal.newtonfractals.math.Polynomial;
-import org.apache.commons.math3.util.FastMath;
 
 public class NewtonsMethod {
 
@@ -30,7 +29,7 @@ public class NewtonsMethod {
             ComplexMath.subtract(xn, xn1, xn1);
 
             iteration++;
-            maxAbs = FastMath.max(xn1.abs(), maxAbs);
+            maxAbs = Math.max(xn1.abs(), maxAbs);
 
         } while (xn1.subtractAndAbs(xn) > epsilon && iteration <= iterationLimit);
 

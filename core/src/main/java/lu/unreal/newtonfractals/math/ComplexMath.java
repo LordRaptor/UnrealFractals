@@ -1,7 +1,5 @@
 package lu.unreal.newtonfractals.math;
 
-import org.apache.commons.math3.util.FastMath;
-
 public class ComplexMath {
 
     public static void negate(Complex in, Complex out) {
@@ -37,7 +35,7 @@ public class ComplexMath {
         double c = divisor.getReal();
         double d = divisor.getImaginary();
 
-        if (FastMath.abs(c) < FastMath.abs(d)) {
+        if (Math.abs(c) < Math.abs(d)) {
             double q = c / d;
             double denominator = c * q + d;
             out.setValue((divident.getReal() * q + divident.getImaginary()) / denominator,
@@ -55,13 +53,13 @@ public class ComplexMath {
     }
 
     public static void log(Complex in, Complex out) {
-        out.setValue(FastMath.log(in.abs()), FastMath.atan2(in.getImaginary(), in.getReal()));
+        out.setValue(Math.log(in.abs()), Math.atan2(in.getImaginary(), in.getReal()));
     }
 
     public static void exp(Complex in, Complex out) {
-        double expReal = FastMath.exp(in.getReal());
-        out.setValue(expReal * FastMath.cos(in.getImaginary()),
-                expReal * FastMath.sin(in.getImaginary()));
+        double expReal = Math.exp(in.getReal());
+        out.setValue(expReal * Math.cos(in.getImaginary()),
+                expReal * Math.sin(in.getImaginary()));
     }
 
     public static void pow(Complex base, Complex exponent, Complex out) {

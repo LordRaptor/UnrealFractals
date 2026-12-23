@@ -1,8 +1,5 @@
 package lu.unreal.newtonfractals.math;
 
-import com.google.common.base.MoreObjects;
-import org.apache.commons.math3.util.FastMath;
-
 import java.text.DecimalFormat;
 import java.util.Objects;
 
@@ -47,13 +44,13 @@ public class Complex {
     }
 
     public double abs() {
-        return FastMath.sqrt(real * real + imaginary * imaginary);
+        return Math.sqrt(real * real + imaginary * imaginary);
     }
 
     public double subtractAndAbs(Complex subtrahend) {
         double r = real - subtrahend.getReal();
         double i = imaginary - subtrahend.getImaginary();
-        return FastMath.sqrt(r * r + i * i);
+        return Math.sqrt(r * r + i * i);
     }
 
     @Override

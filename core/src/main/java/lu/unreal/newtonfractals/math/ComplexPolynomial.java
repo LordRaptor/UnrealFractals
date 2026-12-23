@@ -1,15 +1,13 @@
 package lu.unreal.newtonfractals.math;
 
-import com.google.common.base.MoreObjects;
-import com.google.common.base.Preconditions;
-import org.apache.commons.math3.util.FastMath;
-
 public class ComplexPolynomial implements Polynomial {
 
     private final Complex[] coefficients;
 
     public static ComplexPolynomial createFromRoots(Complex... roots) {
-        Preconditions.checkArgument(roots.length >= 1, "At least 1 root required");
+        if (roots.length < 1) {
+            throw new IllegalArgumentException("At least 1 root required");
+        }
 
         if (roots.length == 1) {
             Complex negated = new Complex(0, 0);
