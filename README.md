@@ -6,7 +6,7 @@ An interactive fractal explorer, starting with Newton fractals: place and drag t
 fractal change, then export it in high resolution. The render system underneath is meant to work for other fractals too.
 
 Work in progress. You can already design Newton fractals: add and drag roots, change the factor A, and save what you find
-as a scene, in several ways of coloring. The export comes next. See the [roadmap](docs/roadmap.md) for what is planned and the
+as a scene, in several ways of coloring. Exporting works in `core`; the dialog for it comes next. See the [roadmap](docs/roadmap.md) for what is planned and the
 [design](docs/superpowers/specs/2026-12-23-fractal-explorer-design.md) for how it is meant to work.
 
 ## Controls
@@ -48,6 +48,7 @@ Requires JDK 25. Gradle is downloaded by the wrapper. The commands work as writt
 | `./gradlew :app:run` | Opens the explorer |
 | `./gradlew :core:jmh` | Runs the benchmarks (not part of `build`) |
 | `./gradlew :app:previewSpeed` | Measures the preview in the real window, about a minute; see [the results](docs/benchmarks/preview.md) |
+| `./gradlew :core:exportSpeed` | Measures calculating and exporting a large print, about a minute and 0.6 GB; see [the results](docs/benchmarks/export.md) |
 | `./gradlew :app:windowPictures` | Saves pictures of the window in `app/build/window-pictures` |
 | `./gradlew :app:installDist` | Puts a runnable copy in `app/build/install/app`; needs JDK 25 on the machine, and works only on the operating system it was built on |
 
@@ -55,5 +56,5 @@ On Windows, `scripts/smoke-test-app.ps1` checks that the installed copy starts.
 
 ## Projects
 
-- `core`: math, the render engine, fractals and scene files, and later export. Has no GUI and must not depend on JavaFX.
+- `core`: math, the render engine, fractals, scene files, stored renders and image export. Has no GUI and must not depend on JavaFX.
 - `app`: the JavaFX application.

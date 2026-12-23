@@ -235,6 +235,7 @@ class PreviewRendererTest {
         PreviewFrame frame = nextFrame();
         assertEquals(1, frame.factor());
         assertTrue(frame.isFinal());
+        settle(); // the time until the end of the delivery counts as calculation time
         timer.advance(PAUSE);
         settle();
         assertTrue(recorder.frames.isEmpty());

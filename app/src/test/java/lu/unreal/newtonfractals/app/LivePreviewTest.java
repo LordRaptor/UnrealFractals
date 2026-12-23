@@ -10,11 +10,14 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -31,6 +34,7 @@ class LivePreviewTest {
     private final BlockingQueue<Runnable> uiActions = new LinkedBlockingQueue<>();
     private final ExplorerModel model = new ExplorerModel();
     private LivePreview preview;
+    private final List<HeldUpColoring> heldUp = new ArrayList<>();
 
     private void create(PictureColoring coloring) {
         preview = new LivePreview(coloring, uiActions::add);
@@ -65,6 +69,7 @@ class LivePreviewTest {
 
     @AfterEach
     void close() {
+        heldUp.forEach(coloring -> coloring.release.countDown()); // or else closing would wait forever after a failure
         preview.close();
     }
 
@@ -172,39 +177,107 @@ class LivePreviewTest {
         assertTrue(uiActions.isEmpty(), "nothing older follows");
     }
 
-    /** The recoloring of an old picture ends only after the next picture was calculated. */
+    /**
+     * The painting of an old picture is held up until the next picture was calculated. That one has to wait; if it did not,
+     * the old picture would replace it afterwards.
+     */
     @Test
     void aSlowRecoloringNeverReplacesANewerPicture() throws InterruptedException {
         create(plain(0xFF000000));
         show();
         PaintedFrame first = waitForFinalPicture();
-        CountDownLatch started = new CountDownLatch(1);
-        CountDownLatch release = new CountDownLatch(1);
-        PictureColoring slow = roots -> {
-            started.countDown();
-            await(release);
-            return (data, colors) -> Arrays.fill(colors, 0xFF000001);
-        };
+        HeldUpColoring slow = heldUp(0xFF000001);
         preview.recolor(slow);
-        started.await();
+        slow.started.await();
         model.zoomAt(10, 10, 2);
         show();
-        PreviewFrame old = preview.calculatedFrame();
-        while (preview.calculatedFrame() == old) {
-            Thread.sleep(1); // until the values of the new picture are there
-        }
-        PictureColoring newest = plain(0xFF000002);
-        preview.recolor(newest);
-        release.countDown();
         PreviewRequest wanted = model.previewRequestProperty().get();
-        boolean newPictureSeen = false;
-        while (!(preview.frameProperty().get().isFinal() && preview.frameProperty().get().request() == wanted
-                && preview.frameProperty().get().coloring() == newest)) {
+        while (!isPaintingBlocked() && !isShownInFull(wanted)) {
+            Runnable action = uiActions.poll(1, TimeUnit.MILLISECONDS);
+            if (action != null) {
+                action.run();
+            }
+        }
+        // Painting with these colors can only begin after the slow painting has ended.
+        HeldUpColoring newest = heldUp(0xFF000002);
+        preview.recolor(newest);
+        slow.release.countDown();
+        newest.started.await();
+        boolean newPictureSeen = preview.frameProperty().get().request() == wanted;
+        while (!uiActions.isEmpty()) {
+            uiActions.take().run();
+        }
+        assertFalse(newPictureSeen && preview.frameProperty().get().request() == first.request(),
+                "went back to the old picture");
+        newest.release.countDown();
+        while (!isShownInFull(wanted) || preview.frameProperty().get().coloring() != newest) {
             uiActions.take().run();
             PaintedFrame shown = preview.frameProperty().get();
-            assertFalse(newPictureSeen && shown.request() == first.request(), "went back to the old picture");
-            newPictureSeen |= shown.request() == wanted;
             assertTrue(shown.request() == first.request() || shown.coloring() == newest, "a new picture in old colors");
+        }
+    }
+
+    /** The old picture is painted in the current colors after the values of the new one have replaced its values. */
+    @Test
+    void aSlowRecoloringDoesNotMakeANewPictureLookPainted() throws InterruptedException {
+        create(plain(0xFF000000));
+        show();
+        waitForFinalPicture();
+        boolean onePass = false;
+        while (!onePass) { // a second pass would paint in any case; there is none once the calculation is known to be fast
+            HeldUpColoring slow = heldUp(0xFF000001);
+            preview.recolor(slow);
+            slow.started.await();
+            PreviewFrame old = preview.calculatedFrame();
+            model.zoomAt(10, 10, 1.01);
+            show();
+            while (preview.calculatedFrame() == old) {
+                Thread.sleep(1); // the test has a time limit
+            }
+            onePass = preview.calculatedFrame().isFinal();
+            slow.release.countDown();
+            waitForFinalPicture(); // would never come
+        }
+    }
+
+    private HeldUpColoring heldUp(int argb) {
+        HeldUpColoring coloring = new HeldUpColoring(argb);
+        heldUp.add(coloring);
+        return coloring;
+    }
+
+    private boolean isShownInFull(PreviewRequest request) {
+        PaintedFrame shown = preview.frameProperty().get();
+        return shown.isFinal() && shown.request() == request;
+    }
+
+    /** Whether a thread of the engine waits until another one has finished painting. */
+    private static boolean isPaintingBlocked() {
+        return Thread.getAllStackTraces().entrySet().stream().anyMatch(entry -> entry.getKey().getName().startsWith("preview-")
+                && entry.getKey().getState() == Thread.State.BLOCKED
+                && Arrays.stream(entry.getValue()).anyMatch(call -> call.getClassName().equals(LivePreview.class.getName())
+                        && call.getMethodName().equals("paint")));
+    }
+
+    /** Everything in one color, but the first use waits until it is released. */
+    private static final class HeldUpColoring implements PictureColoring {
+
+        final CountDownLatch started = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+        private final AtomicBoolean used = new AtomicBoolean();
+        private final int argb;
+
+        HeldUpColoring(int argb) {
+            this.argb = argb;
+        }
+
+        @Override
+        public TileColoring forRoots(RootList roots) {
+            if (!used.getAndSet(true)) {
+                started.countDown();
+                LivePreviewTest.await(release);
+            }
+            return (data, colors) -> Arrays.fill(colors, argb);
         }
     }
 

@@ -23,6 +23,7 @@ import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -135,6 +136,27 @@ class ColoringSectionTest extends WindowTest {
             pane.requestFocus();
             model.undo();
             assertEquals(1.0, value("halfIterations"), "one step until the slider lost the focus");
+        });
+    }
+
+    /** The second step starts although nothing else ended the first one. */
+    @Test
+    void losingTheFocusEndsTheStepOfTheKeyboard() throws Exception {
+        Fx.run(() -> {
+            SettingSlider slider = slider("by-root-halfIterations");
+            slider.requestFocus();
+            slider.increment();
+            slider.increment();
+            Object first = value("halfIterations");
+            pane.requestFocus();
+            slider.requestFocus();
+            slider.increment();
+            assertNotEquals(first, value("halfIterations"));
+            model.undo();
+            assertEquals(first, value("halfIterations"));
+            model.undo();
+            assertEquals(30.0, value("halfIterations"));
+            assertFalse(model.canUndoProperty().get());
         });
     }
 

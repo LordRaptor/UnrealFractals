@@ -57,6 +57,20 @@ class ByRootModelTest {
         assertTrue(slowest > 30 && slowest <= previous);
     }
 
+    /** The iteration limit can be that high, and colors must not depend on it. */
+    @Test
+    void tellsVerySlowSamplesApart() {
+        SettingValues values = defaults.with(ByRootModel.ROOT_COLORS, List.of(0xFFFFFF)).with(ByRootModel.STRENGTH, 1.0)
+                .with(ByRootModel.HALF_ITERATIONS, 1000.0).with(ByRootModel.CONTRAST, 1.0);
+        int previous = 255;
+        for (int n = 0; n <= 65_535; n++) {
+            int brightness = brightness(color(values, 0, n, 1));
+            assertEquals(255 / (1 + n / 1000.0), brightness, 1, "at " + n);
+            assertTrue(brightness <= previous);
+            previous = brightness;
+        }
+    }
+
     @Test
     void theSettingsDoWhatTheySay() {
         SettingValues white = defaults.with(ByRootModel.ROOT_COLORS, List.of(0xFFFFFF)).with(ByRootModel.STRENGTH, 1.0);

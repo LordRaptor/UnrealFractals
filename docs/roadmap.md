@@ -14,8 +14,8 @@ Each task ends with a passing build, tests for what it added, and its status upd
 | 4 | Explorer: preview and navigation | 2, 3 | Done |
 | 5 | Explorer: roots, A and sidebar | 4 | Done |
 | 6 | Coloring | 4 | Done |
-| 7 | Stored, resumable renders | 2, 3 | Not started |
-| 8 | Image export | 6, 7 | Not started |
+| 7 | Stored, resumable renders | 2, 3 | Done |
+| 8 | Image export | 6, 7 | Done |
 | 9 | Export in the app | 5, 8 | Not started |
 
 Tasks 2 and 3 are independent of each other, as are 5, 6 and 7. **After task 5 the app is already usable for

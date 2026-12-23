@@ -100,8 +100,13 @@ public final class ByRootModel implements ColorModel {
         /** Brightness is one of this many levels. */
         private static final int LEVELS = 256;
 
-        /** From this many iterations on, the shade no longer changes. */
-        private static final int MAX_ITERATIONS = 4095;
+        /** Up to here, every number of iterations has its own entry in the table. */
+        private static final int EXACT_ITERATIONS = 4096;
+
+        /** Above that, this many share one, which are steps of less than 0.4%. */
+        private static final int ITERATIONS_PER_ENTRY = 16;
+        private static final int ITERATION_ENTRIES = EXACT_ITERATIONS
+                + (0x10000 - EXACT_ITERATIONS) / ITERATIONS_PER_ENTRY;
 
         /**
          * Distances are looked up by the leading bits of the {@code float}: the exponent and 8 more, which are steps of less
@@ -137,9 +142,10 @@ public final class ByRootModel implements ColorModel {
             if (shadeBy.equals(BY_DISTANCE)) {
                 lightByIterations = null;
             } else {
-                lightByIterations = new float[MAX_ITERATIONS + 1];
-                for (int n = 0; n <= MAX_ITERATIONS; n++) {
-                    lightByIterations[n] = light(n, values.get(HALF_ITERATIONS), contrast);
+                lightByIterations = new float[ITERATION_ENTRIES];
+                for (int i = 0; i < ITERATION_ENTRIES; i++) {
+                    int n = i < EXACT_ITERATIONS ? i : EXACT_ITERATIONS + (i - EXACT_ITERATIONS) * ITERATIONS_PER_ENTRY;
+                    lightByIterations[i] = light(n, values.get(HALF_ITERATIONS), contrast);
                 }
             }
             if (shadeBy.equals(BY_ITERATIONS)) {
@@ -180,7 +186,7 @@ public final class ByRootModel implements ColorModel {
             for (int i = 0; i < roots.length; i++) {
                 int root = roots[i];
                 argb[i] = root < 0 ? missing(root)
-                        : shades[root * LEVELS + level(light[Math.min(iterations[i] & 0xFFFF, MAX_ITERATIONS)])];
+                        : shades[root * LEVELS + level(light[iterationIndex(iterations[i] & 0xFFFF)])];
             }
         }
 
@@ -205,7 +211,7 @@ public final class ByRootModel implements ColorModel {
             for (int i = 0; i < roots.length; i++) {
                 int root = roots[i];
                 argb[i] = root < 0 ? missing(root) : shades[root * LEVELS
-                        + level(light1[Math.min(iterations[i] & 0xFFFF, MAX_ITERATIONS)] * light2[distanceIndex(maxAbs[i])])];
+                        + level(light1[iterationIndex(iterations[i] & 0xFFFF)] * light2[distanceIndex(maxAbs[i])])];
             }
         }
 
@@ -215,6 +221,10 @@ public final class ByRootModel implements ColorModel {
 
         private static int level(float light) {
             return (int) (light * (LEVELS - 1) + 0.5f);
+        }
+
+        private static int iterationIndex(int n) {
+            return n < EXACT_ITERATIONS ? n : EXACT_ITERATIONS + (n - EXACT_ITERATIONS) / ITERATIONS_PER_ENTRY;
         }
 
         private static int distanceIndex(float distance) {
