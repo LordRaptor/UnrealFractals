@@ -18,10 +18,17 @@ final class StatusText {
             return "Calculating...";
         }
         String resolution = frame.factor() == 1 ? "Full resolution" : "1/" + frame.factor() + " resolution";
-        String samples = frame.supersampling() == 1 ? "" : ", " + frame.supersampling() + " x " + frame.supersampling()
-                + " samples";
-        return resolution + samples + ", " + Math.round(frame.elapsed().toNanos() / 1e6) + " ms";
+        int requested = frame.request().supersampling();
+        boolean reduced = frame.isFinal() && frame.supersampling() < requested;
+        String samples = frame.supersampling() == 1 && !reduced ? "" : ", " + samples(frame.supersampling()) + " samples";
+        String reason = reduced ? " (" + samples(requested) + " needs too much memory)" : "";
+        return resolution + samples + reason + ", " + Math.round(frame.elapsed().toNanos() / 1e6) + " ms";
     }
+
+    private static String samples(int perSide) {
+        return perSide + " x " + perSide;
+    }
+
 
     /** The most important thing to tell the user, or an empty text. */
     static String message(Throwable failure, ExplorerModel.Limit limit) {

@@ -11,7 +11,7 @@ Each task ends with a passing build, tests for what it added, and its status upd
 | 1 | Project setup | - | Done |
 | 2 | Newton kernel and benchmarks | 1 | Done |
 | 3 | Render engine | 1 | Done |
-| 4 | Explorer: preview and navigation | 2, 3 | Not started |
+| 4 | Explorer: preview and navigation | 2, 3 | Done |
 | 5 | Explorer: roots, A and sidebar | 4 | Not started |
 | 6 | Coloring | 4 | Not started |
 | 7 | Stored, resumable renders | 2, 3 | Not started |

@@ -32,7 +32,7 @@ public final class PreviewRenderer implements AutoCloseable {
 
     private static final long TARGET_NANOS = Duration.ofMillis(33).toNanos();
     /** The resolution is only raised if that is expected to stay below the target by this much, to avoid flickering. */
-    private static final double RAISE_BELOW = 0.8 * TARGET_NANOS;
+    private static final double RAISE_BELOW = 0.65 * TARGET_NANOS;
     /** When to give up a reduced pass for newer input. */
     private static final Duration OVERDUE = Duration.ofMillis(250);
     private static final Duration FIRST_PATIENCE_AT_MAX_FACTOR = Duration.ofSeconds(1);
