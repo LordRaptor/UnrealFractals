@@ -7,8 +7,8 @@ normal use, and differences below about 20% mean little.
 
 | Color model | One tile | Per sample | Preparing the tables |
 |---|---|---|---|
-| By root, shaded by iterations (default) | 0.41 ms | 1.6 ns | 0.29 ms |
-| By root, shaded by iterations and distance | 0.78 ms | 3.0 ns | 0.66 ms |
+| By root, shaded by iterations (default) | 0.41 ms | 1.6 ns | 0.40 ms |
+| By root, shaded by iterations and distance | 0.78 ms | 3.0 ns | 0.74 ms |
 | Classic Periodic | 3.8 ms | 15 ns | 0.07 ms |
 | Classic Smooth | 3.8 ms | 15 ns | 1.0 ms |
 | Grayscale | 0.53 ms | 2.0 ns | 0.06 ms |

@@ -238,6 +238,8 @@ The first version ships at least these three; more can follow at any time.
 - **Classic Periodic** and **Classic Smooth:** hue from the angle of the final z, with the old formulas for saturation
   and brightness, including their adjustable constants. Both also have a hue shift. Angles just below a full circle, and
   those of a z within 1e-4 of 0, count as 0; otherwise a root at 0 or on the positive real axis would flicker.
+  This has two limits: different roots closer to 0 than 1e-4 have the same hue, and with a large epsilon the final z can be
+  further than that from a root at 0, which then still flickers.
 - **Grayscale:** the brightness of Classic Periodic without color, optionally inverted.
 - Unconverged and undefined pixels each have a configurable color, black by default.
 
