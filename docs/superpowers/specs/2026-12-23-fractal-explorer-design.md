@@ -152,9 +152,9 @@ The same viewport and fractal parameters are rendered with two separate sets of 
 While panning and zooming, the previous image is moved or scaled as a placeholder. Preview channels stay in memory, so
 recoloring needs no recalculation.
 
-Targets **(call)**, for degree 8 or lower, A = 1, 1200x800, the default viewport and default preview quality on the user's machine: at least 30
-updates per second while dragging, and full resolution within 500 ms of pausing. These are unmeasured. Roadmap task 2 measures
-them before GUI work depends on them.
+Targets **(call)**, for degree 8 or lower, A = 1, 1200x800, the default viewport and default preview quality on the
+user's machine: at least 30 updates per second while dragging, and full resolution within 500 ms of pausing. The
+calculation alone meets both; see [the results](../../benchmarks/newton-kernel.md).
 
 ## 5. Newton fractal
 
