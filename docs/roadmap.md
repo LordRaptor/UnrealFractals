@@ -8,7 +8,7 @@ Each task ends with a passing build, tests for what it added, and its status upd
 
 | # | Task | Depends on | Status |
 |---|---|---|---|
-| 1 | Project setup | - | Not started |
+| 1 | Project setup | - | Done |
 | 2 | Newton kernel and benchmarks | 1 | Not started |
 | 3 | Render engine | 1 | Not started |
 | 4 | Explorer: preview and navigation | 2, 3 | Not started |
@@ -71,6 +71,7 @@ with one or more color models. No GUI.
 ## 9. Export in the app
 **Scope:** export dialog with size, cm/DPI, viewport frame and disk estimate; progress, pause and cancel; opening
 existing renders to continue or recolor; packaging the app as a Windows application image.
+The zip from the standard `distZip` task does not start, because it puts JavaFX on the classpath.
 **Done when:** the whole path works from exploring to a finished PNG, including closing the app mid-export and
 continuing later.
 
