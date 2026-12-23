@@ -6,6 +6,7 @@ import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.TextInputControl;
+import javafx.scene.control.TitledPane;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
@@ -16,6 +17,9 @@ import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
@@ -28,6 +32,10 @@ abstract class WindowTest {
 
     final ExplorerModel model = new ExplorerModel();
     final FakeDialogs dialogs = new FakeDialogs();
+    final FakeFileViewer files = new FakeFileViewer();
+    @TempDir
+    Path renderFolder;
+    UserSettings settings;
     ExplorerView view;
     PreviewPane pane;
     Stage stage;
@@ -35,7 +43,8 @@ abstract class WindowTest {
     @BeforeEach
     void open() throws Exception {
         Fx.run(() -> {
-            view = new ExplorerView(model, dialogs);
+            settings = UserSettings.temporary(renderFolder);
+            view = new ExplorerView(model, settings, dialogs, files);
             pane = view.previewPane();
             stage = new Stage();
             view.attachTo(stage);
@@ -50,6 +59,15 @@ abstract class WindowTest {
             stage.close();
             view.close();
         });
+    }
+
+    /** A window for tools, which neither reads nor writes the settings of the user. */
+    static ExplorerView createView(ExplorerModel model) {
+        return createView(model, Path.of("build", "tool-renders").toAbsolutePath());
+    }
+
+    static ExplorerView createView(ExplorerModel model, Path folder) {
+        return new ExplorerView(model, UserSettings.temporary(folder), null, new FakeFileViewer());
     }
 
     void waitForFinalPicture() throws Exception {
@@ -69,6 +87,12 @@ abstract class WindowTest {
 
     NumberField field(String id) {
         return find("#" + id, NumberField.class);
+    }
+
+    /** Shows the content of a section in the sidebar, whose controls cannot get the focus otherwise. */
+    void unfold(String section) {
+        find("#section-" + section, TitledPane.class).setExpanded(true);
+        layout();
     }
 
     String text(String selector) {

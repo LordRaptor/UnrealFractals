@@ -1,22 +1,33 @@
 package lu.unreal.newtonfractals.app;
 
 import javafx.geometry.Rectangle2D;
+import javafx.scene.Scene;
 import javafx.scene.SnapshotParameters;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.DialogPane;
+import javafx.scene.control.ListView;
+import javafx.scene.control.MenuBar;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.image.WritableImage;
 import javafx.scene.transform.Transform;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 
 import lu.unreal.newtonfractals.coloring.ColorModel;
 import lu.unreal.newtonfractals.fractal.newton.NewtonFractal;
 import lu.unreal.newtonfractals.fractal.newton.Root;
 import lu.unreal.newtonfractals.scene.FrameShape;
+import lu.unreal.newtonfractals.scene.ImageSize;
 import lu.unreal.newtonfractals.scene.Quality;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.OptionalInt;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -45,7 +56,7 @@ final class WindowPicture {
         }, (model, view) -> view.previewPane().rootHandles().setHovered(2));
         for (ColorModel colorModel : NewtonFractal.INSTANCE.colorModels()) {
             BiConsumer<ExplorerModel, ExplorerView> scrollDown =
-                    (model, view) -> ((ScrollPane) view.scene().lookup(".sidebar")).setVvalue(1);
+                    (model, view) -> ((ScrollPane) view.scene().lookup("#sections")).setVvalue(1);
             save(new File(directory, "colors-" + colorModel.id() + "-start.png"),
                     model -> model.setColorModel(colorModel), scrollDown);
             save(new File(directory, "colors-" + colorModel.id() + "-eight-roots.png"), model -> {
@@ -65,8 +76,80 @@ final class WindowPicture {
                 model.selectRoot(RootList.NONE);
             }
             model.selectRoot(40);
-        }, (model, view) -> ((ScrollPane) view.scene().lookup(".sidebar")).setVvalue(1));
+        }, (model, view) -> ((ScrollPane) view.scene().lookup("#sections")).setVvalue(1));
+        saveExport(directory);
         System.exit(0);
+    }
+
+    /** The dialogs for the final render, and the panel that shows its progress. */
+    private static void saveExport(File directory) throws Exception {
+        Path renders = Files.createTempDirectory(directory.toPath(), "renders-");
+        ExplorerModel model = new ExplorerModel();
+        ExplorerView view = Fx.call(() -> WindowTest.createView(model, renders));
+        Stage stage = Fx.call(() -> {
+            Stage created = new Stage();
+            view.attachTo(created);
+            created.show();
+            addFiveRoots(model);
+            model.setOutputSize(new ImageSize(7087, 4724));
+            return created;
+        });
+        waitForPicture(model, view);
+        Fx.run(() -> ((Button) view.scene().lookup("#export-image")).fire());
+        Fx.waitFor("the folder was checked", () -> !((Button) dialog("export-dialog").lookup("#export-start")).isDisabled());
+        waitForPicture(model, view);
+        write(new File(directory, "export-frame.png"), stage.getScene());
+        write(new File(directory, "export-dialog.png"), dialog("export-dialog").getScene());
+        Fx.run(() -> {
+            selectUnit(PrintSize.Unit.CENTIMETERS);
+            model.setOutputSize(new ImageSize(30000, 60000));
+            ((TextField) dialog("export-dialog").lookup("#export-folder-name")).setText("a:b");
+        });
+        write(new File(directory, "export-dialog-problem.png"), dialog("export-dialog").getScene());
+        Fx.run(() -> {
+            ((TextField) dialog("export-dialog").lookup("#export-folder-name")).setText("");
+            model.setOutputSize(new ImageSize(7087, 4724));
+        });
+        Fx.waitFor("the folder was checked", () -> !((Button) dialog("export-dialog").lookup("#export-start")).isDisabled());
+        Fx.run(() -> ((Button) dialog("export-dialog").lookup("#export-start")).fire());
+        Fx.waitFor("some tiles are finished", () -> view.exports().status().done() > 60);
+        write(new File(directory, "job-running.png"), stage.getScene());
+        Fx.run(() -> view.exports().pause());
+        Fx.waitFor("it is paused", () -> !view.exports().isBusy());
+        write(new File(directory, "job-paused.png"), stage.getScene());
+        Fx.run(() -> view.exports().cancel());
+        write(new File(directory, "job-cancelled.png"), stage.getScene());
+
+        Fx.run(() -> {
+            model.setOutputSize(new ImageSize(600, 400));
+            view.exports().start(new ExportModel.Request(new RenderFolders.Choice(renders, "eight-roots", "", null),
+                    model.state().renderSettings(OptionalInt.of(300)), model.state().coloringWithRoots()));
+        });
+        Fx.waitFor("the image is finished", () -> !view.exports().isBusy());
+        write(new File(directory, "job-finished.png"), stage.getScene());
+        Fx.run(() -> openRender(view));
+        Fx.waitFor("the renders are listed", () -> ((ListView<?>) dialog("open-render-dialog").lookup("#render-list"))
+                .getItems().size() == 2);
+        write(new File(directory, "open-render.png"), dialog("open-render-dialog").getScene());
+        Fx.run(() -> {
+            stage.close();
+            view.close();
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void selectUnit(PrintSize.Unit unit) {
+        ((ComboBox<PrintSize.Unit>) dialog("export-dialog").lookup("#export-unit")).setValue(unit);
+    }
+
+    private static void openRender(ExplorerView view) {
+        ((MenuBar) view.scene().lookup(".menu-bar")).getMenus().getFirst().getItems().stream()
+                .filter(item -> "Open render...".equals(item.getText())).findFirst().orElseThrow().fire();
+    }
+
+    private static DialogPane dialog(String id) {
+        return (DialogPane) Window.getWindows().stream().map(window -> window.getScene().getRoot())
+                .filter(root -> id.equals(root.getId())).findFirst().orElseThrow();
     }
 
     private static void addFiveRoots(ExplorerModel model) {
@@ -79,7 +162,7 @@ final class WindowPicture {
     private static void save(File file, Consumer<ExplorerModel> prepare, BiConsumer<ExplorerModel, ExplorerView> decorate)
             throws Exception {
         ExplorerModel model = new ExplorerModel();
-        ExplorerView view = Fx.call(() -> new ExplorerView(model));
+        ExplorerView view = Fx.call(() -> WindowTest.createView(model));
         Stage stage = Fx.call(() -> {
             Stage created = new Stage();
             created.setScene(view.scene());
@@ -87,20 +170,30 @@ final class WindowPicture {
             prepare.accept(model);
             return created;
         });
+        waitForPicture(model, view);
+        Fx.run(() -> decorate.accept(model, view));
+        write(file, view.scene());
+        Fx.run(() -> {
+            stage.close();
+            view.close();
+        });
+    }
+
+    private static void waitForPicture(ExplorerModel model, ExplorerView view) throws Exception {
         Fx.waitFor("the picture is final", () -> {
             PaintedFrame frame = view.preview().frameProperty().get();
             return frame != null && frame.isFinal() && frame.request().equals(model.previewRequestProperty().get())
                     && frame.coloring() == model.sceneColoring();
         });
+    }
+
+    private static void write(File file, Scene scene) throws Exception {
+        Thread.sleep(300); // for the layout of a window that has just changed
         BufferedImage picture = Fx.call(() -> {
-            decorate.accept(model, view);
             SnapshotParameters parameters = new SnapshotParameters();
-            parameters.setTransform(Transform.scale(stage.getOutputScaleX(), stage.getOutputScaleY()));
-            return copy(view.scene().getRoot().snapshot(parameters, null));
-        });
-        Fx.run(() -> {
-            stage.close();
-            view.close();
+            Window window = scene.getWindow();
+            parameters.setTransform(Transform.scale(window.getOutputScaleX(), window.getOutputScaleY()));
+            return copy(scene.getRoot().snapshot(parameters, null));
         });
         ImageIO.write(picture, "png", file);
         System.out.println(file);

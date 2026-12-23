@@ -18,6 +18,11 @@ application {
     applicationDefaultJvmArgs = ['--enable-native-access=javafx.graphics']
 }
 
+// Gson only uses these annotations when it is compiled.
+configurations.named('runtimeClasspath') {
+    exclude group: 'com.google.errorprone', module: 'error_prone_annotations'
+}
+
 tasks.named('test') {
     // Tests run on the classpath, where JavaFX is part of the unnamed module.
     jvmArgs '--enable-native-access=ALL-UNNAMED'

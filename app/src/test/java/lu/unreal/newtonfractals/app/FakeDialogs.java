@@ -10,7 +10,8 @@ final class FakeDialogs implements Dialogs {
 
     final List<String> calls = new ArrayList<>();
     UnsavedChanges answer = UnsavedChanges.CANCEL;
-    /** The next file to choose; null cancels. */
+    boolean stopRender;
+    /** The next file or folder to choose; null cancels. */
     Path file;
 
     @Override
@@ -23,6 +24,23 @@ final class FakeDialogs implements Dialogs {
     public Optional<Path> chooseFileToSave(Path folder, String name) {
         calls.add("save in " + folder + " as " + name);
         return Optional.ofNullable(file);
+    }
+
+    @Override
+    public Optional<Path> chooseFolder(String title, Path folder) {
+        calls.add(title + " in " + folder);
+        return Optional.ofNullable(file);
+    }
+
+    @Override
+    public boolean askToStopRender() {
+        calls.add("stop render");
+        return stopRender;
+    }
+
+    @Override
+    public void showControls() {
+        calls.add("controls");
     }
 
     @Override

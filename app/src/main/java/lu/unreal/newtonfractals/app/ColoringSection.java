@@ -39,8 +39,9 @@ final class ColoringSection {
         this.model = model;
         ComboBox<ColorModel> chooser = Settings.choice("color-model", model, model.coloring().models(),
                 ColorModel::displayName, () -> model.coloring().model(), model::setColorModel);
-        node = Settings.section("Coloring", Settings.rows(Settings.row("Color model", chooser)), shownControls,
+        node = new VBox(Settings.rows(Settings.row("Color model", chooser)), shownControls,
                 Settings.button("reset-coloring", "Reset these settings", model::resetColorSettings));
+        node.getStyleClass().add("section");
         model.stateProperty().subscribe(state -> showControls(state.design().coloring().model()));
     }
 

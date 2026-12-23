@@ -2,9 +2,11 @@ package lu.unreal.newtonfractals.app;
 
 import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import lu.unreal.newtonfractals.coloring.Coloring;
 import lu.unreal.newtonfractals.fractal.newton.NewtonFractal;
 import lu.unreal.newtonfractals.json.FileFormatException;
 import lu.unreal.newtonfractals.scene.SceneCodec;
+import lu.unreal.newtonfractals.storage.RenderSettings;
 
 import java.io.IOException;
 import java.nio.file.AccessDeniedException;
@@ -22,16 +24,17 @@ final class SceneDocument {
     private final SceneCodec codec = new SceneCodec(List.of(NewtonFractal.INSTANCE));
     private final ExplorerModel model;
     private final Dialogs dialogs;
+    private final UserSettings settings;
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper(APP_NAME);
     /** Null if the scene was neither opened nor saved yet. */
     private Path file;
-    private Path folder;
     /** The scene as it is in the file, or as it was at the start. */
     private SceneState saved;
 
-    SceneDocument(ExplorerModel model, Dialogs dialogs) {
+    SceneDocument(ExplorerModel model, Dialogs dialogs, UserSettings settings) {
         this.model = model;
         this.dialogs = dialogs;
+        this.settings = settings;
         saved = model.state();
         model.stateProperty().subscribe(state -> updateTitle());
     }
@@ -47,7 +50,8 @@ final class SceneDocument {
 
     void newScene() {
         if (mayLeave()) {
-            replace(SceneState.startingWith(SceneState.START_ROOTS), null);
+            replace(SceneState.startingWith(SceneState.START_ROOTS).withOutputSize(settings.outputSize())
+                    .withFinalQuality(settings.finalQuality()), null);
         }
     }
 
@@ -55,7 +59,7 @@ final class SceneDocument {
         if (!mayDiscard()) {
             return;
         }
-        Optional<Path> chosen = dialogs().chooseFileToOpen(folder);
+        Optional<Path> chosen = dialogs().chooseFileToOpen(settings.sceneFolder());
         if (chosen.isEmpty()) {
             return;
         }
@@ -69,6 +73,24 @@ final class SceneDocument {
         replace(scene, chosen.get());
     }
 
+    /**
+     * Shows the scene of a stored render, as a new scene without a file.
+     *
+     * @return false if the user wants to keep the current scene, or if the app cannot show the other one
+     */
+    boolean openRender(RenderSettings render, Coloring coloring) {
+        if (!mayDiscard()) {
+            return false;
+        }
+        try {
+            replace(SceneState.of(render, coloring, model.state().previewQuality()), null);
+            return true;
+        } catch (FileFormatException e) {
+            dialogs().showError("The scene could not be loaded", describe(e));
+            return false;
+        }
+    }
+
     /** @return whether the scene is saved now */
     boolean save() {
         return file == null ? saveAs() : saveTo(file);
@@ -76,7 +98,7 @@ final class SceneDocument {
 
     boolean saveAs() {
         String name = file == null ? "scene.json" : file.getFileName().toString();
-        return dialogs().chooseFileToSave(folder, name).map(this::saveTo).orElse(false);
+        return dialogs().chooseFileToSave(settings.sceneFolder(), name).map(this::saveTo).orElse(false);
     }
 
     /**
@@ -86,7 +108,7 @@ final class SceneDocument {
      * @return false if the user wants to stay
      */
     boolean mayLeave() {
-        return file == null && model.state().differsOnlyInViewOrQuality(saved) || mayDiscard();
+        return file == null && model.state().differsOnlyInViewOrExport(saved) || mayDiscard();
     }
 
     /** Asks what to do with unsaved changes, and saves them if wanted. Returns false if the user wants to stay. */
@@ -129,7 +151,8 @@ final class SceneDocument {
     private void setFile(Path newFile) {
         file = newFile;
         if (newFile != null) {
-            folder = newFile.toAbsolutePath().getParent();
+            settings.setSceneFolder(newFile.toAbsolutePath().getParent());
+            settings.save();
         }
         updateTitle();
     }
@@ -137,6 +160,11 @@ final class SceneDocument {
     private void updateTitle() {
         boolean modified = isModified();
         title.set(file == null && !modified ? APP_NAME : (modified ? "*" : "") + name() + " - " + APP_NAME);
+    }
+
+    /** The name of the file, or an empty text if there is none. */
+    String fileName() {
+        return file == null ? "" : file.getFileName().toString();
     }
 
     private String name() {

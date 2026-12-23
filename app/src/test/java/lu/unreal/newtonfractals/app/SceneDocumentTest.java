@@ -25,7 +25,7 @@ class SceneDocumentTest {
     Path folder;
     private final ExplorerModel model = new ExplorerModel();
     private final FakeDialogs dialogs = new FakeDialogs();
-    private final SceneDocument document = new SceneDocument(model, dialogs);
+    private final SceneDocument document = new SceneDocument(model, dialogs, UserSettings.temporary(Path.of("renders")));
 
     private String title() {
         return document.titleProperty().get();
@@ -126,6 +126,7 @@ class SceneDocumentTest {
         model.setViewport(new Viewport(1, 2, 0.5));
         model.setPreviewQuality(new Quality(222, 3));
         model.setFinalQuality(new Quality(3333, 4));
+        model.setOutputSize(new ImageSize(10, 10));
         model.setPreviewAtFinalQuality(true);
         assertTrue(document.isModified(), "it can still be saved");
         assertTrue(document.mayLeave());
@@ -139,7 +140,7 @@ class SceneDocumentTest {
         List<Runnable> changes = List.of(() -> model.moveRoot(1, 2, 2), () -> model.setRootColor(1, 0x123456),
                 () -> model.setFactor(0.9, 0), () -> model.setEpsilon(1e-5),
                 () -> model.setColorModel(model.coloring().models().get(1)),
-                () -> model.setFrameShape(FrameShape.SQUARE), () -> model.setOutputSize(new ImageSize(10, 10)));
+                () -> model.setFrameShape(FrameShape.SQUARE));
         for (Runnable change : changes) {
             model.load(SceneState.startingWith(SceneState.START_ROOTS));
             model.zoomAt(1, 1, 2);

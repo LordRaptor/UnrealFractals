@@ -113,7 +113,7 @@ final class PreviewSpeed {
     }
 
     private void open() {
-        view = new ExplorerView(model);
+        view = WindowTest.createView(model);
         stage = new Stage();
         stage.setScene(view.scene());
         stage.show();

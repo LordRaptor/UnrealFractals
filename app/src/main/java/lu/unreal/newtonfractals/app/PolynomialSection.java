@@ -2,7 +2,6 @@ package lu.unreal.newtonfractals.app;
 
 import javafx.application.Platform;
 import javafx.scene.control.TextArea;
-import javafx.scene.layout.VBox;
 import lu.unreal.newtonfractals.math.Complex;
 import lu.unreal.newtonfractals.math.ComplexPolynomial;
 
@@ -11,7 +10,6 @@ final class PolynomialSection {
 
     private final ExplorerModel model;
     private final TextArea text = new TextArea();
-    private final VBox node = Settings.section("Polynomial", text);
     private RootList shown;
 
     PolynomialSection(ExplorerModel model) {
@@ -22,7 +20,7 @@ final class PolynomialSection {
         text.setPrefRowCount(3);
         // While dragging, the roots can change many times before the screen is updated. This runs once per update.
         Runnable update = this::update;
-        node.sceneProperty().subscribe((before, after) -> {
+        text.sceneProperty().subscribe((before, after) -> {
             if (before != null) {
                 before.removePreLayoutPulseListener(update);
             }
@@ -33,8 +31,8 @@ final class PolynomialSection {
         model.stateProperty().subscribe(state -> Platform.requestNextPulse());
     }
 
-    VBox node() {
-        return node;
+    TextArea node() {
+        return text;
     }
 
     private void update() {

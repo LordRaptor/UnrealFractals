@@ -15,7 +15,16 @@ interface Dialogs {
 
     Optional<Path> chooseFileToSave(Path folder, String name);
 
+    /** @param folder where to start; the nearest one that exists is used */
+    Optional<Path> chooseFolder(String title, Path folder);
+
     UnsavedChanges askAboutUnsavedChanges(String sceneName);
+
+    /** @return true to stop the final render and to close the app */
+    boolean askToStopRender();
+
+    /** Lists what can be done with the mouse and the keyboard. */
+    void showControls();
 
     void showError(String title, String message);
 }

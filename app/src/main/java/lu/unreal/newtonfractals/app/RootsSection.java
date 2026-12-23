@@ -1,5 +1,7 @@
 package lu.unreal.newtonfractals.app;
 
+import javafx.beans.property.ReadOnlyStringProperty;
+import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.css.PseudoClass;
 import javafx.geometry.Bounds;
 import javafx.scene.control.Button;
@@ -21,13 +23,13 @@ import java.util.OptionalDouble;
 import java.util.function.DoubleFunction;
 import java.util.function.ToDoubleFunction;
 
-/** The list of roots. One row per root, which stays the same object while the root exists. */
+/** Shows and edits the list of roots. One row per root, which stays the same object while the root exists. */
 final class RootsSection extends VBox {
 
     private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
 
     private final ExplorerModel model;
-    private final Label title = new Label();
+    private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper();
     private final VBox rows = new VBox();
     private final ScrollPane scroller = new ScrollPane(rows);
     private final Label sharedHint = new Label("Roots at the same position all have the color of the first one.");
@@ -38,8 +40,6 @@ final class RootsSection extends VBox {
     RootsSection(ExplorerModel model) {
         this.model = model;
         getStyleClass().add("section");
-        title.setId("roots-title");
-        title.getStyleClass().add("section-title");
         scroller.setId("root-list");
         scroller.setFitToWidth(true);
         scroller.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -54,10 +54,15 @@ final class RootsSection extends VBox {
         handles.selectedProperty().bindBidirectional(model.handlesVisibleProperty());
         HBox buttons = new HBox(add, handles);
         buttons.getStyleClass().add("buttons");
-        getChildren().addAll(title, scroller, sharedHint, buttons);
+        getChildren().addAll(scroller, sharedHint, buttons);
 
         model.stateProperty().subscribe(state -> showRoots(state.design().roots()));
         model.selectedRootProperty().subscribe(selected -> showSelected(selected.intValue()));
+    }
+
+    /** For the section: also says how many roots there are. */
+    ReadOnlyStringProperty titleProperty() {
+        return title.getReadOnlyProperty();
     }
 
     private void showRoots(RootList roots) {
@@ -71,7 +76,7 @@ final class RootsSection extends VBox {
         if (!rows.getChildren().equals(inOrder)) {
             rows.getChildren().setAll(inOrder);
         }
-        title.setText("Roots (" + roots.entries().size() + " of " + NewtonParameters.MAX_ROOTS + ")");
+        title.set("Roots (" + roots.entries().size() + " of " + NewtonParameters.MAX_ROOTS + ")");
         Settings.show(scroller, !roots.isEmpty());
         Settings.show(sharedHint, roots.highestMultiplicity() > 1);
     }

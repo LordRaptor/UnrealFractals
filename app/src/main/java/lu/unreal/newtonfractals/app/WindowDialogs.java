@@ -3,7 +3,10 @@ package lu.unreal.newtonfractals.app;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.Label;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Region;
+import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
 
@@ -36,6 +39,20 @@ final class WindowDialogs implements Dialogs {
         return Optional.ofNullable(chooser.showSaveDialog(owner.get())).map(File::toPath);
     }
 
+    @Override
+    public Optional<Path> chooseFolder(String title, Path folder) {
+        DirectoryChooser chooser = new DirectoryChooser();
+        chooser.setTitle(title);
+        Path existing = folder;
+        while (existing != null && !Files.isDirectory(existing)) {
+            existing = existing.getParent();
+        }
+        if (existing != null) {
+            chooser.setInitialDirectory(existing.toFile());
+        }
+        return Optional.ofNullable(chooser.showDialog(owner.get())).map(File::toPath);
+    }
+
     private static FileChooser createChooser(String title, Path folder) {
         FileChooser chooser = new FileChooser();
         chooser.setTitle(title);
@@ -54,6 +71,44 @@ final class WindowDialogs implements Dialogs {
                 "Do you want to save the changes to " + sceneName + "?", save, discard, ButtonType.CANCEL);
         ButtonType answer = alert.showAndWait().orElse(ButtonType.CANCEL);
         return answer == save ? UnsavedChanges.SAVE : answer == discard ? UnsavedChanges.DISCARD : UnsavedChanges.CANCEL;
+    }
+
+    @Override
+    public boolean askToStopRender() {
+        ButtonType stop = new ButtonType("Stop and exit", ButtonData.YES);
+        ButtonType stay = new ButtonType("Keep rendering", ButtonData.CANCEL_CLOSE);
+        return createAlert(Alert.AlertType.CONFIRMATION, "Render in progress", """
+                The final render is not finished yet.
+
+                If you exit now, all finished tiles are kept. You can continue later with File > Open render.""",
+                stop, stay).showAndWait().orElse(stay) == stop;
+    }
+
+    @Override
+    public void showControls() {
+        String[] controls = {
+                "Add a root", "Double-click an empty place",
+                "Move a root", "Drag its handle",
+                "Delete the selected root", "Delete",
+                "Zoom at the pointer", "Mouse wheel",
+                "Zoom to a rectangle", "Shift + drag",
+                "Move the view", "Drag an empty place",
+                "Reset the view", "Home",
+                "Undo, redo", "Ctrl+Z, Ctrl+Y",
+                "New, open, save a scene", "Ctrl+N, Ctrl+O, Ctrl+S",
+                "Export an image", "Ctrl+E",
+                "Open a stored render", "Ctrl+Shift+O"};
+        GridPane table = new GridPane();
+        table.getStyleClass().add("controls-table");
+        for (int i = 0; i < controls.length; i += 2) {
+            Label input = new Label(controls[i + 1]);
+            input.getStyleClass().add("input");
+            table.addRow(i / 2, new Label(controls[i]), input);
+        }
+        Alert alert = createAlert(Alert.AlertType.INFORMATION, "Mouse and keyboard", "", ButtonType.CLOSE);
+        alert.setGraphic(null);
+        alert.getDialogPane().setContent(table);
+        alert.showAndWait();
     }
 
     @Override

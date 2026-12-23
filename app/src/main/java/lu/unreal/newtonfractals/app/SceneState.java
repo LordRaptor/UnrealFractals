@@ -12,8 +12,10 @@ import lu.unreal.newtonfractals.scene.FractalScene;
 import lu.unreal.newtonfractals.scene.FrameShape;
 import lu.unreal.newtonfractals.scene.ImageSize;
 import lu.unreal.newtonfractals.scene.Quality;
+import lu.unreal.newtonfractals.storage.RenderSettings;
 
 import java.util.List;
+import java.util.OptionalInt;
 
 /** Everything about a Newton scene that the user can change and save, as one immutable value. */
 record SceneState(Design design, double epsilon, FrameShape frameShape, Quality previewQuality,
@@ -23,11 +25,20 @@ record SceneState(Design design, double epsilon, FrameShape frameShape, Quality 
     static final List<Root> START_ROOTS =
             List.of(new Root(1, 0), new Root(-0.5, Math.sqrt(0.75)), new Root(-0.5, -Math.sqrt(0.75)));
 
+    static final ImageSize DEFAULT_OUTPUT_SIZE = new ImageSize(1920, 1080);
+    static final Quality DEFAULT_FINAL_QUALITY = new Quality(500, 2);
+
     static SceneState startingWith(List<Root> roots) {
         return new SceneState(new Design(RootList.of(roots), Factor.ONE, Viewport.DEFAULT,
                 Coloring.defaults(NewtonFractal.INSTANCE.colorModels())),
                 NewtonParameters.DEFAULT_EPSILON, FrameShape.MATCH_WINDOW, new Quality(100, 1), false,
-                new Quality(500, 2), new ImageSize(1920, 1080));
+                DEFAULT_FINAL_QUALITY, DEFAULT_OUTPUT_SIZE);
+    }
+
+    /** The scene that a stored render shows, with the frame of its image. */
+    static SceneState of(RenderSettings render, Coloring coloring, Quality previewQuality) throws FileFormatException {
+        return of(new FractalScene(render.definition(), render.viewport(), FrameShape.OUTPUT_SIZE, previewQuality, false,
+                render.quality(), render.size(), coloring));
     }
 
     /** Fails if the app cannot show this scene. */
@@ -43,9 +54,26 @@ record SceneState(Design design, double epsilon, FrameShape frameShape, Quality 
     }
 
     FractalScene toScene() {
-        return new FractalScene(new FractalDefinition<>(NewtonFractal.INSTANCE, formula()), design.viewport(), frameShape,
-                previewQuality, previewAtFinalQuality, finalQuality, outputSize,
-                design.coloring().withPartColors(design.roots().colors()));
+        return new FractalScene(definition(), design.viewport(), frameShape, previewQuality, previewAtFinalQuality,
+                finalQuality, outputSize, coloringWithRoots());
+    }
+
+    /**
+     * What the final render calculates.
+     *
+     * @throws IllegalArgumentException with a message for the user if that is not possible
+     */
+    RenderSettings renderSettings(OptionalInt dpi) {
+        return new RenderSettings(definition(), design.viewport(), finalQuality, outputSize, dpi);
+    }
+
+    private FractalDefinition<NewtonFormula> definition() {
+        return new FractalDefinition<>(NewtonFractal.INSTANCE, formula());
+    }
+
+    /** The coloring together with the colors of the roots. */
+    Coloring coloringWithRoots() {
+        return design.coloring().withPartColors(design.roots().colors());
     }
 
     NewtonFormula formula() {
@@ -71,10 +99,13 @@ record SceneState(Design design, double epsilon, FrameShape frameShape, Quality 
         return new SceneColoring(design.coloring(), design.roots());
     }
 
-    /** Whether the scenes show the same fractal in the same colors, but maybe another part of it or in another quality. */
-    boolean differsOnlyInViewOrQuality(SceneState other) {
+    /**
+     * Whether the scenes show the same fractal in the same colors, but maybe another part of it, or in another quality or size.
+     */
+    boolean differsOnlyInViewOrExport(SceneState other) {
         return withDesign(design.withViewport(other.design.viewport())).withPreviewQuality(other.previewQuality)
-                .withPreviewAtFinalQuality(other.previewAtFinalQuality).withFinalQuality(other.finalQuality).equals(other);
+                .withPreviewAtFinalQuality(other.previewAtFinalQuality).withFinalQuality(other.finalQuality)
+                .withOutputSize(other.outputSize).equals(other);
     }
 
     SceneState withDesign(Design newDesign) {
