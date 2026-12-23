@@ -405,9 +405,11 @@ class PreviewRendererTest {
     void newInputWaitsForItsOwnPauseAfterARefinement() throws InterruptedException {
         renderer.update(request(1));
         nextFrame();
+        settle(); // otherwise the pause could count as time spent in the listener
         timer.advance(PAUSE);
         assertTrue(nextFrame().isFinal());
         settle();
+
 
         renderer.update(request(2));
         assertFalse(nextFrame().isFinal());
