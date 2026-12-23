@@ -144,7 +144,8 @@ public final class StoredRender {
         return render;
     }
 
-    private static RenderSettings readSettings(Path directory, List<? extends Fractal<?>> known) throws StorageException {
+    /** Only reads what a render shows, without looking at its tiles. */
+    public static RenderSettings readSettings(Path directory, List<? extends Fractal<?>> known) throws StorageException {
         Path file = directory.resolve(SETTINGS_FILE);
         try {
             return RenderCodec.read(TextFiles.read(file, "a render"), known);

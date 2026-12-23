@@ -39,6 +39,11 @@ public record RenderSettings(FractalDefinition<?> definition, Viewport viewport,
         }
     }
 
+    /** Whether both calculate exactly the same values. Only the resolution for printing can differ. */
+    public boolean calculatesSameAs(RenderSettings other) {
+        return equals(new RenderSettings(other.definition, other.viewport, other.quality, other.size, dpi));
+    }
+
     /**
      * All samples of the image. Each side is at most {@link ImageSize#MAX_SIDE} times 4 long, but their product can be
      * larger than an {@code int}.

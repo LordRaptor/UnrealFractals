@@ -38,6 +38,7 @@ import javax.imageio.stream.ImageInputStream;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -138,6 +139,19 @@ class ImageExportTest {
                 ImageExport.start(render, FRACTAL.coloring(), "noise.png", true, IGNORE).completion().join());
         assertArrayEquals(expected(render.settings(), FRACTAL.coloring()), read(image));
         assertEquals(Set.of("noise.png"), images());
+    }
+
+    @Test
+    void canNoteAnotherResolutionForPrinting() throws IOException {
+        StoredRender render = calculated(FRACTAL.settings(20, 10, 1), FRACTAL.coloring());
+        export(render, FRACTAL.coloring());
+        assertEquals(RenderOutcome.COMPLETED, ImageExport.start(render, FRACTAL.coloring(), OptionalInt.of(300), "b.png",
+                false, IGNORE).completion().join());
+        byte[] chunk = {'p', 'H', 'Y', 's', 0, 0, 0x2E, 0x23, 0, 0, 0x2E, 0x23, 1}; // 11811 pixels per meter
+        String wanted = new String(chunk, StandardCharsets.ISO_8859_1);
+        assertFalse(Files.readString(render.imageDirectory().resolve("noise.png"), StandardCharsets.ISO_8859_1)
+                .contains("pHYs"));
+        assertTrue(Files.readString(render.imageDirectory().resolve("b.png"), StandardCharsets.ISO_8859_1).contains(wanted));
     }
 
     @Test
