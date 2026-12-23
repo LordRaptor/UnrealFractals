@@ -320,6 +320,212 @@ class PreviewRendererTest {
         assertEquals(1, most.get());
     }
 
+    /** Keeps a pass running until it is cancelled or released. */
+    private static final class Held {
+
+        final CountDownLatch started = new CountDownLatch(1);
+        final AtomicBoolean released = new AtomicBoolean();
+        final AtomicBoolean cancelled = new AtomicBoolean();
+        final PreviewRequest request = request(new PositionKernel((region, cancel) -> {
+            started.countDown();
+            while (!released.get() && !cancel.isCancelled()) {
+                Thread.onSpinWait();
+            }
+            cancelled.set(cancel.isCancelled());
+        }));
+    }
+
+    @Test
+    void aReducedPassThatBecomesOverdueGivesWayToTheLastInput() throws InterruptedException {
+        assertEquals(4, interactiveFrame(0).factor());
+        Held slow = new Held(); // at factor 1
+        renderer.update(slow.request);
+        await(slow.started);
+        timer.advance(Duration.ofMillis(100));
+        PreviewRequest newest = request(1);
+        renderer.update(newest);
+        timer.advance(Duration.ofMillis(149));
+        assertFalse(slow.cancelled.get());
+        assertTrue(recorder.frames.isEmpty());
+
+        timer.advance(Duration.ofMillis(1));
+        PreviewFrame frame = nextFrame();
+        assertTrue(slow.cancelled.get());
+        assertSame(newest, frame.request());
+        assertEquals(8, frame.factor());
+    }
+
+    @Test
+    void anOverdueReducedPassGoesOnUntilThereIsNewInput() throws InterruptedException {
+        interactiveFrame(0);
+        Held slow = new Held();
+        renderer.update(slow.request);
+        await(slow.started);
+        timer.advance(Duration.ofSeconds(10));
+        assertFalse(slow.cancelled.get());
+
+        PreviewRequest newest = request(1);
+        renderer.update(newest);
+        PreviewFrame frame = nextFrame();
+        assertTrue(slow.cancelled.get());
+        assertSame(newest, frame.request());
+        assertEquals(8, frame.factor());
+    }
+
+    @Test
+    void atTheLowestResolutionPatienceGrowsUntilAFrameIsShown() throws InterruptedException {
+        interactiveFrame(1_000_000);
+        Held[] passes = {new Held(), new Held(), new Held(), new Held()};
+        renderer.update(passes[0].request);
+        for (int i = 0; i < 2; i++) { // given up after one second, then after two
+            await(passes[i].started);
+            renderer.update(passes[i + 1].request);
+            timer.advance(Duration.ofSeconds(i + 1).minusMillis(1));
+            assertFalse(passes[i].cancelled.get());
+            timer.advance(Duration.ofMillis(1));
+            await(passes[i + 1].started);
+            assertTrue(passes[i].cancelled.get());
+        }
+        renderer.update(passes[3].request);
+        timer.advance(Duration.ofSeconds(3)); // the third may take four seconds
+        passes[2].released.set(true);
+        PreviewFrame shown = nextFrame();
+        assertSame(passes[2].request, shown.request());
+        assertEquals(8, shown.factor());
+
+        await(passes[3].started);
+        PreviewRequest newest = request(1);
+        renderer.update(newest);
+        timer.advance(Duration.ofSeconds(1)); // back to one second after a frame
+        assertSame(newest, nextFrame().request());
+        assertTrue(passes[3].cancelled.get());
+    }
+
+    @Test
+    void newInputWaitsForItsOwnPauseAfterARefinement() throws InterruptedException {
+        renderer.update(request(1));
+        nextFrame();
+        timer.advance(PAUSE);
+        assertTrue(nextFrame().isFinal());
+        settle();
+
+        renderer.update(request(2));
+        assertFalse(nextFrame().isFinal());
+        settle();
+        assertTrue(recorder.frames.isEmpty(), "refined without waiting");
+        timer.advance(PAUSE);
+        assertEquals(2, nextFrame().supersampling());
+    }
+
+    @Test
+    void aCancelledPassThatEndsLateDoesNotStartAnotherOne() throws InterruptedException {
+        useEngineWithThreads(3);
+        CountDownLatch refining = new CountDownLatch(1);
+        CountDownLatch releaseOld = new CountDownLatch(1);
+        renderer.update(request(new PositionKernel((region, cancel) -> {
+            if (region.grid().width() == 32) {
+                refining.countDown();
+                await(releaseOld);
+            }
+        })));
+        nextFrame();
+        timer.advance(PAUSE);
+        await(refining);
+
+        AtomicInteger passes = new AtomicInteger();
+        CountDownLatch successorRuns = new CountDownLatch(1);
+        CountDownLatch releaseSuccessor = new CountDownLatch(1);
+        PreviewRequest second = request(new PositionKernel((region, cancel) -> {
+            passes.incrementAndGet();
+            successorRuns.countDown();
+            await(releaseSuccessor);
+        }));
+        renderer.update(second);
+        await(successorRuns);
+        releaseOld.countDown();
+        for (int i = 0; i < 100; i++) { // the third thread would pick up anything started by the end of the old pass
+            engine.submit(new PositionKernel(), Viewport.DEFAULT.grid(1, 1), 1, tile -> { }).completion().join();
+        }
+        assertEquals(1, passes.get());
+        releaseSuccessor.countDown();
+        assertSame(second, nextFrame().request());
+        assertTrue(recorder.failures.isEmpty());
+    }
+
+    /** At 30 ms per frame, the factor is good enough to keep but not to choose. */
+    @Test
+    void theFactorIsOnlyLoweredWithAMargin() throws InterruptedException {
+        long nanosPerSample = Duration.ofMillis(30).toNanos() / (80 * 50);
+        assertEquals(4, interactiveFrame(nanosPerSample).factor());
+        assertEquals(4, interactiveFrame(nanosPerSample).factor(), "raised although 30 ms are expected");
+
+        interactiveFrame(1000);
+        interactiveFrame(5000);
+        assertEquals(2, interactiveFrame(nanosPerSample).factor());
+        assertEquals(2, interactiveFrame(nanosPerSample).factor(), "dropped although it stays below 33 ms");
+    }
+
+    @Test
+    void timeInTheListenerCountsTowardsTheUpdateRate() throws InterruptedException {
+        useListener(new Recorder() {
+            @Override
+            public void frameReady(PreviewFrame frame) {
+                timer.spend(Duration.ofMillis(100).toNanos());
+                recorder.frameReady(frame);
+            }
+        });
+        assertEquals(4, interactiveFrame(0).factor());
+        PreviewFrame frame = interactiveFrame(0);
+        assertEquals(8, frame.factor());
+        assertEquals(Duration.ZERO, frame.elapsed());
+    }
+
+    @Test
+    void aFailureOfTheFailureReportReachesTheExceptionHandler() throws InterruptedException {
+        RuntimeException error = new RuntimeException("cannot report");
+        BlockingQueue<Throwable> uncaught = new LinkedBlockingQueue<>();
+        AtomicBoolean broken = new AtomicBoolean(true);
+        useListener(new Recorder() {
+            @Override
+            public void frameReady(PreviewFrame frame) {
+                if (broken.get()) {
+                    Thread.currentThread().setUncaughtExceptionHandler((thread, e) -> uncaught.add(e));
+                    throw new IllegalStateException();
+                }
+                recorder.frameReady(frame);
+            }
+
+            @Override
+            public void failed(PreviewRequest request, Throwable cause) {
+                throw error;
+            }
+        });
+        renderer.update(request(1));
+        assertSame(error, uncaught.poll(10, TimeUnit.SECONDS));
+        broken.set(false);
+        renderer.update(request(1));
+        nextFrame();
+    }
+
+    /** A sample takes 16 bytes, so the 32x32 image needs 16 KB for each sample per pixel. */
+    @ParameterizedTest
+    @CsvSource({"16, 4", "15, 3", "9, 3", "8, 2", "3, 1", "0, 1"})
+    void supersamplingIsLimitedByMemory(int affordableSamples, int expected) throws InterruptedException {
+        renderer.close();
+        renderer = new PreviewRenderer(engine, recorder, timer, affordableSamples * 32L * 32 * 16);
+        renderer.update(request(4));
+        timer.advance(PAUSE);
+        PreviewFrame frame;
+        do {
+            frame = nextFrame();
+        } while (!frame.isFinal());
+        assertEquals(expected, frame.supersampling());
+        assertEquals(32 * expected, frame.grid().width());
+        assertEquals(4, frame.request().supersampling());
+        settle();
+        assertTrue(recorder.frames.isEmpty());
+    }
+
     @Test
     void closingStopsTheRunningPass() throws InterruptedException {
         CountDownLatch running = new CountDownLatch(1);

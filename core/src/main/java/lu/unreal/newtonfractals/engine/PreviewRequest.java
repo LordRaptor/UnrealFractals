@@ -7,7 +7,9 @@ import java.util.Objects;
  *
  * @param width         width in pixels
  * @param height        height in pixels
- * @param supersampling samples per pixel in each direction once the preview is fully refined, 1 to 4
+ * @param supersampling samples per pixel in each direction once the preview is fully refined, 1 to 4;
+ *                      fewer are used if they would take up too much memory
+
  */
 public record PreviewRequest(TileKernel kernel, Viewport viewport, int width, int height, int supersampling) {
 
@@ -29,7 +31,8 @@ public record PreviewRequest(TileKernel kernel, Viewport viewport, int width, in
                 Math.ceilDiv(width, factor), Math.ceilDiv(height, factor));
     }
 
-    SampleGrid supersampledGrid() {
-        return viewport.grid(width * supersampling, height * supersampling);
+    /** May have fewer samples than requested. */
+    SampleGrid supersampledGrid(int samplesPerSide) {
+        return viewport.grid(width * samplesPerSide, height * samplesPerSide);
     }
 }

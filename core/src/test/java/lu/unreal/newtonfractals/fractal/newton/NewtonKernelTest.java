@@ -205,13 +205,50 @@ class NewtonKernelTest {
         }
     }
 
+    /** Around these sizes, squares and their reciprocals leave the range of a double one after the other. */
+    static Stream<Arguments> startsAroundTheRangeOfSquares() {
+        List<Arguments> cases = new ArrayList<>();
+        for (NewtonKernel.Loop loop : NewtonKernel.Loop.values()) {
+            for (int exponent = 145; exponent <= 160; exponent++) {
+                cases.add(Arguments.of(loop, exponent));
+            }
+        }
+        return cases.stream();
+    }
+
+    @ParameterizedTest
+    @MethodSource("startsAroundTheRangeOfSquares")
+    void everyLoopFindsItsWayBackFromFarAway(NewtonKernel.Loop loop, int exponent) {
+        NewtonParameters parameters = parameters(rootsOfUnity(3), 1, 0, 2000);
+        double start = Double.parseDouble("1.3e" + exponent);
+        assertSample(ReferenceNewton.iterate(parameters, start, 0), computeAt(loop, parameters, start, 0), 0,
+                "from " + start);
+    }
+
+    /**
+     * Between two distant roots, the reciprocals of the distances nearly cancel. The square of their sum then underflows,
+     * although all squares of distances are in range, and the first step leads far away. The reference has too few digits
+     * to converge at this size, so this only checks where the orbit ends.
+     */
+    @ParameterizedTest
+    @EnumSource(NewtonKernel.Loop.class)
+    void everyLoopFindsItsWayBackFromBetweenDistantRoots(NewtonKernel.Loop loop) {
+        NewtonParameters parameters = parameters(List.of(new Root(-1e150, 0), new Root(1e150, 0)), 1, 0, 100);
+        for (double start : new double[]{1.3e143, 1.3e144, 1.3e145, 1.3e146, 1.3e147}) {
+            assertEquals(1, computeAt(loop, parameters, start, 0).bytes(ROOT)[0], "from " + start);
+            assertEquals(0, computeAt(loop, parameters, -start, 0).bytes(ROOT)[0], "from -" + start);
+        }
+    }
+
     @ParameterizedTest
     @EnumSource(value = NewtonKernel.Loop.class, names = {"REAL_A", "COMPLEX_A"})
     void divergingOrbitIsUndefinedWithLastFiniteValue(NewtonKernel.Loop loop) {
         TileData data = computeAt(loop, parameters(rootsOfUnity(3), 10, 0, 65_535), 0.5, 0.5);
         assertEquals(UNDEFINED, data.bytes(ROOT)[0]);
-        assertTrue(Short.toUnsignedInt(data.shorts(ITERATIONS)[0]) > 100);
-        assertTrue(Float.isFinite(data.floats(Z_RE)[0]) && Float.isFinite(data.floats(Z_IM)[0]));
+        // Far out, every step multiplies z by 1 - 10 / 3, which reaches the largest double after about 838 steps.
+        assertEquals(838, Short.toUnsignedInt(data.shorts(ITERATIONS)[0]), 5);
+        assertEquals(Float.MAX_VALUE, data.floats(MAX_ABS)[0]);
+        assertEquals(Float.MAX_VALUE, Math.max(Math.abs(data.floats(Z_RE)[0]), Math.abs(data.floats(Z_IM)[0])));
     }
 
     @Test
