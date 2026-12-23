@@ -119,7 +119,9 @@ final image:** zooming and panning change it, and the final render calculates ex
 
 ### Scheduling
 - One worker per logical processor for the preview. Work is ordered from the center outwards **(call)**.
-- Each change starts a new preview generation and cancels the previous one. Late results are discarded.
+- Each change starts a new preview generation and cancels the refinement of the previous one. Late results are discarded.
+  A reduced-resolution pass that is already running is finished and shown before the newest change is calculated;
+  otherwise continuous input would never show anything.
 - Kernels check for cancellation at least once per row.
 - No calculation runs on the JavaFX thread.
 - An export uses its own low-priority workers, one fewer than the processor count, so exploring remains possible **(call)**.
@@ -145,7 +147,8 @@ The same viewport and fractal parameters are rendered with two separate sets of 
   on the stored samples.
 
 ### Preview refinement
-1. During a drag, calculate at reduced resolution. The factor (1, 2, 4 or 8) adapts to measured speed.
+1. During a drag, calculate at reduced resolution. The factor (1, 2, 4 or 8) adapts to measured speed, aiming at 33 ms
+   per update including coloring. At factor 1, step 2 has nothing left to do.
 2. When input pauses for about 150 ms, calculate at full resolution.
 3. Then add the preview supersampling, if it is set above 1.
 
