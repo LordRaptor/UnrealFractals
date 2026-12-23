@@ -1,2 +1,3 @@
 rootProject.name = 'newton-fractals'
 
+include 'core', 'app'
