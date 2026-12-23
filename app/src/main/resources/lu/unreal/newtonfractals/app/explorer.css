@@ -1,0 +1,96 @@
+/* JavaFX derives the colors of all its standard controls from these. */
+.root {
+    -fx-base: #2f333b;
+    -fx-background: #23262c;
+    -fx-control-inner-background: #1a1c21;
+    -fx-accent: #4a8fd6;
+    -fx-focus-color: #4a8fd6;
+    -fx-faint-focus-color: transparent;
+    -fx-font-size: 13px;
+    line-color: #3a3f49;
+}
+
+.preview {
+    -fx-background-color: #101114;
+}
+
+.frame-outside {
+    -fx-fill: rgba(16, 17, 20, 0.72);
+}
+
+.frame-outline {
+    -fx-fill: transparent;
+    -fx-stroke: rgba(255, 255, 255, 0.55);
+    -fx-stroke-width: 1;
+    -fx-stroke-type: outside;
+}
+
+/* The dark shadow keeps the white line visible on bright colors. */
+.zoom-target {
+    -fx-fill: rgba(255, 255, 255, 0.12);
+    -fx-stroke: white;
+    -fx-stroke-width: 1.5;
+    -fx-effect: dropshadow(gaussian, black, 4, 0.5, 0, 0);
+}
+
+.zoom-dragged {
+    -fx-fill: transparent;
+    -fx-stroke: rgba(255, 255, 255, 0.8);
+    -fx-stroke-width: 1;
+    -fx-stroke-dash-array: 4 4;
+}
+
+.sidebar {
+    -fx-pref-width: 300;
+    -fx-min-width: 300;
+    -fx-padding: 0;
+    -fx-background-insets: 0;
+    -fx-background-color: -fx-background;
+    -fx-border-color: transparent transparent transparent line-color;
+}
+
+.sections {
+    -fx-padding: 4 16 16 16;
+}
+
+.section {
+    -fx-spacing: 10;
+    -fx-padding: 14 0 18 0;
+    -fx-border-color: transparent transparent line-color transparent;
+}
+
+.section-title {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+
+.settings {
+    -fx-hgap: 8;
+    -fx-vgap: 8;
+}
+
+.number-field:invalid {
+    -fx-focus-color: #e06c64;
+    -fx-text-box-border: #e06c64;
+    -fx-text-fill: #ff9a92;
+}
+
+.status-bar {
+    -fx-spacing: 28;
+    -fx-padding: 6 14 6 14;
+    -fx-background-color: -fx-background;
+    -fx-border-color: line-color transparent transparent transparent;
+}
+
+#cursor-position {
+    -fx-min-width: 170;
+}
+
+#zoom-factor {
+    -fx-min-width: 90;
+}
+
+#message {
+    -fx-text-fill: #ffc46b;
+    -fx-alignment: center-right;
+}

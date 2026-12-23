@@ -22,3 +22,24 @@ tasks.named('test') {
     // Tests run on the classpath, where JavaFX is part of the unnamed module.
     jvmArgs '--enable-native-access=ALL-UNNAMED'
 }
+
+// Tools that use the real window, run by hand. They live next to the tests. The optional property imitates a display
+// that Windows scales, for example -PuiScale=1.5
+def registerWindowTool = { String name, String tool, String about, List<String> arguments ->
+    tasks.register(name, JavaExec) {
+        group = 'verification'
+        description = about
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = "lu.unreal.newtonfractals.app.$tool"
+        args = arguments
+        jvmArgs '--enable-native-access=ALL-UNNAMED'
+        javaLauncher = javaToolchains.launcherFor(java.toolchain)
+        def scale = providers.gradleProperty('uiScale')
+        if (scale.present) {
+            systemProperty 'glass.win.uiScale', scale.get()
+        }
+    }
+}
+registerWindowTool('windowPictures', 'WindowPicture', 'Saves pictures of the window in build/window-pictures.',
+        [layout.buildDirectory.dir('window-pictures').get().asFile.path])
+registerWindowTool('previewSpeed', 'PreviewSpeed', 'Measures update rate and latency of the preview.', [])
