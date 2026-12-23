@@ -8,6 +8,7 @@ import lu.unreal.newtonfractals.engine.TileRegion;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.ArrayList;
@@ -152,7 +153,7 @@ class NewtonKernelTest {
 
     @Test
     void farOrbitOfHighDegreeConverges() {
-        // |p| is about 1e192 here, so its square overflows.
+        // p is about 1e192 here, so a kernel that calculates p itself would overflow.
         NewtonParameters parameters = parameters(rootsOfUnity(64), 1, 0, 500);
         ReferenceNewton.Outcome expected = ReferenceNewton.iterate(parameters, 1000, 10);
         assertTrue(expected.root() >= 0, "The reference should converge");
@@ -177,6 +178,61 @@ class NewtonKernelTest {
         assertEquals(10, data.shorts(ITERATIONS)[0]);
         assertEquals(Float.MAX_VALUE, data.floats(MAX_ABS)[0]);
         assertEquals(Float.MAX_VALUE, data.floats(Z_RE)[0]);
+    }
+
+    // Each loop has its own copy of the code around extreme values, so these run for all three.
+
+    @ParameterizedTest
+    @EnumSource(NewtonKernel.Loop.class)
+    void everyLoopHandlesRootsAndCriticalPoints(NewtonKernel.Loop loop) {
+        List<Root> roots = List.of(new Root(1, 0), new Root(-1, 0));
+        assertEquals(1, computeAt(loop, parameters(roots, 1, 0, 100), -1, 0).bytes(ROOT)[0]);
+        assertEquals(UNDEFINED, computeAt(loop, parameters(roots, 1, 0, 100), 0, 0).bytes(ROOT)[0]);
+    }
+
+    @ParameterizedTest
+    @EnumSource(NewtonKernel.Loop.class)
+    void everyLoopStepsCorrectlyFromExtremeStarts(NewtonKernel.Loop loop) {
+        // With a single root, p / p' is the distance to it, so one step lands on it from anywhere.
+        NewtonParameters single = parameters(List.of(new Root(0, 0)), 1, 0, 100);
+        for (double[] start : new double[][]{{1e200, 0}, {0, 1e200}, {3e200, 1e200}, {1e200, -3e200}}) {
+            TileData data = computeAt(loop, single, start[0], start[1]);
+            String message = "from " + start[0] + ", " + start[1];
+            assertEquals(0, data.bytes(ROOT)[0], message);
+            assertTrue(data.shorts(ITERATIONS)[0] <= 3, message);
+            assertEquals(0f, data.floats(Z_RE)[0], 1e-5f, message);
+            assertEquals(0f, data.floats(Z_IM)[0], 1e-5f, message);
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = NewtonKernel.Loop.class, names = {"REAL_A", "COMPLEX_A"})
+    void divergingOrbitIsUndefinedWithLastFiniteValue(NewtonKernel.Loop loop) {
+        TileData data = computeAt(loop, parameters(rootsOfUnity(3), 10, 0, 65_535), 0.5, 0.5);
+        assertEquals(UNDEFINED, data.bytes(ROOT)[0]);
+        assertTrue(Short.toUnsignedInt(data.shorts(ITERATIONS)[0]) > 100);
+        assertTrue(Float.isFinite(data.floats(Z_RE)[0]) && Float.isFinite(data.floats(Z_IM)[0]));
+    }
+
+    @Test
+    void hugeRootsMatchReference() {
+        // Far enough out that every step uses the scaled form. Here 50 digits are too few for the reference to get within
+        // epsilon of 2e200, so compare where the orbits end. Rounding makes the kernel land on the root by step 8.
+        NewtonParameters parameters = parameters(List.of(new Root(0, 0), new Root(2e200, 0)), 1, 0, 20);
+        for (double[] start : new double[][]{{0.5e200, 1e200}, {1.7e200, -1e200}, {-1e200, 3e200}, {3e200, 0.4e200}}) {
+            int expectedRoot = ReferenceNewton.iterate(parameters, start[0], start[1]).re() > 1e200 ? 1 : 0;
+            TileData data = computeAt(parameters, start[0], start[1]);
+            String message = "from " + start[0] + ", " + start[1];
+            assertEquals(expectedRoot, data.bytes(ROOT)[0], message);
+            assertTrue(data.shorts(ITERATIONS)[0] <= 8, message);
+        }
+    }
+
+    @Test
+    void overflowingDistanceIsNotConverged() {
+        NewtonParameters parameters = parameters(List.of(new Root(-1.2e308, -1.2e308)), 1, 0, 100);
+        TileData data = computeAt(parameters, 1.2e308, 1.2e308);
+        assertEquals(UNDEFINED, data.bytes(ROOT)[0]);
     }
 
     @Test
@@ -255,6 +311,10 @@ class NewtonKernelTest {
 
     private static NewtonParameters parameters(List<Root> roots, double aRe, double aIm, int limit) {
         return new NewtonParameters(roots, aRe, aIm, limit, EPSILON);
+    }
+
+    private static TileData computeAt(NewtonKernel.Loop loop, NewtonParameters parameters, double re, double im) {
+        return compute(new NewtonKernel(parameters, loop), new SampleGrid(re, im, 1, 1, 1));
     }
 
     private static TileData computeAt(NewtonParameters parameters, double re, double im) {

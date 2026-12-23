@@ -43,7 +43,7 @@ All 8 threads, 64x64 tiles, calculation only, in milliseconds.
 | Target from the design, at degree 8 | Result |
 |---|---|
 | Full resolution within 500 ms | Met with a wide margin |
-| At least 30 updates per second while dragging (33 ms) | Met at half resolution |
+| At least 30 updates per second while dragging (33 ms) | Met by the calculation: with little room at half resolution, comfortably at a quarter |
 
 Coloring, copying to the screen and the wait after dragging come on top. Views where many samples never converge cost up
 to the full iteration limit for each of them, so they are slower.

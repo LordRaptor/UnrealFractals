@@ -8,6 +8,9 @@
 
 **Tech Stack:** Java 25, JUnit 6.1.3, JMH 1.37. No new dependencies.
 
+**Outcome:** done. Task 4 chose the sum form over the product form described in Task 3, so `NewtonKernel` uses the sum and
+`ProductFormKernel` is the candidate. See `docs/benchmarks/newton-kernel.md`.
+
 **Spec:** `docs/superpowers/specs/2026-12-23-fractal-explorer-design.md`, sections 4, 5 and 8. This is task 2 of `docs/roadmap.md`.
 
 ## Global Constraints

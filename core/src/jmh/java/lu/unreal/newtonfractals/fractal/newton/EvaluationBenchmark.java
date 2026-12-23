@@ -48,7 +48,7 @@ public class EvaluationBenchmark {
 
         @Param({"sum", "product", "horner"})
         String method;
-        @Param({"3", "5", "8", "16"})
+        @Param({"3", "5", "8", "16", "32"})
         int degree;
         Work work;
 
