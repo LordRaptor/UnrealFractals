@@ -1,0 +1,98 @@
+package lu.unreal.newtonfractals.engine;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
+
+/**
+ * Calculates grids tile by tile on its own daemon threads. Knows nothing about the fractal beyond its {@link TileKernel}.
+ * Jobs are worked on in the order they were submitted.
+ */
+public final class RenderEngine implements AutoCloseable {
+
+    private final int threadCount;
+    private final ExecutorService executor;
+    private final List<Thread> threads = new ArrayList<>();
+    private final Set<RenderJob> jobs = new HashSet<>();
+    private boolean closed;
+
+    /**
+     * @param name     start of the thread names
+     * @param priority thread priority, such as {@link Thread#NORM_PRIORITY}
+     */
+    public RenderEngine(String name, int threadCount, int priority) {
+        this.threadCount = threadCount;
+        // Threads are only created while submitting, so the list is guarded by this object's lock.
+        executor = Executors.newFixedThreadPool(threadCount, task -> {
+            Thread thread = new Thread(task, name + "-" + (threads.size() + 1));
+            thread.setDaemon(true);
+            thread.setPriority(priority);
+            threads.add(thread);
+            return thread;
+        });
+    }
+
+    /** An engine that uses every processor at normal priority. */
+    public static RenderEngine forPreview() {
+        return new RenderEngine("preview", Runtime.getRuntime().availableProcessors(), Thread.NORM_PRIORITY);
+    }
+
+    /** Starts calculating the grid, from the center outwards, and passes every finished tile to the sink. */
+    public RenderJob submit(TileKernel kernel, SampleGrid grid, int tileSize, TileSink sink) {
+        return submit(kernel, grid, tileSize, sink, outcome -> { });
+    }
+
+    /** Also reports the end of the job, on a worker thread or on the one that cancels it, but never during this call. */
+    synchronized RenderJob submit(TileKernel kernel, SampleGrid grid, int tileSize, TileSink sink,
+                                  Consumer<RenderOutcome> onEnd) {
+        if (closed) {
+            throw new IllegalStateException("The render engine is closed");
+        }
+        List<TileRegion> regions = grid.tiles(tileSize);
+        RenderJob job = new RenderJob(kernel, regions, sink);
+        jobs.add(job);
+        job.completion().thenAccept(outcome -> {
+            remove(job);
+            onEnd.accept(outcome);
+        });
+        for (int i = 0; i < Math.min(threadCount, regions.size()); i++) {
+            executor.execute(job::work);
+        }
+        return job;
+    }
+
+    /**
+     * Cancels all jobs and waits until the threads have ended. When called on one of those threads, such as by a
+     * {@link TileSink}, they end soon after instead.
+     */
+    @Override
+    public void close() {
+        List<RenderJob> remaining;
+        List<Thread> started;
+        synchronized (this) {
+            closed = true;
+            remaining = List.copyOf(jobs);
+            started = List.copyOf(threads);
+            executor.shutdown();
+        }
+        remaining.forEach(RenderJob::cancel);
+        if (started.contains(Thread.currentThread())) {
+            return;
+        }
+        try {
+            for (Thread thread : started) {
+                thread.join();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private synchronized void remove(RenderJob job) {
+        jobs.remove(job);
+    }
+}
