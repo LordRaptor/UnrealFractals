@@ -2,8 +2,10 @@ package lu.unreal.newtonfractals.app;
 
 import javafx.animation.AnimationTimer;
 import javafx.stage.Stage;
-import lu.unreal.newtonfractals.engine.PreviewRequest;
+import lu.unreal.newtonfractals.coloring.NumberSetting;
+import lu.unreal.newtonfractals.fractal.newton.ByRootModel;
 import lu.unreal.newtonfractals.fractal.newton.Root;
+import lu.unreal.newtonfractals.scene.Quality;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -15,9 +17,9 @@ import java.util.TreeMap;
 import java.util.stream.IntStream;
 
 /**
- * Measures how fluid the preview is in the real window: the viewport or a root is changed before every screen update, as
+ * Measures how fluid the preview is in the real window: the viewport, a root or a color setting is changed before every screen update, as
  * if it was dragged, and every new picture on the screen is counted. Run it with {@code gradlew :app:previewSpeed}; it takes about
- * 45 seconds. See docs/benchmarks/preview.md.
+ * a minute. See docs/benchmarks/preview.md.
  *
  * <p>Latency is from the change until JavaFX starts drawing the picture that shows it. The graphics card and the screen
  * add their own delay, which cannot be seen from here.
@@ -30,34 +32,47 @@ final class PreviewSpeed {
     private static final double DRAG_SECONDS = 4;
     private static final int PAUSES = 5;
 
+    private enum Dragged {
+        PICTURE("the picture"), ROOT("a root"), COLOR_SETTING("a color setting");
+
+        final String text;
+
+        Dragged(String text) {
+            this.text = text;
+        }
+    }
+
     private record Shown(PaintedFrame frame, double latency) {
     }
 
     private final ExplorerModel model;
-    private final boolean movesRoot;
+    private final Dragged dragged;
     private ExplorerView view;
     private Stage stage;
     private AnimationTimer mouse;
 
     // Only used on the JavaFX thread.
-    private final Map<PreviewRequest, Long> inputTimes = new IdentityHashMap<>();
+    /** By the request or, for a color setting, by the coloring. */
+    private final Map<Object, Long> inputTimes = new IdentityHashMap<>();
     private final List<Shown> shown = new ArrayList<>();
     private final List<Double> updateIntervals = new ArrayList<>();
     private long lastUpdate;
     private long lastInput;
     private PaintedFrame lastFrame;
 
-    /** @param movesRoot whether to drag a root instead of the picture */
-    private PreviewSpeed(int degree, boolean movesRoot) {
-        this.movesRoot = movesRoot;
+    private PreviewSpeed(int degree, Dragged dragged) {
+        this.dragged = dragged;
         model = new ExplorerModel(IntStream.range(0, degree)
                 .mapToObj(k -> new Root(Math.cos(2 * Math.PI * k / degree), Math.sin(2 * Math.PI * k / degree))).toList());
     }
 
     public static void main(String[] args) throws Exception {
         for (int degree : new int[]{3, 8}) {
-            new PreviewSpeed(degree, false).measure(degree);
-            new PreviewSpeed(degree, true).measure(degree);
+            new PreviewSpeed(degree, Dragged.PICTURE).measure(degree);
+            new PreviewSpeed(degree, Dragged.ROOT).measure(degree);
+        }
+        for (int samples : new int[]{1, 4}) {
+            new PreviewSpeed(8, Dragged.COLOR_SETTING).measureRecoloring(samples);
         }
         System.exit(0);
     }
@@ -81,6 +96,22 @@ final class PreviewSpeed {
         });
     }
 
+    private void measureRecoloring(int samples) throws Exception {
+        Fx.run(() -> {
+            model.setPreviewQuality(new Quality(100, samples));
+            open();
+        });
+        waitForFinalPicture();
+        drag(WARM_UP_SECONDS);
+        drag(DRAG_SECONDS);
+        Fx.run(() -> {
+            print("Dragging a color setting, %d x %d samples per pixel", samples, samples);
+            printPictures();
+            stage.close();
+            view.close();
+        });
+    }
+
     private void open() {
         view = new ExplorerView(model);
         stage = new Stage();
@@ -91,18 +122,21 @@ final class PreviewSpeed {
         stage.setWidth(stage.getWidth() + WIDTH - view.previewPane().getWidth());
         stage.setHeight(stage.getHeight() + HEIGHT - view.previewPane().getHeight());
         view.scene().addPostLayoutPulseListener(this::screenUpdated);
+        NumberSetting contrast = (NumberSetting) ByRootModel.INSTANCE.settings().stream()
+                .filter(setting -> setting.id().equals("contrast")).findFirst().orElseThrow();
         long start = System.nanoTime();
         mouse = new AnimationTimer() {
             @Override
             public void handle(long now) {
                 double angle = (System.nanoTime() - start) / 1e9 * 3;
-                if (movesRoot) {
-                    model.moveRoot(1, 1 + 0.4 * Math.cos(angle), 0.4 * Math.sin(angle));
-                } else {
-                    model.pan(4 * Math.cos(angle), 4 * Math.sin(angle));
+                switch (dragged) {
+                    case PICTURE -> model.pan(4 * Math.cos(angle), 4 * Math.sin(angle));
+                    case ROOT -> model.moveRoot(1, 1 + 0.4 * Math.cos(angle), 0.4 * Math.sin(angle));
+                    case COLOR_SETTING -> model.setColorSetting(ByRootModel.INSTANCE, contrast, 2 + Math.sin(angle));
                 }
                 lastInput = System.nanoTime();
-                inputTimes.put(model.previewRequestProperty().get(), lastInput);
+                inputTimes.put(dragged == Dragged.COLOR_SETTING ? model.sceneColoring()
+                        : model.previewRequestProperty().get(), lastInput);
             }
         };
     }
@@ -133,7 +167,7 @@ final class PreviewSpeed {
         PaintedFrame frame = view.preview().frameProperty().get();
         if (frame != null && frame != lastFrame) {
             lastFrame = frame;
-            Long input = inputTimes.get(frame.request());
+            Long input = inputTimes.get(dragged == Dragged.COLOR_SETTING ? frame.coloring() : frame.request());
             if (input != null) {
                 shown.add(new Shown(frame, (now - input) / 1e6));
             }
@@ -156,11 +190,15 @@ final class PreviewSpeed {
             }
         }
         CanvasGeometry geometry = model.geometry();
-        print("Degree %d, dragging %s, %d x %d pixels", degree, movesRoot ? "a root" : "the picture", geometry.pixelWidth(), geometry.pixelHeight());
-        print("  new pictures while dragging: %.1f per second", shown.size() / DRAG_SECONDS);
+        print("Degree %d, dragging %s, %d x %d pixels", degree, dragged.text, geometry.pixelWidth(), geometry.pixelHeight());
         print("  pictures by reduction factor: %s, %d changes of it", factors, switches);
         print("  calculating and coloring: %s ms",
                 summary(shown.stream().mapToDouble(s -> s.frame().elapsed().toNanos() / 1e6).toArray()));
+        printPictures();
+    }
+
+    private void printPictures() {
+        print("  new pictures while dragging: %.1f per second", shown.size() / DRAG_SECONDS);
         print("  latency: %s ms", summary(shown.stream().mapToDouble(Shown::latency).toArray()));
         print("  time between screen updates: %s ms",
                 summary(updateIntervals.stream().mapToDouble(Double::doubleValue).toArray()));

@@ -20,8 +20,6 @@ final class SettingSlider extends Slider {
     private final Supplier<Double> current;
     /** While true, a new position does not come from the user. */
     private boolean refreshing;
-    /** While true, the model must not move the slider, whose position is finer than the rounded value. */
-    private boolean applying;
 
     SettingSlider(String id, ExplorerModel model, NumberSetting setting, Supplier<Double> current, DoubleConsumer change) {
         super(0, 1, setting.toPosition(current.get()));
@@ -33,17 +31,11 @@ final class SettingSlider extends Slider {
         setPrefWidth(80);
         model.stateProperty().subscribe(state -> refresh());
         valueProperty().subscribe((before, after) -> {
-            if (refreshing) {
-                return;
-            }
-            applying = true;
-            try {
+            if (!refreshing) {
                 model.edit(this, () -> {
                     change.accept(setting.fromPosition(after.doubleValue()));
                     return true;
                 });
-            } finally {
-                applying = false;
             }
         });
         // Filters, because the parts of the slider handle these events themselves.
@@ -65,8 +57,9 @@ final class SettingSlider extends Slider {
         });
     }
 
+    /** Does not move the slider within one rounded value, or else a small step of the keyboard would have no effect. */
     private void refresh() {
-        if (applying || current.get() == setting.fromPosition(getValue())) {
+        if (current.get() == setting.fromPosition(getValue())) {
             return;
         }
         refreshing = true;

@@ -96,12 +96,14 @@ final class ClassicColoring implements TileColoring {
     static float angle(float re, float im) {
         float x = Math.abs(re);
         float y = Math.abs(im);
-        float larger = Math.max(x, y);
+        boolean steep = y > x; // Math.min and max would be slower, because they care about -0 and NaN
+        float larger = steep ? y : x;
+        float smaller = steep ? x : y;
         if (!(larger >= ALMOST_ZERO)) {
             return 0;
         }
-        float angle = ANGLE[(int) (Math.min(x, y) / larger * ANGLES + 0.5f)];
-        if (y > x) {
+        float angle = ANGLE[(int) (smaller / larger * ANGLES + 0.5f)];
+        if (steep) {
             angle = 0.25f - angle;
         }
         if (re < 0) {

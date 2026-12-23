@@ -11,11 +11,15 @@ dragged at 1200x800:
 Dragging the picture is as fast as before. At degree 8 the root happened to be dragged at the better of two resolutions that
 both meet the target, so its pictures are fewer but sharper. With 64 roots there are about 27 pictures per second at 1/8.
 
+Measured once more on the same day, after color models and recoloring were added: 89 and 85 pictures per second at degree 3
+with the picture and a root, 117 and 44 at degree 8, and full resolution after 188, 190, 257 and 230 ms. Nothing became
+slower beyond the variation between runs. For dragging a color setting, see [coloring](coloring.md).
+
 # Preview measurements
 
 Measured on 2026-12-23: Intel Core i7-7700 (4 cores, 8 threads, 3.6 GHz), NVIDIA GeForce RTX 3080 Ti, 1920x1080 display
 at 144 Hz, Windows 10, JavaFX 25.0.5. Roots of 1, A = 1, default view and preview quality. Reproduce with
-`gradlew :app:previewSpeed`, which takes about 45 seconds; add `-PuiScale=1.5` to imitate a display that Windows scales to
+`gradlew :app:previewSpeed`, which takes about a minute; add `-PuiScale=1.5` to imitate a display that Windows scales to
 150%.
 
 The tool opens the real window and pans a little before every screen update, as a drag does. Every change calculates the
