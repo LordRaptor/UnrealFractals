@@ -418,7 +418,7 @@ class PreviewRendererTest {
     }
 
     @Test
-    void aCancelledPassThatEndsLateDoesNotStartAnotherOne() throws InterruptedException {
+    void aCancelledPassThatEndsLateDoesNotAffectItsSuccessor() throws InterruptedException {
         useEngineWithThreads(3);
         CountDownLatch refining = new CountDownLatch(1);
         CountDownLatch releaseOld = new CountDownLatch(1);
@@ -443,12 +443,15 @@ class PreviewRendererTest {
         renderer.update(second);
         await(successorRuns);
         releaseOld.countDown();
-        for (int i = 0; i < 100; i++) { // the third thread would pick up anything started by the end of the old pass
-            engine.submit(new PositionKernel(), Viewport.DEFAULT.grid(1, 1), 1, tile -> { }).completion().join();
-        }
+        waitForOtherThreads();
+        PreviewRequest third = request(1);
+        renderer.update(third); // would start at once if the successor was forgotten
+        waitForOtherThreads();
         assertEquals(1, passes.get());
+        assertTrue(recorder.frames.isEmpty());
         releaseSuccessor.countDown();
         assertSame(second, nextFrame().request());
+        assertSame(third, nextFrame().request());
         assertTrue(recorder.failures.isEmpty());
     }
 
@@ -623,7 +626,15 @@ class PreviewRendererTest {
         }
     }
 
+    /** Anything that a free thread could have started before this call is very likely done afterwards. */
+    private void waitForOtherThreads() {
+        for (int i = 0; i < 100; i++) {
+            engine.submit(new PositionKernel(), Viewport.DEFAULT.grid(1, 1), 1, tile -> { }).completion().join();
+        }
+    }
+
     private void useEngineWithThreads(int threads) {
+
         close();
         engine = new RenderEngine("test", threads, Thread.NORM_PRIORITY);
         useListener(recorder);
