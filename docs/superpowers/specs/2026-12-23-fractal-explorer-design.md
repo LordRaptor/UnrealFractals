@@ -312,24 +312,35 @@ A render is a directory:
       coloring.json   color settings; may change at any time
       tiles/          one file per finished tile
       images/         finished PNGs, one per exported color model or variation
+      render.lock     empty; locked while a job works in the directory
 
 ### Tile files
 - Tiles are 512x512 samples, smaller at the edges.
 - Fixed little-endian layout: magic, format version, settings hash, tile position and size, channel count; then for each
   channel its type, compressed length, CRC-32, and data compressed with Deflate.
+- Before compression, the bytes of larger types are transposed (all lowest bytes first) and replaced by their differences,
+  which saves 40%; see [the results](../../benchmarks/export.md).
+- Named `column-row.tile`, counted in tiles.
 - Written to a temporary file in the same directory, then renamed atomically. An interrupted write never leaves a file
-  that looks finished.
+  that looks finished. Tiles are not forced to the disk, because the checksums show damage after a power failure; the other
+  files are. Renaming is retried for 2 seconds, because virus scanners hold on to new files.
 
 ### Resuming
 - Existing tiles are accepted only if their header, hash and checksums are valid. Others are recalculated.
 - The hash covers everything that affects calculated values: fractal id, kernel version, parameters, iteration limit, viewport, dimensions,
   supersampling and tile size. A mismatch is reported and never silently reused or overwritten.
+- The hash is SHA-256 over the values, not over the text of the file. DPI is not part of it.
+- Opening a render only looks at headers and file lengths. The checksums are verified when a tile is used: when continuing,
+  and when exporting. A damaged tile then no longer counts as finished, and continuing calculates it again.
+- A new render is only started where none of its names are taken; other files in the directory are left alone.
+- One job at a time works in a directory, across processes.
 - Color settings are not in the hash.
 - Pause, cancel, closing the app or a crash lose only unfinished tiles. Reopening the directory offers to continue.
 
 ### Image output
 - The PNG is written **only when every tile is present**, to a temporary file and then renamed.
-- Coloring and writing work in horizontal bands, so memory use depends on image width, not area.
+- Coloring and writing work in horizontal bands, so memory use depends on image width, not area. A band consists of blocks
+  of whole tiles that are also whole pixels: 3x3 tiles for 3x3 samples, otherwise one.
 - The PNG is streamed by a small encoder in `core`, since the usual `ImageIO` route needs the whole image in memory.
   It records DPI when given.
 - Samples are colored first, then averaged over each output pixel in linear light **(call)**.

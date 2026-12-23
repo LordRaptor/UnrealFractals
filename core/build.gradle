@@ -17,3 +17,15 @@ jmh {
 dependencies {
     api 'com.google.code.gson:gson:2.15.0'
 }
+
+// A tool that is run by hand and lives next to the tests. Properties: -PexportDirectory=... and -PexportHeap=256m
+tasks.register('exportSpeed', JavaExec) {
+    group = 'verification'
+    description = 'Measures calculating and exporting a large print. Needs about 0.6 GB in build/export-speed.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'lu.unreal.newtonfractals.export.ExportSpeed'
+    args providers.gradleProperty('exportDirectory')
+            .getOrElse(layout.buildDirectory.dir('export-speed').get().asFile.path)
+    maxHeapSize = providers.gradleProperty('exportHeap').getOrNull()
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}
