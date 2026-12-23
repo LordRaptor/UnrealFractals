@@ -46,7 +46,7 @@ final class SceneDocument {
     }
 
     void newScene() {
-        if (mayDiscard()) {
+        if (mayLeave()) {
             replace(SceneState.startingWith(SceneState.START_ROOTS), null);
         }
     }
@@ -77,6 +77,16 @@ final class SceneDocument {
     boolean saveAs() {
         String name = file == null ? "scene.json" : file.getFileName().toString();
         return dialogs.chooseFileToSave(folder, name).map(this::saveTo).orElse(false);
+    }
+
+    /**
+     * The question before a new scene and before the end of the app. Looking around in the starting scene is not worth
+     * saving, so only other changes are asked about.
+     *
+     * @return false if the user wants to stay
+     */
+    boolean mayLeave() {
+        return file == null && model.state().differsOnlyInViewOrQuality(saved) || mayDiscard();
     }
 
     /** Asks what to do with unsaved changes, and saves them if wanted. Returns false if the user wants to stay. */

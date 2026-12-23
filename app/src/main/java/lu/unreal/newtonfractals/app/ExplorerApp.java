@@ -19,7 +19,7 @@ public class ExplorerApp extends Application {
         stage.setMinWidth(640);
         stage.setMinHeight(400);
         stage.setOnCloseRequest(event -> {
-            if (!view.document().mayDiscard()) {
+            if (!view.document().mayLeave()) {
                 event.consume(); // keeps the window open
             }
         });
