@@ -1,0 +1,46 @@
+# Preview measurements
+
+Measured on 2026-12-23: Intel Core i7-7700 (4 cores, 8 threads, 3.6 GHz), NVIDIA GeForce RTX 3080 Ti, 1920x1080 display
+at 144 Hz, Windows 10, JavaFX 25.0.5. Roots of 1, A = 1, default view and preview quality. Reproduce with
+`gradlew :app:previewSpeed`, which takes about 20 seconds; add `-PuiScale=1.5` to imitate a display that Windows scales to
+150%.
+
+The tool opens the real window and pans a little before every screen update, as a drag does. Every change calculates the
+whole picture again, just as moving a root will. All times include coloring and the transfer to JavaFX. **Latency** is
+from the change until JavaFX starts drawing the picture that shows it; the graphics card and the screen come on top.
+
+The desktop was in normal use, and results vary by 10 to 20% between runs.
+
+## Results
+
+| | Degree 3 | Degree 8 |
+|---|---|---|
+| **1200x800 pixels** | | |
+| New pictures per second while dragging | 86 | 101 |
+| Resolution while dragging | 1/2 | 1/4 |
+| Calculating and coloring, median / 95% below | 8.4 / 11 ms | 7.6 / 9.4 ms |
+| Latency, median / 95% below | 16 / 25 ms | 15 / 21 ms |
+| Full resolution after the last change, median / longest of 5 | 190 / 192 ms | 255 / 270 ms |
+| **1800x1200 pixels (150% scaling)** | | |
+| New pictures per second while dragging | 47 | 55 |
+| Resolution while dragging | 1/2 | 1/4, at times 1/8 |
+| Latency, median / 95% below | 32 / 47 ms | 27 / 42 ms |
+| Full resolution after the last change, median / longest of 5 | 225 / 236 ms | 471 / 544 ms |
+
+The time to full resolution includes the 150 ms pause before refining.
+
+| Target from the design, for 1200x800 and degree 8 or lower | Result |
+|---|---|
+| At least 30 updates per second while dragging | Met, about 90 |
+| Full resolution within 500 ms of pausing | Met, about 260 ms at degree 8 |
+
+At 1800x1200 the targets do not apply, but only the slowest pauses at degree 8 miss them.
+
+## Tuning
+
+- **Margin before raising the resolution: 0.65 of the 33 ms target**, was 0.8. With 0.8, degree 8 switched between 1/4 and
+  1/2 up to eight times in four seconds, which is visible as flickering sharpness and raised the 95% latency to 30 to 50 ms.
+  With 0.65 it stayed at 1/4 in both runs.
+- **Preview tiles: 32 pixels**, unchanged. 64 pixels gave slightly more pictures (92 per second) in a single run, within
+  the variation between runs. 16 pixels gave no gain at degree 3 and more switching at degree 8.
+- **First resolution: 1/4**, unchanged. It is the one that degree 8 settles on, and degree 3 moves on after one picture.

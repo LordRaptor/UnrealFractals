@@ -110,16 +110,21 @@ final image:** zooming and panning change it, and the final render calculates ex
   square, and units per pixel come from the height and the pixel height of whatever is being rendered.
 - The aspect ratio is either **match window** (default) or that of the chosen output size **(call)**. With a fixed
   output size, the preview fits the whole viewport in the window and dims everything outside it, so the frame you see is
-  the frame you get.
+  the frame you get. The dimmed part is calculated too, so the surroundings stay visible.
 - Resizing the window keeps the center and height.
 - The viewport is part of the scene and of undo.
 - Samples are taken at pixel centers. **Imaginary values increase upwards** (the old project had them flipped).
 - Coordinates are computed from the full-image pixel index, never accumulated, so tiles join exactly.
-- Zooming stops, with a message, when neighbouring pixels are no longer safely distinct in `double` precision.
+- Zooming stops, with a message, when neighbouring pixels are no longer safely distinct in `double` precision. If a larger
+  window or more samples put the current viewport beyond that, it stays as it is, with the message.
+- Heights are limited to 1e-100 to 1e9 and centers to 1e9, so that no calculation leaves the range of a `double`.
 
 ### Scheduling
 - One worker per logical processor for the preview. Work is ordered from the center outwards **(call)**.
-- Each change starts a new preview generation and cancels the previous one. Late results are discarded.
+- Each change starts a new preview generation and cancels the refinement of the previous one. Late results are discarded.
+  A reduced-resolution pass that is already running is finished and shown before the newest change is calculated;
+  otherwise continuous input would never show anything. If it is unexpectedly slow, it is given up for newer input: after
+  250 ms, or at the lowest resolution after 1 second, doubling each time until something has been shown.
 - Kernels check for cancellation at least once per row.
 - No calculation runs on the JavaFX thread.
 - An export uses its own low-priority workers, one fewer than the processor count, so exploring remains possible **(call)**.
@@ -145,9 +150,12 @@ The same viewport and fractal parameters are rendered with two separate sets of 
   on the stored samples.
 
 ### Preview refinement
-1. During a drag, calculate at reduced resolution. The factor (1, 2, 4 or 8) adapts to measured speed.
+1. During a drag, calculate at reduced resolution. The factor (1, 2, 4 or 8) adapts to measured speed, aiming at 33 ms
+   per update including coloring. At factor 1, step 2 has nothing left to do.
 2. When input pauses for about 150 ms, calculate at full resolution.
-3. Then add the preview supersampling, if it is set above 1.
+3. Then add the preview supersampling, if it is set above 1. It is reduced, with a note in the status bar, if one picture
+   would need more than a quarter of the largest possible heap.
+
 
 While panning and zooming, the previous image is moved or scaled as a placeholder. Preview channels stay in memory, so
 recoloring needs no recalculation.

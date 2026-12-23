@@ -327,6 +327,9 @@ public final class NewtonKernel implements TileKernel {
         if (sumRe == 0 && sumIm == 0) {
             return UNDEFINED;
         }
+        if (Double.isNaN(sumRe) || Double.isNaN(sumIm)) {
+            return UNDEFINED; // even the distance to a root overflows
+        }
         if (!Double.isFinite(sumRe) || !Double.isFinite(sumIm)) {
             return CONVERGED; // the distance to a root is too small for its reciprocal
         }
