@@ -195,6 +195,17 @@ class SceneCodecTest {
         }
     }
 
+    /** A second name for the old file still has the old content only if the file was replaced instead of overwritten. */
+    @Test
+    void neverWritesIntoAnExistingFile(@TempDir Path directory) throws Exception {
+        Path file = directory.resolve("scene.json");
+        FractalScene first = scene(List.of());
+        codec.save(first, file);
+        Path old = Files.createLink(directory.resolve("old.json"), file);
+        codec.save(scene(List.of(new Root(3, 4))), file);
+        assertEquals(first, codec.open(old));
+    }
+
     @Test
     void reportsUnusableFiles(@TempDir Path directory) throws Exception {
         assertThrows(NoSuchFileException.class, () -> codec.open(directory.resolve("missing.json")));

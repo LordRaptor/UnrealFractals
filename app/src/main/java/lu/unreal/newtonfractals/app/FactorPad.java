@@ -58,10 +58,10 @@ final class FactorPad extends Region {
         });
         setOnMouseReleased(event -> {
             if (dragging && event.getButton() == MouseButton.PRIMARY) {
-                dragging = false;
                 model.endGesture();
             }
         });
+        model.gestureProperty().subscribe((before, active) -> dragging &= active);
         model.stateProperty().subscribe(state -> requestLayout());
     }
 

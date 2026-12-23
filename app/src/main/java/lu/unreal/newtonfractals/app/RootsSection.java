@@ -4,7 +4,6 @@ import javafx.css.PseudoClass;
 import javafx.geometry.Bounds;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
-import javafx.scene.control.ColorPicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
@@ -104,7 +103,7 @@ final class RootsSection extends VBox {
 
     private final class RootRow extends HBox {
 
-        private final ColorPicker color;
+        private final ColorButton color;
         private final NumberField re;
         private final NumberField im;
         private RootEntry entry;
@@ -113,7 +112,8 @@ final class RootsSection extends VBox {
             this.entry = entry;
             int id = entry.id();
             getStyleClass().add("root-row");
-            color = Settings.color("root-" + id + "-color", "Color of this root", rgb -> model.setRootColor(id, rgb));
+            color = new ColorButton("root-" + id + "-color", "Color of this root", () -> this.entry.rgb(),
+                    rgb -> model.setRootColor(id, rgb));
             re = coordinate("re", Root::re, value -> new Root(value, this.entry.position().im()));
             im = coordinate("im", Root::im, value -> new Root(this.entry.position().re(), value));
             Button delete = new Button("×");
@@ -149,7 +149,7 @@ final class RootsSection extends VBox {
 
         void show(RootEntry newEntry) {
             entry = newEntry;
-            color.setValue(RootHandles.toColor(newEntry.rgb()));
+            color.refresh();
             re.refresh();
             im.refresh();
         }

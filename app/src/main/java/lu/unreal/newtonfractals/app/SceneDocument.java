@@ -55,7 +55,7 @@ final class SceneDocument {
         if (!mayDiscard()) {
             return;
         }
-        Optional<Path> chosen = dialogs.chooseFileToOpen(folder);
+        Optional<Path> chosen = dialogs().chooseFileToOpen(folder);
         if (chosen.isEmpty()) {
             return;
         }
@@ -63,7 +63,7 @@ final class SceneDocument {
         try {
             scene = SceneState.of(codec.open(chosen.get()));
         } catch (IOException | FileFormatException e) {
-            dialogs.showError("The scene could not be opened", chosen.get().getFileName() + "\n\n" + describe(e));
+            dialogs().showError("The scene could not be opened", chosen.get().getFileName() + "\n\n" + describe(e));
             return;
         }
         replace(scene, chosen.get());
@@ -76,7 +76,7 @@ final class SceneDocument {
 
     boolean saveAs() {
         String name = file == null ? "scene.json" : file.getFileName().toString();
-        return dialogs.chooseFileToSave(folder, name).map(this::saveTo).orElse(false);
+        return dialogs().chooseFileToSave(folder, name).map(this::saveTo).orElse(false);
     }
 
     /**
@@ -94,11 +94,17 @@ final class SceneDocument {
         if (!isModified()) {
             return true;
         }
-        return switch (dialogs.askAboutUnsavedChanges(name())) {
+        return switch (dialogs().askAboutUnsavedChanges(name())) {
             case SAVE -> save();
             case DISCARD -> true;
             case CANCEL -> false;
         };
+    }
+
+    /** A dialog takes the mouse away from a drag, which therefore ends here. */
+    private Dialogs dialogs() {
+        model.endGesture();
+        return dialogs;
     }
 
     private boolean saveTo(Path target) {
@@ -106,7 +112,7 @@ final class SceneDocument {
         try {
             codec.save(state.toScene(), target);
         } catch (IOException e) {
-            dialogs.showError("The scene could not be saved", target.getFileName() + "\n\n" + describe(e));
+            dialogs().showError("The scene could not be saved", target.getFileName() + "\n\n" + describe(e));
             return false;
         }
         saved = state;

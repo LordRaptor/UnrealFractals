@@ -9,7 +9,9 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
+import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
 
 /** Puts the parts of the window together. Close it to stop calculating. */
@@ -54,7 +56,26 @@ final class ExplorerView implements AutoCloseable {
                 previewPane.requestFocus();
             }
         });
+        // If the button was released where the window could not see it, a drag is still in progress.
+        scene.addEventFilter(MouseEvent.ANY, event -> {
+            boolean moved = event.getEventType() == MouseEvent.MOUSE_MOVED
+                    || event.getEventType() == MouseEvent.MOUSE_DRAGGED;
+            if (moved && !event.isPrimaryButtonDown()) {
+                model.endGesture();
+            }
+        });
         previewPane.requestFocus();
+    }
+
+    /** Makes this the content of a window, which then asks about unsaved changes before it closes. */
+    void attachTo(Stage stage) {
+        stage.titleProperty().bind(document.titleProperty());
+        stage.setScene(scene);
+        stage.setOnCloseRequest(event -> {
+            if (!document.mayLeave()) {
+                event.consume(); // keeps the window open
+            }
+        });
     }
 
     Scene scene() {

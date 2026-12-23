@@ -160,6 +160,21 @@ class SceneDocumentTest {
         assertEquals("unsaved a.json", dialogs.calls.getLast());
     }
 
+    /** The dialog receives the release of the mouse button, so the drag would never end. */
+    @Test
+    void aQuestionEndsADrag() {
+        List<Runnable> questions = List.of(document::open, document::saveAs, document::newScene);
+        for (Runnable question : questions) {
+            model.moveRoot(1, 1, 1);
+            model.beginGesture();
+            model.moveRoot(1, 2, 2);
+            question.run();
+            assertFalse(model.gestureProperty().get());
+            model.undo();
+            assertEquals(new Root(1, 1), model.roots().positions().getFirst());
+        }
+    }
+
     @Test
     void aDamagedFileChangesNothing() throws Exception {
         dialogs.file = folder.resolve("a.json");

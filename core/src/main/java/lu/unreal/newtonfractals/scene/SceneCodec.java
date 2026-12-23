@@ -13,12 +13,14 @@ import lu.unreal.newtonfractals.json.JsonFields;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.List;
 
 /**
@@ -86,7 +88,13 @@ public final class SceneCodec {
         Path target = file.toAbsolutePath();
         Path temporary = Files.createTempFile(target.getParent(), "scene", ".tmp");
         try {
-            Files.writeString(temporary, write(scene));
+            try (FileChannel out = FileChannel.open(temporary, StandardOpenOption.WRITE)) {
+                ByteBuffer content = StandardCharsets.UTF_8.encode(write(scene));
+                while (content.hasRemaining()) {
+                    out.write(content);
+                }
+                out.force(true); // or else a power failure after the move could leave an empty file
+            }
             try {
                 Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
             } catch (AtomicMoveNotSupportedException e) {

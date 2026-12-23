@@ -2,7 +2,6 @@ package lu.unreal.newtonfractals.app;
 
 import javafx.scene.Node;
 import javafx.scene.control.CheckBox;
-import javafx.scene.control.ColorPicker;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
@@ -76,11 +75,10 @@ final class ColoringSection {
                     () -> current(colorModel, choice), value -> model.setColorSetting(colorModel, choice, value));
             case FlagSetting flag -> flag(id, colorModel, flag);
             case ColorSetting color -> {
-                ColorPicker picker = Settings.color(id, color.description(),
+                ColorButton button = new ColorButton(id, color.description(), () -> current(colorModel, color),
                         rgb -> model.setColorSetting(colorModel, color, rgb));
-                model.stateProperty().subscribe(
-                        state -> picker.setValue(RootHandles.toColor(current(colorModel, color))));
-                yield picker;
+                model.stateProperty().subscribe(state -> button.refresh());
+                yield button;
             }
             case PartColorsSetting parts -> null; // in the list of roots
         };

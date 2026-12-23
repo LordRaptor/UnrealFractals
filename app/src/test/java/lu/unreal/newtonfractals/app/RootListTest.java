@@ -24,6 +24,7 @@ class RootListTest {
         assertEquals(colors.get(2), changed.colors().get(1));
         assertEquals(3, changed.find(3).orElseThrow().position().re());
         assertEquals(colors.get(1), changed.colors().get(2), "the first free color");
+        assertEquals(List.of(1, 3, 4), changed.ids());
     }
 
     @Test

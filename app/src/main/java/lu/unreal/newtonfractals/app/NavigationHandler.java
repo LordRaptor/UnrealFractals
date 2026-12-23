@@ -43,6 +43,11 @@ final class NavigationHandler {
         pane.addEventHandler(MouseEvent.MOUSE_DRAGGED, handler::dragged);
         pane.addEventHandler(MouseEvent.MOUSE_RELEASED, handler::released);
         pane.addEventHandler(KeyEvent.KEY_PRESSED, handler::keyPressed);
+        model.gestureProperty().subscribe((before, active) -> {
+            if (!active) {
+                handler.endDrag();
+            }
+        });
     }
 
     private void scrolled(ScrollEvent event) {

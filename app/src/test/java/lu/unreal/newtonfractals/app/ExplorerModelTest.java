@@ -226,6 +226,7 @@ class ExplorerModelTest {
         model.beginGesture();
         model.moveRoot(1, 2, 2);
         model.undo();
+        assertEquals(new Root(2, 2), position(1));
         model.moveRoot(1, 3, 3);
         model.zoomAt(1, 1, 2);
         model.endGesture();
@@ -237,6 +238,32 @@ class ExplorerModelTest {
         assertEquals(new Root(1, 0), position(1));
         assertEquals(Viewport.DEFAULT, model.viewport());
         assertFalse(model.canUndoProperty().get());
+    }
+
+    @Test
+    void openingASceneEndsAGesture() {
+        model.beginGesture();
+        model.moveRoot(1, 2, 2);
+        model.load(SceneState.startingWith(SceneState.START_ROOTS));
+        assertFalse(model.gestureProperty().get());
+        model.moveRoot(1, 3, 3);
+        model.moveRoot(1, 4, 4);
+        model.undo();
+        assertEquals(new Root(3, 3), position(1));
+    }
+
+    /** The end of the first one was lost. */
+    @Test
+    void aNewGestureEndsTheOneBefore() {
+        model.beginGesture();
+        model.moveRoot(1, 2, 2);
+        model.beginGesture();
+        model.moveRoot(1, 3, 3);
+        model.endGesture();
+        model.undo();
+        assertEquals(new Root(2, 2), position(1));
+        model.undo();
+        assertEquals(new Root(1, 0), position(1));
     }
 
     @Test

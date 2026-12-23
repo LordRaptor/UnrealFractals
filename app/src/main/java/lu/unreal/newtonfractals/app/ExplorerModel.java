@@ -65,6 +65,7 @@ final class ExplorerModel {
     private final ReadOnlyBooleanWrapper canRedo = new ReadOnlyBooleanWrapper();
     /** The drag in progress, or null. */
     private Object gesture;
+    private final ReadOnlyBooleanWrapper gestureActive = new ReadOnlyBooleanWrapper();
     /** The field whose input is being applied, or null. */
     private Object editor;
     private long lastWheelTime;
@@ -171,15 +172,29 @@ final class ExplorerModel {
 
     // Undo and redo
 
-    /** Everything until {@link #endGesture} is one step for undo. Call it when a drag begins. */
-    void beginGesture() {
-        history.finishStep();
-        gesture = new Object();
+    /**
+     * Whether a drag is in progress. It can also end without the mouse button being released, so whoever keeps a state for
+     * a drag has to give it up when this becomes false.
+     */
+    ReadOnlyBooleanProperty gestureProperty() {
+        return gestureActive.getReadOnlyProperty();
     }
 
-    void endGesture() {
-        gesture = null;
+    /** Everything until {@link #endGesture} is one step for undo. Call it when a drag begins. */
+    void beginGesture() {
+        endGesture(); // in case the end of the last one was lost
         finishStep();
+        gesture = new Object();
+        gestureActive.set(true);
+    }
+
+    /** Does nothing if there is no gesture. */
+    void endGesture() {
+        if (gesture != null) {
+            gesture = null;
+            finishStep();
+            gestureActive.set(false);
+        }
     }
 
     /**
@@ -226,7 +241,7 @@ final class ExplorerModel {
 
     /** Replaces the whole scene. This cannot be undone. */
     void load(SceneState scene) {
-        gesture = null;
+        endGesture();
         selectedRoot.set(RootList.NONE);
         history = new History<>(scene.design());
         show(scene);
