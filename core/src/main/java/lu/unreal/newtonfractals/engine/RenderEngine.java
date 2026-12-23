@@ -41,6 +41,16 @@ public final class RenderEngine implements AutoCloseable {
         return new RenderEngine("preview", Runtime.getRuntime().availableProcessors(), Thread.NORM_PRIORITY);
     }
 
+    /** An engine for long work, at low priority and with one processor left over, so that the app stays usable. */
+    public static RenderEngine forExport() {
+        return new RenderEngine("export", exportThreads(), Thread.MIN_PRIORITY);
+    }
+
+    /** One fewer than the number of processors, but at least 1. */
+    public static int exportThreads() {
+        return Math.max(1, Runtime.getRuntime().availableProcessors() - 1);
+    }
+
     /** Starts calculating the grid, from the center outwards, and passes every finished tile to the sink. */
     public RenderJob submit(TileKernel kernel, SampleGrid grid, int tileSize, TileSink sink) {
         return submit(kernel, grid, tileSize, sink, outcome -> { });

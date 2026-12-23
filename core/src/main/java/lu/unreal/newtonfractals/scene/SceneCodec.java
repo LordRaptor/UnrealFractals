@@ -5,22 +5,16 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import lu.unreal.newtonfractals.coloring.Coloring;
 import lu.unreal.newtonfractals.engine.Viewport;
+import lu.unreal.newtonfractals.files.AtomicFiles;
+import lu.unreal.newtonfractals.files.TextFiles;
 import lu.unreal.newtonfractals.fractal.Fractal;
 import lu.unreal.newtonfractals.fractal.FractalDefinition;
 import lu.unreal.newtonfractals.json.FileFormatException;
 import lu.unreal.newtonfractals.json.JsonFields;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.ByteBuffer;
-import java.nio.channels.FileChannel;
-import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
 import java.util.List;
 
 /**
@@ -33,9 +27,6 @@ public final class SceneCodec {
 
     static final String FORMAT = "fractal-explorer-scene";
     static final int VERSION = 1;
-
-    /** Real scenes have a few kilobytes. */
-    private static final int MAX_FILE_SIZE = 1 << 20;
 
     private final Gson gson = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private final List<Fractal<?>> fractals;
@@ -85,38 +76,10 @@ public final class SceneCodec {
 
     /** Replaces the file only after everything was written, so that a failure never damages an existing scene. */
     public void save(FractalScene scene, Path file) throws IOException {
-        Path target = file.toAbsolutePath();
-        Path temporary = Files.createTempFile(target.getParent(), "scene", ".tmp");
-        try {
-            try (FileChannel out = FileChannel.open(temporary, StandardOpenOption.WRITE)) {
-                ByteBuffer content = StandardCharsets.UTF_8.encode(write(scene));
-                while (content.hasRemaining()) {
-                    out.write(content);
-                }
-                out.force(true); // or else a power failure after the move could leave an empty file
-            }
-            try {
-                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } finally {
-            Files.deleteIfExists(temporary);
-        }
+        AtomicFiles.write(file.toAbsolutePath(), true, write(scene).getBytes(StandardCharsets.UTF_8));
     }
 
     public FractalScene open(Path file) throws IOException, FileFormatException {
-        byte[] content;
-        try (InputStream in = Files.newInputStream(file)) {
-            content = in.readNBytes(MAX_FILE_SIZE + 1);
-        }
-        if (content.length > MAX_FILE_SIZE) {
-            throw new FileFormatException("The file is too large to be a scene");
-        }
-        try {
-            return read(StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(content)).toString());
-        } catch (CharacterCodingException e) {
-            throw new FileFormatException("The file is damaged or not a JSON file");
-        }
+        return read(TextFiles.read(file, "a scene"));
     }
 }
