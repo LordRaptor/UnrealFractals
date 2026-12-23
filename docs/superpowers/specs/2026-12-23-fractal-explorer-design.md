@@ -1,0 +1,290 @@
+# Fractal Explorer: project design
+
+Status: approved 2026-12-23. Items marked **(call)** are Claude's proposals, not decisions the user made.
+
+## 1. Intent
+
+The previous generator (`E:\My Files\workspace\Java\Fractals`) could not be explored. The workaround was to generate
+random previews and pick the good ones. This project replaces that with direct exploration: place and drag the roots of
+a polynomial, watch the Newton fractal change, then export the result in high resolution.
+
+Newton is the first fractal on a **generic render system**. Others, such as Mandelbrot, are added later without
+changing that system.
+
+### Goals, in priority order
+1. Fluid exploration: dragging a root or changing A updates the picture as you move.
+2. A render system that knows nothing about any particular fractal.
+3. Efficient calculation, especially the complex math.
+4. High-resolution export that is resumable and recolorable.
+
+### Non-goals for the first version
+- Building Mandelbrot or any other second fractal. Section 4 checks the design against it on paper.
+- GPU rendering, arbitrary-precision zoom, animation, random generation.
+- Reading files from the old project.
+
+### Anti-goals
+- Java object serialization for stored data.
+- Per-pixel objects, or per-pixel virtual calls, in calculation or coloring.
+- An export that looks complete when it is not.
+- A window that freezes while calculating.
+
+## 2. Approaches considered
+
+| Approach | Trade-off |
+|---|---|
+| **JavaFX + CPU (chosen by the user)** | One implementation per fractal, and the preview matches the export. Adds a GUI dependency. |
+| Swing + CPU | No GUI dependency, but more manual sidebar work and a dated look. |
+| GPU preview + CPU export | Smoothest dragging, but two implementations per fractal that can differ, and usually single precision. |
+
+## 3. Structure and tooling
+
+Two Gradle subprojects **(call)**, so the build itself enforces the boundary:
+
+- `core`: engine, storage, PNG export, fractals. No JavaFX.
+- `app`: JavaFX application. Depends on `core`.
+
+Base package stays `lu.unreal.newtonfractals` **(call)**, with `engine`, `storage`, `export` and `fractal.newton` below it.
+
+| Item | Now | Target |
+|---|---|---|
+| Java | not specified | 25 LTS, through a Gradle toolchain (already installed) |
+| Gradle | 7.1 | 9.9.4 |
+| JavaFX | none | 25.0.5 (matches Java 25), plugin `org.openjfx.javafxplugin` 0.1.0 |
+| JUnit | 5.7.0 | 6.1.3, plus `junit-platform-launcher` |
+| JMH | none | 1.37, plugin `me.champeau.jmh` 0.7.4 |
+| Gson | none | 2.15.0, for settings files only |
+| Guava, commons-math3 | used in a few places | removed |
+
+If a plugin turns out not to work with this Gradle version, the builder may replace it or configure the task by hand.
+The Gradle wrapper files are currently git-ignored and must be committed, so that a fresh clone builds. Add a README.
+
+## 4. Render system
+
+### Data flow
+
+    settings --> kernel --> tile channels --> coloring --> pixels --> preview
+                               |                             |
+                               +--> tile files (export) -----+--> PNG
+
+Changing a color setting re-runs only the coloring step, in both preview and export.
+
+### What a fractal supplies
+- An identifier and a kernel version. The version is raised when a change alters calculated results.
+- Immutable calculation parameters, and how they are read from and written to JSON.
+- Its **channels**: a list of names with primitive types (`byte`, `short`, `int`, `float`, `double`).
+- A **kernel** built once per render from the parameters. One call fills one tile's primitive arrays.
+- Any number of **color models**, which turn a tile's channels into RGB values, also one tile per call. See below.
+- In `app` only: its sidebar section and mouse overlay.
+
+Sketch, with exact names left to the builder:
+
+    interface TileKernel {
+        void compute(TileRegion region, TileData out, Cancellation cancel);
+    }
+
+Virtual calls happen per tile. The pixel loop is entirely inside the fractal's code. Kernels are immutable and shared
+between threads; any scratch memory belongs to the call.
+
+**Mandelbrot check:** parameters are the iteration limit and escape radius; channels are iterations (`int`) and final z
+(two `double`s); the coloring derives smooth iterations; no root overlay. Nothing in the engine has to change.
+
+### Color models
+- A fractal registers a list of color models. Adding one means writing one class and registering it, with no change to
+  the engine, storage, export or existing models.
+- Each model has a stable identifier, a display name, the channels it reads, and its own settings with defaults. It
+  describes those settings (type, range, default), so the sidebar can build their controls without model-specific code.
+- The sidebar has a model selector. Switching models recolors at once, without recalculating, and each model remembers
+  its settings while you switch.
+- Scenes and `coloring.json` store the chosen model's identifier and settings.
+- One stored render can be exported with several models, each to its own PNG, from the same tiles.
+
+### Viewport
+- Center (two doubles) and complex units per pixel. Pixels are square.
+- Samples are taken at pixel centers. **Imaginary values increase upwards** (the old project had them flipped).
+- Coordinates are computed from the full-image pixel index, never accumulated, so tiles join exactly.
+- Zooming stops, with a message, when neighbouring pixels are no longer safely distinct in `double` precision.
+
+### Scheduling
+- One worker per logical processor for the preview. Work is ordered from the center outwards **(call)**.
+- Each change starts a new preview generation and cancels the previous one. Late results are discarded.
+- Kernels check for cancellation at least once per row.
+- No calculation runs on the JavaFX thread.
+- An export uses its own low-priority workers, one fewer than the processor count, so exploring remains possible **(call)**.
+- A tile that fails marks the whole render as failed and is reported.
+
+### Preview refinement
+1. During a drag, calculate at reduced resolution. The factor (1, 2, 4 or 8) adapts to measured speed.
+2. When input pauses for about 150 ms, calculate at full resolution.
+3. Optionally refine with 2x2 supersampling when idle; off by default **(call)**.
+
+While panning and zooming, the previous image is moved or scaled as a placeholder. Preview channels stay in memory, so
+recoloring needs no recalculation.
+
+Targets **(call)**, for degree 8 or lower, A = 1, 1200x800, at the default view on the user's machine: at least 30
+updates per second while dragging, and full resolution within 500 ms of pausing. These are unmeasured. Phase 2 measures
+them before GUI work depends on them.
+
+## 5. Newton fractal
+
+### Definition
+For roots r_k, with repeated roots allowed:
+
+    p(z) = product of (z - r_k)
+    z_next = z - A * p(z) / p'(z)
+
+A is complex. **A = 1 must cost nothing**: it has its own loop in which A does not appear. There are three loops, for
+A = 1, real A and complex A, chosen once when the kernel is built.
+
+### Evaluation
+Work directly from the roots, on local `double` variables, with flat arrays for the root coordinates:
+
+    p = 1, dp = 0
+    for each root:  u = z - r_k;  dp = dp * u + p;  p = p * u
+
+This gives p and p' together, needs no expanded coefficients, and has no division until the final p / p'. The expanded
+polynomial is only for display.
+
+Benchmark it against (a) the sum form `1 / sum(1 / (z - r_k))` and (b) Horner on expanded coefficients. Keep the
+fastest one that passes the accuracy tests. Also measure whether specialised loops for low degrees pay off. The Java
+Vector API is out of scope while it is an incubator module.
+
+Inner-loop rules: no allocation, no `pow`/`exp`/`log`/trigonometry, no square root for comparisons (compare squared
+magnitudes), no interface calls.
+
+### Stopping
+- **Converged:** |p/p'| <= epsilon, *before* multiplying by A, so that a small A does not stop the loop early. A root
+  is guaranteed to lie within degree * |p/p'| of z. Default epsilon is 1e-6, as in the old project.
+- **Not converged:** the iteration limit is reached. Default limit 500, maximum 65,535.
+- **Undefined:** p' = 0 while p != 0, or z itself stops being finite. This must never be reported as converged.
+- **Overflow is not "undefined":** with many roots, p, p' or |p'|^2 can overflow while z is still ordinary (at degree 64,
+  |p'|^2 overflows from about |z| = 250). The kernel must avoid this or fall back to a form that does not overflow,
+  such as the sum form, without slowing the normal path. All evaluation methods must agree on such points.
+
+The nearest root is looked up once, after converging. The iteration count is the number of steps actually applied.
+
+A simple root attracts nearby points only if |1 - A| < 1; a root of multiplicity m only if |1 - A/m| < 1. Outside that
+range much of the image may never converge. That is a valid picture, not an error; the sidebar shows a hint.
+
+### Channels: 15 bytes per pixel
+
+| Channel | Type | Meaning |
+|---|---|---|
+| root | `byte` | Root index; -1 not converged, -2 undefined |
+| iterations | `short`, unsigned | Steps applied |
+| zRe, zIm | `float` | Final z |
+| maxAbs | `float` | Largest abs(z) along the orbit, excluding the start point |
+
+At most 64 roots **(call)**. Identical positions count as separate entries but share the lowest index, so a multiple
+root has one color.
+
+### Color models
+The first version ships at least these three; more can follow at any time.
+- **By root (default):** each root has its own color, editable in the sidebar, shaded by iterations and/or maxAbs.
+- **Classic Periodic** and **Classic Smooth:** hue from the angle of the final z, with the old formulas for saturation
+  and brightness, including their adjustable constants.
+- Unconverged and undefined pixels each have a configurable color, black by default.
+
+No roots: an empty dark canvas with a hint. One root: works normally.
+
+## 6. Application
+
+    +--------------------------------------------+----------------------+
+    |                                            | Roots                |
+    |                                            |  # 1.000 + 0.000i  x |
+    |              fractal preview               |  # -0.500 + 0.866i x |
+    |                                            |  [+ add]             |
+    |        (o)            (o)                  | Polynomial           |
+    |                                            |  z^3 - 1             |
+    |               (o)                          | A  re [1.0] im [0.0] |
+    |                                            |  [drag pad]  [reset] |
+    |                                            | Render settings      |
+    |                                            | Coloring             |
+    |                                            | [Export...]          |
+    +--------------------------------------------+----------------------+
+    | cursor -0.21 + 0.43i   zoom 12x   full resolution, 84 ms         |
+    +-------------------------------------------------------------------+
+
+Mouse and keyboard mapping **(call)**:
+
+| Action | Input |
+|---|---|
+| Add a root at the pointer | Double-click empty space |
+| Move a root | Drag its handle |
+| Delete a root | Select it and press Delete, or use the sidebar |
+| Zoom at the pointer | Mouse wheel |
+| Zoom to a rectangle | Shift + drag; grows to the window's aspect ratio |
+| Pan | Drag empty space |
+| Undo / redo | Ctrl+Z / Ctrl+Y; one drag is one step |
+| Reset view | Home |
+
+- Roots and A can be edited as numbers in the sidebar. A can also be dragged on a small pad, with live updates.
+- Root handles can be hidden, and are never part of an export.
+- Undo covers roots, A and the view **(call)**.
+- A **scene** (fractal, parameters, view, coloring) can be saved to and opened from a JSON file, so good finds are kept
+  **(call)**.
+- Starting scene: the roots of z^3 - 1, with A = 1.
+
+## 7. Export and stored renders
+
+The user picks the width, height, supersampling (1 to 4, default 2) and a location. Width and height can also be entered
+as centimetres plus DPI, as in the old print presets. Center and scale come from the preview: the whole visible area is
+included, and a different aspect ratio shows more on one axis. The dialog previews that frame.
+
+A render is a directory:
+
+    my-render/
+      render.json     format version, fractal id, kernel version, calculation settings and their hash
+      coloring.json   color settings; may change at any time
+      tiles/          one file per finished tile
+      images/         finished PNGs, one per exported color model or variation
+
+### Tile files
+- Tiles are 512x512 samples, smaller at the edges.
+- Fixed little-endian layout: magic, format version, settings hash, tile position and size, channel count; then for each
+  channel its type, compressed length, CRC-32, and data compressed with Deflate.
+- Written to a temporary file in the same directory, then renamed atomically. An interrupted write never leaves a file
+  that looks finished.
+
+### Resuming
+- Existing tiles are accepted only if their header, hash and checksums are valid. Others are recalculated.
+- The hash covers everything that affects calculated values: fractal id, kernel version, parameters, view, dimensions,
+  supersampling and tile size. A mismatch is reported and never silently reused or overwritten.
+- Color settings are not in the hash.
+- Pause, cancel, closing the app or a crash lose only unfinished tiles. Reopening the directory offers to continue.
+
+### Image output
+- The PNG is written **only when every tile is present**, to a temporary file and then renamed.
+- Coloring and writing work in horizontal bands, so memory use depends on image width, not area.
+- The PNG is streamed by a small encoder in `core`, since the usual `ImageIO` route needs the whole image in memory.
+  It records DPI when given.
+- Samples are colored first, then averaged over each output pixel in linear light **(call)**.
+- Recoloring an existing render writes a new PNG without recalculating, and asks before replacing one.
+
+The export dialog estimates disk use. For scale, 60x40 cm at 300 DPI is 7087x4724 pixels. With 2x supersampling that is
+about 134 million samples, or 2.0 GB before compression at 15 bytes each. The old format needed 38 bytes each.
+
+## 8. Testing
+
+- **Math:** compare kernels with a slow, simple reference implementation, including clustered, repeated and distant
+  roots, points exactly on a root, and points where p' = 0. Include high-degree orbits that
+  pass far from the origin. All three A loops must agree where their inputs overlap.
+- **Engine:** results do not depend on tile order or thread count; cancellation is prompt; late results are discarded.
+  Use a trivial test fractal, which also proves that the engine does not depend on Newton.
+- **Storage:** round trip, truncated and corrupted tiles, changed settings, and resuming after an interruption.
+- **Export:** a PNG read back through `ImageIO` matches the expected pixels; no PNG appears for an incomplete render.
+- **Performance:** JMH benchmarks for kernels and coloring. They are run by hand and do not gate the build.
+- **GUI:** keep view-model logic (coordinates, undo, scene files) testable without a window. Check the rest by hand.
+
+## 9. Existing code
+
+`Complex`, `ComplexMath`, the polynomial classes and `NewtonsMethod` are prototypes. The kernel replaces
+`NewtonsMethod` and `NewtonPixel`. Keep only what display and tests need, and fix it there: polynomial formatting
+currently drops a constant term of 1, prints `z0` for a root at 0, and writes `+-`. `RealPolynomial` can be removed.
+
+The working tree has an uncommitted rename in `NewtonsMethod.java` (`findRoot` to `calculate`). It is the user's; ask
+before committing or discarding it.
+
+## 10. Left to the builder
+
+Class and method names, JavaFX layout and styling, JSON field names, the size of coarse preview passes, tile scheduling
+details, and everything not stated above, as long as the goals and anti-goals hold.
