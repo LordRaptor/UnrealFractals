@@ -1,6 +1,7 @@
 package lu.unreal.newtonfractals.app;
 
 import lu.unreal.newtonfractals.engine.PreviewRequest;
+import lu.unreal.newtonfractals.scene.Quality;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -26,7 +27,7 @@ class StatusTextTest {
 
     private static PaintedFrame frame(int requested, int factor, int supersampling, boolean isFinal) {
         ExplorerModel model = new ExplorerModel();
-        model.setSupersampling(requested);
+        model.setPreviewQuality(new Quality(100, requested));
         PreviewRequest request = model.previewRequestProperty().get();
         return new PaintedFrame(request, request.viewport().grid(1, 1), 1, 1, new int[1], factor, supersampling,
                 Duration.ofNanos(12_300_000), isFinal);

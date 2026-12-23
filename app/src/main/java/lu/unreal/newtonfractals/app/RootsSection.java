@@ -1,0 +1,160 @@
+package lu.unreal.newtonfractals.app;
+
+import javafx.css.PseudoClass;
+import javafx.geometry.Bounds;
+import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.ColorPicker;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Tooltip;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+import lu.unreal.newtonfractals.fractal.newton.NewtonParameters;
+import lu.unreal.newtonfractals.fractal.newton.Root;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.OptionalDouble;
+import java.util.function.DoubleFunction;
+import java.util.function.ToDoubleFunction;
+
+/** The list of roots. One row per root, which stays the same object while the root exists. */
+final class RootsSection extends VBox {
+
+    private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
+
+    private final ExplorerModel model;
+    private final Label title = new Label();
+    private final VBox rows = new VBox();
+    private final ScrollPane scroller = new ScrollPane(rows);
+    private final Label sharedHint = new Label("Roots at the same position all have the color of the first one.");
+    /** By the id of the root. */
+    private final Map<Integer, RootRow> rowsById = new HashMap<>();
+    private RootList shown;
+
+    RootsSection(ExplorerModel model) {
+        this.model = model;
+        getStyleClass().add("section");
+        title.setId("roots-title");
+        title.getStyleClass().add("section-title");
+        scroller.setId("root-list");
+        scroller.setFitToWidth(true);
+        scroller.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        sharedHint.getStyleClass().add("hint");
+        sharedHint.setWrapText(true);
+        sharedHint.setMinHeight(USE_PREF_SIZE);
+
+        Button add = Settings.button("add-root", "+ Add root", model::addRootInView);
+        add.setTooltip(new Tooltip("Or double-click in the picture"));
+        CheckBox handles = new CheckBox("Show handles");
+        handles.setId("show-handles");
+        handles.selectedProperty().bindBidirectional(model.handlesVisibleProperty());
+        HBox buttons = new HBox(add, handles);
+        buttons.getStyleClass().add("buttons");
+        getChildren().addAll(title, scroller, sharedHint, buttons);
+
+        model.stateProperty().subscribe(state -> showRoots(state.design().roots()));
+        model.selectedRootProperty().subscribe(selected -> showSelected(selected.intValue()));
+    }
+
+    private void showRoots(RootList roots) {
+        if (roots.equals(shown)) {
+            return;
+        }
+        shown = roots;
+        roots.entries().forEach(entry -> rowsById.computeIfAbsent(entry.id(), id -> new RootRow(entry)).show(entry));
+        rowsById.keySet().removeIf(id -> roots.find(id).isEmpty());
+        List<RootRow> inOrder = roots.entries().stream().map(entry -> rowsById.get(entry.id())).toList();
+        if (!rows.getChildren().equals(inOrder)) {
+            rows.getChildren().setAll(inOrder);
+        }
+        title.setText("Roots (" + roots.entries().size() + " of " + NewtonParameters.MAX_ROOTS + ")");
+        Settings.show(scroller, !roots.isEmpty());
+        Settings.show(sharedHint, roots.highestMultiplicity() > 1);
+    }
+
+    private void showSelected(int selected) {
+        rowsById.forEach((id, row) -> row.pseudoClassStateChanged(SELECTED, id == selected));
+        RootRow row = rowsById.get(selected);
+        if (row != null && getScene() != null) {
+            scrollTo(row);
+        }
+    }
+
+    private void scrollTo(RootRow row) {
+        scroller.applyCss();
+        scroller.layout(); // a new row has no position before this
+        double visible = scroller.getViewportBounds().getHeight();
+        double hidden = rows.getHeight() - visible;
+        if (hidden <= 0) {
+            return;
+        }
+        Bounds place = row.getBoundsInParent();
+        double top = scroller.getVvalue() * hidden;
+        if (place.getMinY() < top) {
+            scroller.setVvalue(place.getMinY() / hidden);
+        } else if (place.getMaxY() > top + visible) {
+            scroller.setVvalue((place.getMaxY() - visible) / hidden);
+        }
+    }
+
+    private final class RootRow extends HBox {
+
+        private final ColorPicker color = new ColorPicker();
+        private final NumberField re;
+        private final NumberField im;
+        private RootEntry entry;
+
+        RootRow(RootEntry entry) {
+            this.entry = entry;
+            int id = entry.id();
+            getStyleClass().add("root-row");
+            color.setId("root-" + id + "-color");
+            color.getStyleClass().addAll("button", "root-color");
+            color.setTooltip(new Tooltip("Color of this root"));
+            re = coordinate("re", Root::re, value -> new Root(value, this.entry.position().im()));
+            im = coordinate("im", Root::im, value -> new Root(this.entry.position().re(), value));
+            Button delete = new Button("×");
+            delete.setId("root-" + id + "-delete");
+            delete.getStyleClass().add("delete-root");
+            delete.setTooltip(new Tooltip("Delete this root"));
+            delete.setOnAction(event -> model.removeRoot(id));
+            getChildren().addAll(color, re, new Label("+"), im, new Label("i"), delete);
+            show(entry);
+            color.setOnAction(event -> model.setRootColor(id, RootHandles.toRgb(color.getValue())));
+            // Whatever is clicked or reached with the Tab key in this row, its root is selected.
+            addEventFilter(MouseEvent.MOUSE_PRESSED, event -> model.selectRoot(id));
+            focusWithinProperty().subscribe((before, focused) -> {
+                if (focused) {
+                    model.selectRoot(id);
+                }
+            });
+        }
+
+        private NumberField coordinate(String name, ToDoubleFunction<Root> get, DoubleFunction<Root> change) {
+            NumberField field = new NumberField("root-" + entry.id() + "-" + name, model,
+                    () -> Numbers.exact(get.applyAsDouble(entry.position())), text -> {
+                OptionalDouble value = Numbers.parseDecimal(text);
+                if (value.isEmpty()) {
+                    return false;
+                }
+                Root moved = change.apply(value.getAsDouble());
+                return model.moveRoot(entry.id(), moved.re(), moved.im());
+            });
+            field.setPrefColumnCount(4);
+            HBox.setHgrow(field, Priority.ALWAYS);
+            return field;
+        }
+
+        void show(RootEntry newEntry) {
+            entry = newEntry;
+            color.setValue(RootHandles.toColor(newEntry.rgb()));
+            re.refresh();
+            im.refresh();
+        }
+    }
+}

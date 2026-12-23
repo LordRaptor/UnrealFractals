@@ -3,6 +3,7 @@ package lu.unreal.newtonfractals.app;
 import javafx.geometry.Rectangle2D;
 import lu.unreal.newtonfractals.engine.SampleGrid;
 import lu.unreal.newtonfractals.engine.Viewport;
+import lu.unreal.newtonfractals.fractal.newton.Root;
 
 /**
  * Where the viewport is on the screen, and how positions on the screen and in the complex plane belong together.
@@ -52,6 +53,22 @@ record CanvasGeometry(Viewport viewport, AspectRatio aspectRatio, double width, 
         return viewport.centerIm() - (y - height / 2) * unitsPerPoint();
     }
 
+    /** The point at this place on the canvas, rounded to what can be told apart there. */
+    Root point(double x, double y) {
+        return new Root(Numbers.round(re(x), unitsPerPixel()), Numbers.round(im(y), unitsPerPixel()));
+    }
+
+    // Differences first in these two: far into a zoom, all positions are nearly the same number.
+
+    /** The opposite of {@link #re}. Can be far outside the canvas. */
+    double x(double re) {
+        return width / 2 + (re - viewport.centerRe()) / unitsPerPoint();
+    }
+
+    double y(double im) {
+        return height / 2 - (im - viewport.centerIm()) / unitsPerPoint();
+    }
+
     /** Distance in the complex plane between neighbouring real screen pixels. */
     double unitsPerPixel() {
         return unitsPerPoint() / scale;
@@ -93,9 +110,8 @@ record CanvasGeometry(Viewport viewport, AspectRatio aspectRatio, double width, 
     }
 
     private Rectangle2D place(double centerRe, double centerIm, double unitsWide, double unitsHigh) {
-        // Differences first: far into a zoom, all positions are nearly the same number.
-        double x = width / 2 + (centerRe - viewport.centerRe()) / unitsPerPoint();
-        double y = height / 2 - (centerIm - viewport.centerIm()) / unitsPerPoint();
+        double x = x(centerRe);
+        double y = y(centerIm);
         double w = unitsWide / unitsPerPoint();
         double h = unitsHigh / unitsPerPoint();
         return new Rectangle2D(x - w / 2, y - h / 2, w, h);

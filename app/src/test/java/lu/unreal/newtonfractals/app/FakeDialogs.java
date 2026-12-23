@@ -1,0 +1,38 @@
+package lu.unreal.newtonfractals.app;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/** Gives prepared answers and records what was asked. */
+final class FakeDialogs implements Dialogs {
+
+    final List<String> calls = new ArrayList<>();
+    UnsavedChanges answer = UnsavedChanges.CANCEL;
+    /** The next file to choose; null cancels. */
+    Path file;
+
+    @Override
+    public Optional<Path> chooseFileToOpen(Path folder) {
+        calls.add("open in " + folder);
+        return Optional.ofNullable(file);
+    }
+
+    @Override
+    public Optional<Path> chooseFileToSave(Path folder, String name) {
+        calls.add("save in " + folder + " as " + name);
+        return Optional.ofNullable(file);
+    }
+
+    @Override
+    public UnsavedChanges askAboutUnsavedChanges(String sceneName) {
+        calls.add("unsaved " + sceneName);
+        return answer;
+    }
+
+    @Override
+    public void showError(String title, String message) {
+        calls.add(title + ": " + message);
+    }
+}

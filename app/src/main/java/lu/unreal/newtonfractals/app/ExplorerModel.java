@@ -1,57 +1,113 @@
 package lu.unreal.newtonfractals.app;
 
+import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.ReadOnlyIntegerProperty;
 import javafx.beans.property.ReadOnlyIntegerWrapper;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
-import lu.unreal.newtonfractals.engine.Downsampler;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 import lu.unreal.newtonfractals.engine.PreviewRequest;
+import lu.unreal.newtonfractals.engine.TileColoring;
+import lu.unreal.newtonfractals.engine.TileKernel;
 import lu.unreal.newtonfractals.engine.Viewport;
-import lu.unreal.newtonfractals.fractal.newton.NewtonKernel;
+import lu.unreal.newtonfractals.fractal.newton.NewtonFormula;
+import lu.unreal.newtonfractals.fractal.newton.NewtonFractal;
 import lu.unreal.newtonfractals.fractal.newton.NewtonParameters;
 import lu.unreal.newtonfractals.fractal.newton.Root;
+import lu.unreal.newtonfractals.fractal.newton.RootColoring;
+import lu.unreal.newtonfractals.scene.FractalScene;
+import lu.unreal.newtonfractals.scene.FrameShape;
+import lu.unreal.newtonfractals.scene.ImageSize;
+import lu.unreal.newtonfractals.scene.Quality;
 
+import java.time.Duration;
 import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
 
 /**
  * Everything the user can change, and the rules for changing it. The views show these properties and call these methods;
  * they never keep a state of their own.
  *
+ * <p>The scene is one immutable {@link SceneState}. Changes to its {@link Design} can be undone. By default each is a step
+ * of its own; see {@link #beginGesture} and {@link #edit} for changes that belong together.
+ *
  * <p>Needs no window. Use it on one thread only, which is the JavaFX thread in the app.
  */
 final class ExplorerModel {
 
-    static final int DEFAULT_ITERATION_LIMIT = 100;
+    /** Turning the wheel again after a longer pause is a new step for undo. */
+    static final Duration WHEEL_PAUSE = Duration.ofMillis(700);
+    private static final Object WHEEL = "wheel";
 
-    /** The roots of z^3 - 1. */
-    static final List<Root> START_ROOTS =
-            List.of(new Root(1, 0), new Root(-0.5, Math.sqrt(0.75)), new Root(-0.5, -Math.sqrt(0.75)));
+    /** Distance between a new root and the others, on the canvas. */
+    private static final double FREE_SPACE = 40;
 
-    /** Far beyond anything worth seeing, but small and large enough to keep every calculation in range. */
-    private static final double SMALLEST_HEIGHT = 1e-100;
-    private static final double LARGEST_VALUE = 1e9;
-
-    /** Why the viewport could not be changed as asked, or is shown less precisely than it should be. */
+    /** Why something could not be changed as asked, or is shown less precisely than it should be. */
     enum Limit {
-        NONE, PRECISION, RANGE
+        NONE, PRECISION, RANGE, ROOTS
     }
 
-    private final List<Root> roots;
-    private final ReadOnlyObjectWrapper<CanvasGeometry> geometry = new ReadOnlyObjectWrapper<>(
-            new CanvasGeometry(Viewport.DEFAULT, AspectRatio.MATCH_WINDOW, 1200, 800, 1));
+    private final LongSupplier nanoTime;
+    private final ReadOnlyObjectWrapper<SceneState> state;
+    private final ReadOnlyObjectWrapper<CanvasGeometry> geometry;
     private final ReadOnlyObjectWrapper<Limit> limit = new ReadOnlyObjectWrapper<>(Limit.NONE);
-    private final ReadOnlyIntegerWrapper iterationLimit = new ReadOnlyIntegerWrapper(DEFAULT_ITERATION_LIMIT);
-    private final ReadOnlyIntegerWrapper supersampling = new ReadOnlyIntegerWrapper(1);
     private final ReadOnlyObjectWrapper<PreviewRequest> previewRequest = new ReadOnlyObjectWrapper<>();
-    private NewtonKernel kernel;
+    private final ReadOnlyIntegerWrapper selectedRoot = new ReadOnlyIntegerWrapper(RootList.NONE);
+    private final BooleanProperty handlesVisible = new SimpleBooleanProperty(true);
+
+    private History<Design> history;
+    private final ReadOnlyBooleanWrapper canUndo = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper canRedo = new ReadOnlyBooleanWrapper();
+    /** The drag in progress, or null. */
+    private Object gesture;
+    /** The field whose input is being applied, or null. */
+    private Object editor;
+    private long lastWheelTime;
+
+    // What the kernel was made for. Moving the viewport does not need a new one.
+    private NewtonFormula formula;
+    private int iterationLimit;
+    private List<Integer> colors;
+    private TileKernel kernel;
+    private TileColoring coloring;
 
     ExplorerModel() {
-        this(START_ROOTS);
+        this(SceneState.START_ROOTS);
     }
 
     ExplorerModel(List<Root> roots) {
-        this.roots = List.copyOf(roots);
-        updateKernel();
+        this(roots, System::nanoTime);
+    }
+
+    ExplorerModel(List<Root> roots, LongSupplier nanoTime) {
+        this.nanoTime = nanoTime;
+        SceneState start = SceneState.startingWith(roots);
+        state = new ReadOnlyObjectWrapper<>(start);
+        geometry = new ReadOnlyObjectWrapper<>(
+                new CanvasGeometry(start.design().viewport(), start.aspectRatio(), 1200, 800, 1));
+        history = new History<>(start.design());
+        show(start);
+    }
+
+    // What the views show
+
+    ReadOnlyObjectProperty<SceneState> stateProperty() {
+        return state.getReadOnlyProperty();
+    }
+
+    SceneState state() {
+        return state.get();
+    }
+
+    RootList roots() {
+        return state().design().roots();
+    }
+
+    Factor factor() {
+        return state().design().factor();
     }
 
     /** The viewport together with its place on the screen. */
@@ -64,34 +120,195 @@ final class ExplorerModel {
     }
 
     Viewport viewport() {
-        return geometry().viewport();
+        return state().design().viewport();
     }
 
     ReadOnlyObjectProperty<Limit> limitProperty() {
         return limit.getReadOnlyProperty();
     }
 
-    ReadOnlyIntegerProperty iterationLimitProperty() {
-        return iterationLimit.getReadOnlyProperty();
-    }
-
-    ReadOnlyIntegerProperty supersamplingProperty() {
-        return supersampling.getReadOnlyProperty();
-    }
-
-    /** What the preview should show now. Changes with everything that affects the calculation. */
+    /** What the preview should show now. Changes with everything that affects the picture. */
     ReadOnlyObjectProperty<PreviewRequest> previewRequestProperty() {
         return previewRequest.getReadOnlyProperty();
     }
 
-    /** Magnifies by the factor (below 1 zooms out) while the point at this place on the canvas stays there. */
+    /** The colors that belong to the current {@link #previewRequestProperty}. */
+    TileColoring coloring() {
+        return coloring;
+    }
+
+    /** The id of the selected root, or {@link RootList#NONE}. */
+    ReadOnlyIntegerProperty selectedRootProperty() {
+        return selectedRoot.getReadOnlyProperty();
+    }
+
+    int selectedRoot() {
+        return selectedRoot.get();
+    }
+
+    /** Whether the roots are marked in the preview. Not part of the scene. */
+    BooleanProperty handlesVisibleProperty() {
+        return handlesVisible;
+    }
+
+    ReadOnlyBooleanProperty canUndoProperty() {
+        return canUndo.getReadOnlyProperty();
+    }
+
+    ReadOnlyBooleanProperty canRedoProperty() {
+        return canRedo.getReadOnlyProperty();
+    }
+
+    // Undo and redo
+
+    /** Everything until {@link #endGesture} is one step for undo. Call it when a drag begins. */
+    void beginGesture() {
+        history.finishStep();
+        gesture = new Object();
+    }
+
+    void endGesture() {
+        gesture = null;
+        finishStep();
+    }
+
+    /**
+     * Applies input from a field. While the same field keeps changing the scene, this is one step for undo, until
+     * {@link #finishStep}.
+     */
+    boolean edit(Object field, BooleanSupplier change) {
+        editor = field;
+        try {
+            return change.getAsBoolean();
+        } finally {
+            editor = null;
+        }
+    }
+
+    /** The next change is a new step for undo. Has no effect during a drag. */
+    void finishStep() {
+        if (gesture == null) {
+            history.finishStep();
+            historyChanged();
+        }
+    }
+
+    /** Input in a field has ended and shows the value in the model again, so a refused one is no longer a problem. */
+    void finishInput() {
+        finishStep();
+        updateLimit();
+    }
+
+    /** Does nothing during a drag, which would continue with what was just undone. */
+    void undo() {
+        if (gesture == null && history.undo()) {
+            show(state().withDesign(history.current()));
+        }
+    }
+
+    void redo() {
+        if (gesture == null && history.redo()) {
+            show(state().withDesign(history.current()));
+        }
+    }
+
+    // Scenes
+
+    /** Replaces the whole scene. This cannot be undone. */
+    void load(SceneState scene) {
+        gesture = null;
+        selectedRoot.set(RootList.NONE);
+        history = new History<>(scene.design());
+        show(scene);
+    }
+
+    // Roots and A
+
+    void selectRoot(int id) {
+        selectedRoot.set(roots().find(id).isPresent() ? id : RootList.NONE);
+    }
+
+    /**
+     * Adds and selects a root.
+     *
+     * @return whether that was possible; the {@link #limitProperty} says why not
+     */
+    boolean addRoot(Root position) {
+        if (roots().isFull()) {
+            return refuse(Limit.ROOTS);
+        }
+        if (!NewtonFormula.isAllowed(position.re(), position.im())) {
+            return refuse(Limit.RANGE);
+        }
+        changeDesign(state().design().withRoots(roots().add(position)));
+        selectRoot(roots().entries().getLast().id());
+        return true;
+    }
+
+    /** Adds a root in the middle of the view, or near it if there are others. */
+    boolean addRootInView() {
+        CanvasGeometry now = geometry();
+        double x = now.width() / 2;
+        double y = now.height() / 2;
+        for (int i = 1; i < 1000 && !isFree(x, y); i++) { // along a spiral
+            double distance = 0.5 * FREE_SPACE * Math.sqrt(i);
+            x = now.width() / 2 + distance * Math.cos(i * 2.4);
+            y = now.height() / 2 + distance * Math.sin(i * 2.4);
+        }
+        return addRoot(now.point(x, y));
+    }
+
+    private boolean isFree(double x, double y) {
+        return roots().positions().stream()
+                .allMatch(root -> Math.hypot(geometry().x(root.re()) - x, geometry().y(root.im()) - y) >= FREE_SPACE);
+    }
+
+    boolean moveRoot(int id, double re, double im) {
+        if (roots().find(id).isEmpty()) {
+            return false;
+        }
+        if (!NewtonFormula.isAllowed(re, im)) {
+            return refuse(Limit.RANGE);
+        }
+        changeDesign(state().design().withRoots(roots().change(id, entry -> entry.withPosition(new Root(re, im)))));
+        return true;
+    }
+
+    /** @param rgb 0xRRGGBB */
+    void setRootColor(int id, int rgb) {
+        changeDesign(state().design().withRoots(roots().change(id, entry -> entry.withColor(rgb))));
+    }
+
+    void removeRoot(int id) {
+        changeDesign(state().design().withRoots(roots().remove(id)));
+    }
+
+    boolean setFactor(double re, double im) {
+        if (!NewtonFormula.isAllowed(re, im)) {
+            return refuse(Limit.RANGE);
+        }
+        changeDesign(state().design().withFactor(new Factor(re, im)));
+        return true;
+    }
+
+    // Viewport
+
+    /**
+     * Magnifies by the factor (below 1 zooms out) while the point at this place on the canvas stays there. Meant for the
+     * mouse wheel: calls without a longer pause in between are one step for undo.
+     */
     boolean zoomAt(double x, double y, double factor) {
         Viewport old = viewport();
         double height = old.height() / factor;
-        if (!(height >= SMALLEST_HEIGHT && height <= LARGEST_VALUE)) {
+        if (!(height >= FractalScene.MIN_VIEWPORT_HEIGHT && height <= FractalScene.MAX_VIEWPORT_VALUE)) {
             return refuse(Limit.RANGE);
         }
-        return setViewport(old.zoomAt(geometry().re(x), geometry().im(y), factor));
+        long now = nanoTime.getAsLong();
+        if (now - lastWheelTime > WHEEL_PAUSE.toNanos()) {
+            finishStep();
+        }
+        lastWheelTime = now;
+        return edit(WHEEL, () -> setViewport(old.zoomAt(geometry().re(x), geometry().im(y), factor)));
     }
 
     /** Moves the picture by a distance on the canvas. */
@@ -115,53 +332,54 @@ final class ExplorerModel {
      * @return whether the viewport was accepted
      */
     boolean setViewport(Viewport viewport) {
-        if (viewport.height() < SMALLEST_HEIGHT || viewport.height() > LARGEST_VALUE
-                || Math.abs(viewport.centerRe()) > LARGEST_VALUE || Math.abs(viewport.centerIm()) > LARGEST_VALUE) {
+        if (!FractalScene.isInRange(viewport)) {
             return refuse(Limit.RANGE);
         }
-        CanvasGeometry changed = geometry().withViewport(viewport);
         // A larger window or more samples can leave the current viewport beyond the limit. Moving around and zooming out
         // must still work then.
         boolean deeper = viewport.height() < viewport().height();
-        if (!isPrecise(changed) && (deeper || isPrecise(geometry()))) {
+        if (!isPrecise(geometry().withViewport(viewport)) && (deeper || isPrecise(geometry()))) {
             return refuse(Limit.PRECISION);
         }
-        geometry.set(changed);
-        settingsChanged();
+        changeDesign(state().design().withViewport(viewport));
         return true;
-    }
-
-    /** Keeps the center and height of the viewport. */
-    void setAspectRatio(AspectRatio aspectRatio) {
-        geometry.set(geometry().withAspectRatio(aspectRatio));
-        settingsChanged();
     }
 
     /** Tells the model the size of the canvas. Keeps the center and height of the viewport. */
     void setCanvas(double width, double height, double scale) {
         geometry.set(geometry().withCanvas(width, height, scale));
-        settingsChanged();
+        updateRequest();
     }
 
-    /** @return whether the value was accepted; it must be from 1 to {@link NewtonParameters#MAX_ITERATION_LIMIT} */
-    boolean setIterationLimit(int value) {
-        if (value < 1 || value > NewtonParameters.MAX_ITERATION_LIMIT) {
+    // Settings that undo does not cover
+
+    /** Keeps the center and height of the viewport. */
+    void setFrameShape(FrameShape shape) {
+        show(state().withFrameShape(shape));
+    }
+
+    boolean setEpsilon(double epsilon) {
+        if (!(epsilon >= NewtonParameters.MIN_EPSILON && epsilon <= NewtonParameters.MAX_EPSILON)) {
             return false;
         }
-        if (value != iterationLimit.get()) {
-            iterationLimit.set(value);
-            updateKernel();
-        }
+        show(state().withEpsilon(epsilon));
         return true;
     }
 
-    /** @param samplesPerSide samples per pixel in each direction, 1 to 4 */
-    void setSupersampling(int samplesPerSide) {
-        if (samplesPerSide < 1 || samplesPerSide > Downsampler.MAX_SAMPLES_PER_SIDE) {
-            throw new IllegalArgumentException("Supersampling must be 1 to 4: " + samplesPerSide);
-        }
-        supersampling.set(samplesPerSide);
-        settingsChanged();
+    void setPreviewQuality(Quality quality) {
+        show(state().withPreviewQuality(quality));
+    }
+
+    void setPreviewAtFinalQuality(boolean value) {
+        show(state().withPreviewAtFinalQuality(value));
+    }
+
+    void setFinalQuality(Quality quality) {
+        show(state().withFinalQuality(quality));
+    }
+
+    void setOutputSize(ImageSize size) {
+        show(state().withOutputSize(size));
     }
 
     private boolean refuse(Limit reason) {
@@ -170,19 +388,54 @@ final class ExplorerModel {
     }
 
     private boolean isPrecise(CanvasGeometry candidate) {
-        return candidate.isPrecise(supersampling.get());
+        return candidate.isPrecise(state().shownQuality().supersampling());
     }
 
-    private void updateKernel() {
-        kernel = new NewtonKernel(
-                new NewtonParameters(roots, 1, 0, iterationLimit.get(), NewtonParameters.DEFAULT_EPSILON));
-        settingsChanged();
+    private void changeDesign(Design design) {
+        history.change(design, gesture != null ? gesture : editor);
+        show(state().withDesign(history.current()));
     }
 
-    private void settingsChanged() {
+    private void show(SceneState next) {
+        updateKernel(next);
+        state.set(next);
+        geometry.set(geometry().withViewport(next.design().viewport()).withAspectRatio(next.aspectRatio()));
+        selectRoot(selectedRoot());
+        historyChanged();
+        updateRequest();
+    }
+
+    private void historyChanged() {
+        canUndo.set(history.canUndo());
+        canRedo.set(history.canRedo());
+    }
+
+    private void updateKernel(SceneState next) {
+        NewtonFormula newFormula = next.formula();
+        int newLimit = next.shownQuality().iterationLimit();
+        List<Integer> newColors = next.design().roots().colors();
+        boolean sameColors = newColors.equals(colors);
+        if (sameColors && newLimit == iterationLimit && newFormula.equals(formula)) {
+            return;
+        }
+        formula = newFormula;
+        iterationLimit = newLimit;
+        // Other colors come with a new kernel too, so that everything is calculated again.
+        kernel = NewtonFractal.INSTANCE.createKernel(newFormula, newLimit);
+        if (!sameColors) {
+            colors = newColors;
+            coloring = new RootColoring(newColors);
+        }
+    }
+
+    private void updateLimit() {
+        limit.set(isPrecise(geometry()) ? Limit.NONE : Limit.PRECISION);
+    }
+
+    private void updateRequest() {
         CanvasGeometry current = geometry();
-        limit.set(isPrecise(current) ? Limit.NONE : Limit.PRECISION);
+        updateLimit();
         previewRequest.set(new PreviewRequest(kernel, current.canvasViewport(), current.pixelWidth(),
-                current.pixelHeight(), supersampling.get()));
+                current.pixelHeight(), state().shownQuality().supersampling(), iterationLimit));
     }
 }

@@ -333,6 +333,10 @@ class PreviewRendererTest {
             }
             cancelled.set(cancel.isCancelled());
         }));
+
+        PreviewRequest withMaxSteps(int maxSteps) {
+            return new PreviewRequest(request.kernel(), request.viewport(), 32, 32, 1, maxSteps);
+        }
     }
 
     @Test
@@ -401,6 +405,28 @@ class PreviewRendererTest {
         assertTrue(passes[3].cancelled.get());
     }
 
+
+    @Test
+    void aMuchCheaperRequestReplacesASlowOneAtOnceAndResetsThePatience() throws InterruptedException {
+        interactiveFrame(1_000_000);
+        Held[] passes = {new Held(), new Held(), new Held(), new Held()};
+        renderer.update(passes[0].withMaxSteps(5000));
+        await(passes[0].started);
+        renderer.update(passes[1].withMaxSteps(5000));
+        timer.advance(Duration.ofSeconds(1));
+        await(passes[1].started);
+        renderer.update(passes[2].withMaxSteps(3000)); // not much cheaper
+        assertFalse(passes[1].cancelled.get());
+
+        renderer.update(passes[2].withMaxSteps(1000));
+        await(passes[2].started);
+        assertTrue(passes[1].cancelled.get());
+        renderer.update(passes[3].withMaxSteps(1000)); // like dragging a root
+        assertFalse(passes[2].cancelled.get());
+        timer.advance(Duration.ofSeconds(1)); // not two
+        await(passes[3].started);
+        assertTrue(passes[2].cancelled.get());
+    }
     @Test
     void newInputWaitsForItsOwnPauseAfterARefinement() throws InterruptedException {
         renderer.update(request(1));

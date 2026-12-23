@@ -19,6 +19,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  * next one gets twice as long, until a frame has been shown. So an old request never blocks a new one for long, and
  * continuous input still shows frames, however slow they are.
  * </ul>
+ * A request that is much cheaper than the one before replaces it at once, see {@link PreviewRequest#maxSteps}.
  *
  * <p>Supersampling is reduced if its values would take up too much memory. {@link PreviewFrame#supersampling} is then
  * lower than requested in the final frame.
@@ -91,6 +92,7 @@ public final class PreviewRenderer implements AutoCloseable {
         if (closed) {
             throw new IllegalStateException("The preview renderer is closed");
         }
+        boolean muchCheaper = this.request != null && request.isMuchCheaperThan(this.request);
         this.request = request;
         long current = ++generation;
         next = Stage.REDUCED;
@@ -100,8 +102,19 @@ public final class PreviewRenderer implements AutoCloseable {
         if (running != null && running.stage != Stage.REDUCED && !delivering) {
             cancelRunning();
         }
+        if (muchCheaper) {
+            forgetSlowRequests();
+        }
         giveUpIfOverdue();
         startNext();
+    }
+
+    /** What was learned from more expensive requests must not delay cheaper ones. */
+    private void forgetSlowRequests() {
+        patienceAtMaxFactor = FIRST_PATIENCE_AT_MAX_FACTOR;
+        if (running != null && !delivering) {
+            cancelRunning();
+        }
     }
 
     /**

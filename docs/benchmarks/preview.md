@@ -1,8 +1,21 @@
+Measured again on the same day, after root handles, sidebar and undo were added, with the picture and with one root being
+dragged at 1200x800:
+
+| | Degree 3, picture | Degree 3, root | Degree 8, picture | Degree 8, root |
+|---|---|---|---|---|
+| New pictures per second | 90 | 85 | 102 | 45 |
+| Resolution while dragging | 1/2 | 1/2 | 1/4 | 1/2 |
+| Latency, median / 95% below | 16 / 24 ms | 14 / 24 ms | 14 / 20 ms | 35 / 49 ms |
+| Full resolution after the last change, median | 191 ms | 188 ms | 256 ms | 238 ms |
+
+Dragging the picture is as fast as before. At degree 8 the root happened to be dragged at the better of two resolutions that
+both meet the target, so its pictures are fewer but sharper. With 64 roots there are about 27 pictures per second at 1/8.
+
 # Preview measurements
 
 Measured on 2026-12-23: Intel Core i7-7700 (4 cores, 8 threads, 3.6 GHz), NVIDIA GeForce RTX 3080 Ti, 1920x1080 display
 at 144 Hz, Windows 10, JavaFX 25.0.5. Roots of 1, A = 1, default view and preview quality. Reproduce with
-`gradlew :app:previewSpeed`, which takes about 20 seconds; add `-PuiScale=1.5` to imitate a display that Windows scales to
+`gradlew :app:previewSpeed`, which takes about 45 seconds; add `-PuiScale=1.5` to imitate a display that Windows scales to
 150%.
 
 The tool opens the real window and pans a little before every screen update, as a drag does. Every change calculates the

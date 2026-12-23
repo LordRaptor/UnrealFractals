@@ -1,0 +1,150 @@
+package lu.unreal.newtonfractals.app;
+
+import lu.unreal.newtonfractals.app.Dialogs.UnsavedChanges;
+import lu.unreal.newtonfractals.engine.Viewport;
+import lu.unreal.newtonfractals.fractal.newton.Root;
+import lu.unreal.newtonfractals.scene.FrameShape;
+import lu.unreal.newtonfractals.scene.ImageSize;
+import lu.unreal.newtonfractals.scene.Quality;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class SceneDocumentTest {
+
+    @TempDir
+    Path folder;
+    private final ExplorerModel model = new ExplorerModel();
+    private final FakeDialogs dialogs = new FakeDialogs();
+    private final SceneDocument document = new SceneDocument(model, dialogs);
+
+    private String title() {
+        return document.titleProperty().get();
+    }
+
+    @Test
+    void aSavedSceneOpensExactlyAsItWas() {
+        model.removeRoot(2);
+        model.addRoot(new Root(0.1 + 0.2, -1.0 / 3));
+        model.setRootColor(1, 0x00FF7F);
+        model.setFactor(0.9, -0.1);
+        model.setEpsilon(1e-7);
+        model.setViewport(new Viewport(0.1, 0.2, 0.3));
+        model.setFrameShape(FrameShape.OUTPUT_SIZE);
+        model.setOutputSize(new ImageSize(1000, 700));
+        model.setPreviewQuality(new Quality(222, 3));
+        model.setFinalQuality(new Quality(3333, 4));
+        model.setPreviewAtFinalQuality(true);
+        SceneState before = model.state();
+        dialogs.file = folder.resolve("mine.json");
+        assertTrue(document.save());
+        dialogs.answer = UnsavedChanges.DISCARD;
+        document.newScene();
+        assertEquals(SceneState.startingWith(SceneState.START_ROOTS), model.state());
+        assertEquals("Fractal Explorer", title());
+
+        document.open();
+        SceneState after = model.state();
+        assertEquals(before.toScene(), after.toScene());
+        assertEquals("mine.json - Fractal Explorer", title());
+        assertFalse(document.isModified());
+        assertFalse(model.canUndoProperty().get());
+    }
+
+    @Test
+    void theTitleShowsUnsavedChanges() {
+        assertEquals("Fractal Explorer", title());
+        model.moveRoot(1, 2, 2);
+        assertEquals("*Untitled - Fractal Explorer", title());
+        model.undo();
+        assertEquals("Fractal Explorer", title());
+        model.setEpsilon(1e-5);
+        dialogs.file = folder.resolve("a.json");
+        document.save();
+        assertEquals("a.json - Fractal Explorer", title());
+        model.setEpsilon(1e-4);
+        assertEquals("*a.json - Fractal Explorer", title());
+    }
+
+    @Test
+    void saveUsesTheSameFileAndSaveAsAsksAgain() {
+        dialogs.file = folder.resolve("a.json");
+        document.save();
+        model.moveRoot(1, 2, 2);
+        assertTrue(document.save());
+        assertEquals(List.of("save in null as scene.json"), dialogs.calls);
+        dialogs.file = folder.resolve("b.json");
+        document.saveAs();
+        assertEquals("save in " + folder.toAbsolutePath() + " as a.json", dialogs.calls.getLast());
+        assertEquals("b.json - Fractal Explorer", title());
+        dialogs.file = null;
+        assertFalse(document.saveAs());
+        assertEquals("b.json - Fractal Explorer", title());
+    }
+
+    @Test
+    void asksBeforeDiscardingChanges() {
+        assertTrue(document.mayDiscard());
+        document.newScene();
+        assertEquals(List.of(), dialogs.calls, "nothing to lose yet");
+
+        model.moveRoot(1, 2, 2);
+        SceneState changed = model.state();
+        document.newScene();
+        document.open();
+        assertFalse(document.mayDiscard());
+        assertEquals(List.of("unsaved Untitled", "unsaved Untitled", "unsaved Untitled"), dialogs.calls);
+        assertEquals(changed, model.state());
+
+        dialogs.answer = UnsavedChanges.SAVE; // but then no file is chosen
+        document.newScene();
+        assertEquals(changed, model.state());
+        dialogs.file = folder.resolve("a.json");
+        document.newScene();
+        assertTrue(Files.exists(dialogs.file));
+        assertEquals("Fractal Explorer", title());
+    }
+
+    @Test
+    void aDamagedFileChangesNothing() throws Exception {
+        dialogs.file = folder.resolve("a.json");
+        document.save();
+        String text = Files.readString(dialogs.file);
+        String start = text.replaceFirst("\"rootColors\": \\[\\s*\"#\\w+\",", "\"rootColors\": [");
+        assertFalse(start.equals(text));
+        model.moveRoot(1, 2, 2);
+        SceneState state = model.state();
+        dialogs.answer = UnsavedChanges.DISCARD;
+        for (String broken : new String[]{"", "{}", text.replace("\"newton\"", "\"other\""), text.replace("by-root", "x"),
+                start}) {
+            Files.writeString(dialogs.file, broken);
+            document.open();
+            assertTrue(dialogs.calls.getLast().startsWith("The scene could not be opened: a.json"), dialogs.calls.getLast());
+            assertEquals(state, model.state());
+            assertTrue(model.canUndoProperty().get());
+            assertEquals("*a.json - Fractal Explorer", title());
+        }
+        dialogs.file = folder.resolve("missing.json");
+        document.open();
+        assertTrue(dialogs.calls.getLast().endsWith("does not exist."));
+        assertEquals(state, model.state());
+    }
+
+    @Test
+    void aFailureToSaveIsReportedAndKeepsTheMarker() {
+        model.moveRoot(1, 2, 2);
+        dialogs.file = folder.resolve("missing").resolve("a.json");
+        assertFalse(document.save());
+        assertTrue(dialogs.calls.getLast().startsWith("The scene could not be saved"));
+        assertEquals("*Untitled - Fractal Explorer", title());
+        dialogs.answer = UnsavedChanges.SAVE;
+        assertFalse(document.mayDiscard(), "the window must stay open");
+    }
+}

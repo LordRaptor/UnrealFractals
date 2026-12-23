@@ -8,7 +8,11 @@ import lu.unreal.newtonfractals.engine.PreviewRenderer;
 import lu.unreal.newtonfractals.engine.PreviewRequest;
 import lu.unreal.newtonfractals.engine.RenderEngine;
 import lu.unreal.newtonfractals.engine.TileColoring;
+import lu.unreal.newtonfractals.engine.TileKernel;
 
+import java.util.Collections;
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.concurrent.Executor;
 
 /**
@@ -21,7 +25,8 @@ final class LivePreview implements AutoCloseable {
 
     private final RenderEngine engine = RenderEngine.forPreview();
     private final PreviewRenderer renderer = new PreviewRenderer(engine, new Listener());
-    private final TileColoring coloring;
+    /** The newest coloring for each kernel. An older picture may still be calculated while the roots already changed. */
+    private final Map<TileKernel, TileColoring> colorings = Collections.synchronizedMap(new WeakHashMap<>());
     private final Executor uiThread;
 
     private final ReadOnlyObjectWrapper<PaintedFrame> frame = new ReadOnlyObjectWrapper<>();
@@ -35,8 +40,7 @@ final class LivePreview implements AutoCloseable {
     private volatile boolean closed;
 
     /** @param uiThread runs actions on the JavaFX thread, normally {@code Platform::runLater} */
-    LivePreview(TileColoring coloring, Executor uiThread) {
-        this.coloring = coloring;
+    LivePreview(Executor uiThread) {
         this.uiThread = uiThread;
     }
 
@@ -50,9 +54,10 @@ final class LivePreview implements AutoCloseable {
         return failure.getReadOnlyProperty();
     }
 
-    /** Starts calculating this and returns at once. */
-    void show(PreviewRequest request) {
+    /** Starts calculating this and returns at once. The coloring must fit the kernel of the request. */
+    void show(PreviewRequest request, TileColoring coloring) {
         if (!closed) {
+            colorings.put(request.kernel(), coloring);
             renderer.update(request);
         }
     }
@@ -74,6 +79,11 @@ final class LivePreview implements AutoCloseable {
             deliveryPending = true;
             uiThread.execute(this::deliver);
         }
+    }
+
+    /** For tests: the picture that the next delivery will bring, or null. */
+    synchronized PaintedFrame waitingFrame() {
+        return newFrame;
     }
 
     private void deliver() {
@@ -99,7 +109,7 @@ final class LivePreview implements AutoCloseable {
 
         @Override
         public void frameReady(PreviewFrame calculated) {
-            deliverLater(PaintedFrame.paint(calculated, coloring), null);
+            deliverLater(PaintedFrame.paint(calculated, colorings.get(calculated.request().kernel())), null);
         }
 
         @Override

@@ -1,0 +1,32 @@
+package lu.unreal.newtonfractals.fractal;
+
+import com.google.gson.JsonObject;
+import lu.unreal.newtonfractals.engine.TileKernel;
+import lu.unreal.newtonfractals.json.FileFormatException;
+import lu.unreal.newtonfractals.json.JsonFields;
+
+/**
+ * One kind of fractal, as seen by everything that works with any fractal, such as scene files and stored renders.
+ *
+ * @param <P> its parameters: an immutable type with a useful {@code equals}. The iteration limit is not part of them,
+ *            because the preview and the final render use different ones
+ */
+public interface Fractal<P> {
+
+    /** Identifies the fractal in files. Never changes. */
+    String id();
+
+    /** Raised whenever a change to the kernel alters calculated results, so that old results are not mixed with new ones. */
+    int kernelVersion();
+
+    /** Everything needed to read the same parameters again, exactly. */
+    JsonObject writeParameters(P parameters);
+
+    P readParameters(JsonFields json) throws FileFormatException;
+
+    /** @param iterationLimit from 1 to {@link #MAX_ITERATION_LIMIT} */
+    TileKernel createKernel(P parameters, int iterationLimit);
+
+    /** Iterations are stored in 16 bits. */
+    int MAX_ITERATION_LIMIT = 65_535;
+}

@@ -13,3 +13,7 @@ jmh {
     iterations = 3
     timeOnIteration = '500ms'
 }
+
+dependencies {
+    api 'com.google.code.gson:gson:2.15.0'
+}

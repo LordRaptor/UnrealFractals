@@ -11,8 +11,7 @@ import javafx.scene.input.ScrollEvent;
 /**
  * Turns the mouse and keyboard into zooming and panning.
  *
- * <p>Only sees the mouse events that nothing on top of the picture has consumed. Something that can be dragged itself,
- * such as a handle for a root, consumes its own events. Double-clicks are not used here.
+ * <p>Only sees the mouse events that {@link RootMouseHandler} has not consumed.
  */
 final class NavigationHandler {
 
@@ -47,6 +46,7 @@ final class NavigationHandler {
     }
 
     private void scrolled(ScrollEvent event) {
+        pane.requestFocus();
         // With Shift held down, JavaFX reports the wheel as horizontal scrolling.
         double distance = event.getDeltaY() != 0 ? event.getDeltaY() : event.getDeltaX();
         if (distance != 0 && drag != Drag.RECTANGLE) {
@@ -62,6 +62,7 @@ final class NavigationHandler {
         }
         drag = event.isShiftDown() ? Drag.RECTANGLE : Drag.PAN;
         from = new Point2D(event.getX(), event.getY());
+        model.beginGesture();
     }
 
     private void dragged(MouseEvent event) {
@@ -106,7 +107,10 @@ final class NavigationHandler {
     }
 
     private void endDrag() {
-        drag = Drag.NONE;
+        if (drag != Drag.NONE) {
+            drag = Drag.NONE;
+            model.endGesture();
+        }
         pane.hideZoomRectangle();
     }
 

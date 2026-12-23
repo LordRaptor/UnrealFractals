@@ -1,19 +1,13 @@
 package lu.unreal.newtonfractals.app;
 
-import java.util.List;
-
 /**
  * Width divided by height of the viewport.
  *
- * @param label what the user sees
  * @param value the ratio, or 0 to follow the window
  */
-record AspectRatio(String label, double value) {
+record AspectRatio(double value) {
 
-    static final AspectRatio MATCH_WINDOW = new AspectRatio("Match window", 0);
-
-    static final List<AspectRatio> CHOICES =
-            List.of(MATCH_WINDOW, of("1:1", 1, 1), of("3:2", 3, 2), of("16:9", 16, 9));
+    static final AspectRatio MATCH_WINDOW = new AspectRatio(0);
 
     AspectRatio {
         if (!(value >= 0) || !Double.isFinite(value)) {
@@ -21,8 +15,8 @@ record AspectRatio(String label, double value) {
         }
     }
 
-    static AspectRatio of(String label, int width, int height) {
-        return new AspectRatio(label, (double) width / height);
+    static AspectRatio of(int width, int height) {
+        return new AspectRatio((double) width / height);
     }
 
     boolean isFixed() {

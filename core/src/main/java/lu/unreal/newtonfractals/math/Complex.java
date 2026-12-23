@@ -1,14 +1,11 @@
 package lu.unreal.newtonfractals.math;
 
-import java.text.DecimalFormat;
 import java.util.Objects;
 
 public class Complex {
 
     public static final Complex ONE = new Complex(1, 0);
     public static final Complex ZERO = new Complex(0, 0);
-
-    private static final DecimalFormat NUMBER_FORMAT = new DecimalFormat("0.#####");
 
     private double real;
     private double imaginary;
@@ -68,15 +65,6 @@ public class Complex {
 
     @Override
     public String toString() {
-        if (real == 0 && imaginary == 0) {
-            return "0";
-        }
-        if (real == 0) {
-            return String.format("%si", NUMBER_FORMAT.format(imaginary));
-        }
-        if (imaginary == 0) {
-            return String.format("%s", NUMBER_FORMAT.format(real));
-        }
-        return String.format("(%s + %si)", NUMBER_FORMAT.format(real), NUMBER_FORMAT.format(imaginary));
+        return MathText.complex(real, imaginary);
     }
 }

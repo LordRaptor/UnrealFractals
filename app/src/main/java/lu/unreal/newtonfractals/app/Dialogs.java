@@ -1,0 +1,21 @@
+package lu.unreal.newtonfractals.app;
+
+import java.nio.file.Path;
+import java.util.Optional;
+
+/** Questions to the user that block until they are answered. Tests answer them without a window. */
+interface Dialogs {
+
+    enum UnsavedChanges {
+        SAVE, DISCARD, CANCEL
+    }
+
+    /** @param folder where to start, or null for the default */
+    Optional<Path> chooseFileToOpen(Path folder);
+
+    Optional<Path> chooseFileToSave(Path folder, String name);
+
+    UnsavedChanges askAboutUnsavedChanges(String sceneName);
+
+    void showError(String title, String message);
+}

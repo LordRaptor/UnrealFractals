@@ -42,7 +42,9 @@ class NumbersTest {
 
     @ParameterizedTest
     @CsvSource({"-0.2112, 0.4333, 0.005, -0.211 + 0.433i", "1, -2, 1, 1 - 2i", "-0.0001, 0, 0.01, 0.00 + 0.00i",
-            "12345.6, 0, 100, 12346 + 0i"})
+            "12345.6, 0, 100, 12346 + 0i",
+            "1.234567e-21, -5e-22, 1e-24, 1.235e-21 - 5.00e-22i", "0, 1.5e-30, 1e-23, 0 + 0i",
+            "0.5, 1e-20, 1e-22, 0.5000000000000000 + 1.00e-20i"})
     void showsComplexNumbersWithUsefulDecimals(double re, double im, double resolution, String expected) {
         assertEquals(expected, Numbers.complex(re, im, resolution));
     }

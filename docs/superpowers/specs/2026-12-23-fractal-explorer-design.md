@@ -86,6 +86,10 @@ Sketch, with exact names left to the builder:
         boolean compute(TileRegion region, TileData out, Cancellation cancel);
     }
 
+The first two points are the interface `Fractal`: id, kernel version, parameters to and from JSON, and creating a kernel
+for an iteration limit. The iteration limit is not a parameter, because preview and final render differ in it. Scene files
+and later `render.json` are put together from the same parts, see `DescriptionJson`.
+
 Virtual calls happen per tile. The pixel loop is entirely inside the fractal's code. Kernels are immutable and shared
 between threads; any scratch memory belongs to the call.
 
@@ -129,6 +133,8 @@ final image:** zooming and panning change it, and the final render calculates ex
 - No calculation runs on the JavaFX thread.
 - An export uses its own low-priority workers, one fewer than the processor count, so exploring remains possible **(call)**.
 - A tile that fails marks the whole render as failed and is reported.
+- A request whose limit of steps per sample is at most half of the previous one replaces a running pass at once, and what
+  was learned about slow passes is forgotten.
 
 ### Preview and final quality
 The same viewport and fractal parameters are rendered with two separate sets of quality settings, both in the sidebar:
@@ -258,16 +264,22 @@ Mouse and keyboard mapping **(call)**:
 | Zoom at the pointer | Mouse wheel |
 | Zoom to a rectangle | Shift + drag; grows to the viewport's aspect ratio |
 | Pan | Drag empty space |
-| Undo / redo | Ctrl+Z / Ctrl+Y; one drag is one step |
+| Undo / redo | Ctrl+Z / Ctrl+Y or Ctrl+Shift+Z; one drag, one burst of the wheel or the input in one field is one step |
+| New / open / save / save as | Ctrl+N / Ctrl+O / Ctrl+S / Ctrl+Shift+S, also in a menu bar |
 | Reset viewport | Home |
 
 - Roots and A can be edited as numbers in the sidebar. A can also be dragged on a small pad, with live updates.
 - The viewport can be typed as numbers, so an exact region can be set, copied or returned to. Zooming and panning update
   the fields.
 - Root handles can be hidden, and are never part of an export.
-- Undo covers roots, A and the viewport **(call)**.
+- Undo covers roots with their colors, A and the viewport **(call)**. While a field has input that was not confirmed, undo
+  belongs to the field.
+- Dragged and added roots are rounded to about a tenth of a screen pixel, to keep the numbers readable. Roots and A are
+  limited to 1e9.
 - A **scene** (fractal, parameters, viewport, preview and final quality, coloring) can be saved to and opened from a JSON file, so good finds are kept
   **(call)**.
+- The window title shows the file name and a star for unsaved changes, which the app asks about before discarding them.
+  Moving the view is also a change.
 - Starting scene: the roots of z^3 - 1, with A = 1.
 
 ## 7. Export and stored renders
@@ -326,7 +338,7 @@ about 134 million samples, or 2.0 GB before compression at 15 bytes each. The ol
 
 `Complex`, `ComplexMath`, the polynomial classes and `NewtonsMethod` are prototypes. The kernel replaces
 `NewtonsMethod` and `NewtonPixel`. Keep only what display and tests need, and fix it there: polynomial formatting
-currently drops a constant term of 1, prints `z0` for a root at 0, and writes `+-`. `RealPolynomial` can be removed.
+currently drops a constant term of 1, prints `z0` for a root at 0, and writes `+-`. (Done in task 5, see `MathText`.) `RealPolynomial` can be removed.
 
 ## 10. Left to the builder
 

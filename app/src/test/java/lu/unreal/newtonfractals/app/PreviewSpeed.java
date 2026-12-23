@@ -15,9 +15,9 @@ import java.util.TreeMap;
 import java.util.stream.IntStream;
 
 /**
- * Measures how fluid the preview is in the real window: the viewport is changed before every screen update, as if it was
- * dragged, and every new picture on the screen is counted. Run it with {@code gradlew :app:previewSpeed}; it takes about
- * 20 seconds. See docs/benchmarks/preview.md.
+ * Measures how fluid the preview is in the real window: the viewport or a root is changed before every screen update, as
+ * if it was dragged, and every new picture on the screen is counted. Run it with {@code gradlew :app:previewSpeed}; it takes about
+ * 45 seconds. See docs/benchmarks/preview.md.
  *
  * <p>Latency is from the change until JavaFX starts drawing the picture that shows it. The graphics card and the screen
  * add their own delay, which cannot be seen from here.
@@ -34,6 +34,7 @@ final class PreviewSpeed {
     }
 
     private final ExplorerModel model;
+    private final boolean movesRoot;
     private ExplorerView view;
     private Stage stage;
     private AnimationTimer mouse;
@@ -46,14 +47,17 @@ final class PreviewSpeed {
     private long lastInput;
     private PaintedFrame lastFrame;
 
-    private PreviewSpeed(int degree) {
+    /** @param movesRoot whether to drag a root instead of the picture */
+    private PreviewSpeed(int degree, boolean movesRoot) {
+        this.movesRoot = movesRoot;
         model = new ExplorerModel(IntStream.range(0, degree)
                 .mapToObj(k -> new Root(Math.cos(2 * Math.PI * k / degree), Math.sin(2 * Math.PI * k / degree))).toList());
     }
 
     public static void main(String[] args) throws Exception {
         for (int degree : new int[]{3, 8}) {
-            new PreviewSpeed(degree).measure(degree);
+            new PreviewSpeed(degree, false).measure(degree);
+            new PreviewSpeed(degree, true).measure(degree);
         }
         System.exit(0);
     }
@@ -92,7 +96,11 @@ final class PreviewSpeed {
             @Override
             public void handle(long now) {
                 double angle = (System.nanoTime() - start) / 1e9 * 3;
-                model.pan(4 * Math.cos(angle), 4 * Math.sin(angle));
+                if (movesRoot) {
+                    model.moveRoot(1, 1 + 0.4 * Math.cos(angle), 0.4 * Math.sin(angle));
+                } else {
+                    model.pan(4 * Math.cos(angle), 4 * Math.sin(angle));
+                }
                 lastInput = System.nanoTime();
                 inputTimes.put(model.previewRequestProperty().get(), lastInput);
             }
@@ -106,10 +114,14 @@ final class PreviewSpeed {
             updateIntervals.clear();
             inputTimes.clear();
             lastUpdate = 0;
+            model.beginGesture(); // as for a real drag
             mouse.start();
         });
         Thread.sleep((long) (seconds * 1000));
-        Fx.run(mouse::stop);
+        Fx.run(() -> {
+            mouse.stop();
+            model.endGesture();
+        });
     }
 
     private void screenUpdated() {
@@ -144,7 +156,7 @@ final class PreviewSpeed {
             }
         }
         CanvasGeometry geometry = model.geometry();
-        print("Degree %d, %d x %d pixels", degree, geometry.pixelWidth(), geometry.pixelHeight());
+        print("Degree %d, dragging %s, %d x %d pixels", degree, movesRoot ? "a root" : "the picture", geometry.pixelWidth(), geometry.pixelHeight());
         print("  new pictures while dragging: %.1f per second", shown.size() / DRAG_SECONDS);
         print("  pictures by reduction factor: %s, %d changes of it", factors, switches);
         print("  calculating and coloring: %s ms",
