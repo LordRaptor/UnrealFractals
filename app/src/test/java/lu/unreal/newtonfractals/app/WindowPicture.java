@@ -2,10 +2,15 @@ package lu.unreal.newtonfractals.app;
 
 import javafx.geometry.Rectangle2D;
 import javafx.scene.SnapshotParameters;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.image.WritableImage;
 import javafx.scene.transform.Transform;
 import javafx.stage.Stage;
+
+import lu.unreal.newtonfractals.fractal.newton.Root;
+import lu.unreal.newtonfractals.scene.FrameShape;
+import lu.unreal.newtonfractals.scene.Quality;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -21,8 +26,8 @@ final class WindowPicture {
         directory.mkdirs();
         save(new File(directory, "start.png"), model -> { }, (model, view) -> { });
         save(new File(directory, "zoomed.png"), model -> {
-            model.setAspectRatio(AspectRatio.CHOICES.get(1));
-            model.setSupersampling(3);
+            model.setFrameShape(FrameShape.SQUARE);
+            model.setPreviewQuality(new Quality(100, 3));
             model.zoomAt(500, 300, 6);
         }, (model, view) -> {
             CanvasGeometry geometry = model.geometry();
@@ -31,6 +36,25 @@ final class WindowPicture {
             model.setViewport(model.viewport().zoomAt(0.1, 0.1, 1e15));
             ((TextField) view.scene().lookup("#height")).setText("abc");
         });
+        save(new File(directory, "eight-roots.png"), model -> {
+            double[] positions = {1.9, 0.4, 0.3, 1.2, -1.2, 0.9, -0.4, -0.5, 0.9, -1.1};
+            for (int i = 0; i < positions.length; i += 2) {
+                model.addRoot(new Root(positions[i], positions[i + 1]));
+            }
+            model.setFactor(0.8, 0.45);
+            model.selectRoot(6);
+        }, (model, view) -> view.previewPane().rootHandles().setHovered(2));
+        save(new File(directory, "no-roots.png"), model -> {
+            for (int id = 1; id <= 3; id++) {
+                model.removeRoot(id);
+            }
+        }, (model, view) -> { });
+        save(new File(directory, "sixty-four-roots.png"), model -> {
+            while (model.addRootInView()) {
+                model.selectRoot(RootList.NONE);
+            }
+            model.selectRoot(40);
+        }, (model, view) -> ((ScrollPane) view.scene().lookup(".sidebar")).setVvalue(1));
         System.exit(0);
     }
 

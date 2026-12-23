@@ -1,6 +1,7 @@
 package lu.unreal.newtonfractals.app;
 
 import lu.unreal.newtonfractals.engine.Viewport;
+import lu.unreal.newtonfractals.fractal.newton.NewtonParameters;
 
 /** The wording of the status bar. */
 final class StatusText {
@@ -39,7 +40,8 @@ final class StatusText {
         return switch (limit) {
             case NONE -> "";
             case PRECISION -> "Zoom limit reached: neighbouring pixels are too close for the precision of the numbers";
-            case RANGE -> "That is outside the range that can be shown";
+            case RANGE -> "That is outside the range that can be used";
+            case ROOTS -> "There can be at most " + NewtonParameters.MAX_ROOTS + " roots";
         };
     }
 }

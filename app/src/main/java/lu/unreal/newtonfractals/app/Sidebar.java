@@ -1,27 +1,25 @@
 package lu.unreal.newtonfractals.app;
 
-import javafx.geometry.HPos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
-import javafx.scene.layout.ColumnConstraints;
-import javafx.scene.layout.GridPane;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
-import javafx.util.StringConverter;
-import lu.unreal.newtonfractals.engine.Downsampler;
 import lu.unreal.newtonfractals.engine.Viewport;
 import lu.unreal.newtonfractals.fractal.newton.NewtonParameters;
+import lu.unreal.newtonfractals.scene.FrameShape;
+import lu.unreal.newtonfractals.scene.ImageSize;
 
 import java.util.List;
-import java.util.OptionalDouble;
-import java.util.OptionalInt;
-import java.util.function.Consumer;
-import java.util.function.Function;
-import java.util.stream.IntStream;
+
+import static lu.unreal.newtonfractals.app.Settings.decimalField;
+import static lu.unreal.newtonfractals.app.Settings.integerField;
+import static lu.unreal.newtonfractals.app.Settings.row;
+import static lu.unreal.newtonfractals.app.Settings.rows;
+import static lu.unreal.newtonfractals.app.Settings.section;
 
 /** The settings next to the preview, one section below the other. */
 final class Sidebar extends ScrollPane {
@@ -33,117 +31,91 @@ final class Sidebar extends ScrollPane {
         getStyleClass().add("sidebar");
         setFitToWidth(true);
         setHbarPolicy(ScrollBarPolicy.NEVER);
-        VBox sections = new VBox(viewportSection(), previewQualitySection());
+        VBox sections = new VBox(new RootsSection(model), new PolynomialSection(model).node(), factorSection(),
+                viewportSection(), previewQualitySection(), finalRenderSection());
         sections.getStyleClass().add("sections");
         setContent(sections);
     }
 
+    private Node factorSection() {
+        NumberField re = decimalField("factor-re", model, () -> model.factor().re(),
+                value -> model.setFactor(value, model.factor().im()));
+        NumberField im = decimalField("factor-im", model, () -> model.factor().im(),
+                value -> model.setFactor(model.factor().re(), value));
+        Label hint = new Label();
+        hint.setId("attraction-hint");
+        hint.getStyleClass().add("hint");
+        hint.setWrapText(true);
+        hint.setMinHeight(USE_PREF_SIZE);
+        hint.setTooltip(new Tooltip("""
+                A root of multiplicity m attracts nearby points only if |1 − A/m| < 1.
+                Otherwise much of the picture may stay black."""));
+        model.stateProperty().subscribe(state -> hint.setText(
+                state.design().factor().attractionHint(state.design().roots().highestMultiplicity())));
+
+        NumberField epsilon = decimalField("epsilon", model, () -> model.state().epsilon(), model::setEpsilon);
+        epsilon.setTooltip(new Tooltip("How close to a root the calculation stops, "
+                + Numbers.exact(NewtonParameters.MIN_EPSILON) + " to " + Numbers.exact(NewtonParameters.MAX_EPSILON)));
+        return section("Factor A", rows(row("Real", re), row("Imaginary", im)), new FactorPad(model), hint,
+                Settings.button("reset-factor", "Reset to 1", () -> model.setFactor(1, 0)),
+                rows(row("Epsilon", epsilon)));
+    }
+
     private Node viewportSection() {
-        NumberField re = viewportField("center-re", Viewport::centerRe,
-                (old, value) -> new Viewport(value, old.centerIm(), old.height()));
-        NumberField im = viewportField("center-im", Viewport::centerIm,
-                (old, value) -> new Viewport(old.centerRe(), value, old.height()));
-        NumberField height = viewportField("height", Viewport::height,
-                (old, value) -> value > 0 ? new Viewport(old.centerRe(), old.centerIm(), value) : null);
-
-        ComboBox<AspectRatio> aspectRatio = choice("aspect-ratio", AspectRatio.CHOICES, AspectRatio::label,
-                model::setAspectRatio);
-        model.geometryProperty().subscribe(geometry -> aspectRatio.setValue(geometry.aspectRatio()));
-
-        Button reset = new Button("Reset view");
-        reset.setId("reset-viewport");
+        NumberField re = decimalField("center-re", model, () -> model.viewport().centerRe(),
+                value -> model.setViewport(new Viewport(value, model.viewport().centerIm(), model.viewport().height())));
+        NumberField im = decimalField("center-im", model, () -> model.viewport().centerIm(),
+                value -> model.setViewport(new Viewport(model.viewport().centerRe(), value, model.viewport().height())));
+        NumberField height = decimalField("height", model, () -> model.viewport().height(), value -> value > 0
+                && model.setViewport(new Viewport(model.viewport().centerRe(), model.viewport().centerIm(), value)));
+        ComboBox<FrameShape> shape = Settings.choice("aspect-ratio", model, List.of(FrameShape.values()),
+                Sidebar::label, () -> model.state().frameShape(), model::setFrameShape);
+        Button reset = Settings.button("reset-viewport", "Reset view", model::resetViewport);
         reset.setTooltip(new Tooltip("Home"));
-        reset.setMaxWidth(Double.MAX_VALUE);
-        reset.setOnAction(event -> model.resetViewport());
-
         return section("Viewport",
-                row("Center re", re), row("Center im", im), row("Height", height), row("Aspect ratio", aspectRatio),
-                row("", reset));
+                rows(row("Center re", re), row("Center im", im), row("Height", height), row("Aspect ratio", shape)),
+                reset);
+    }
+
+    private static String label(FrameShape shape) {
+        return switch (shape) {
+            case MATCH_WINDOW -> "Match window";
+            case OUTPUT_SIZE -> "Output size";
+            case SQUARE -> "1:1";
+            case THREE_TO_TWO -> "3:2";
+            case SIXTEEN_TO_NINE -> "16:9";
+        };
     }
 
     private Node previewQualitySection() {
-        NumberField iterations = new NumberField(() -> Integer.toString(model.iterationLimitProperty().get()), text -> {
-            OptionalInt value = Numbers.parseInteger(text);
-            return value.isPresent() && model.setIterationLimit(value.getAsInt());
-        });
-        iterations.setId("iteration-limit");
-        iterations.setTooltip(new Tooltip("1 to " + NewtonParameters.MAX_ITERATION_LIMIT));
-        model.iterationLimitProperty().subscribe(iterations::refresh);
+        CheckBox atFinalQuality = new CheckBox("Preview at final quality");
+        atFinalQuality.setId("preview-at-final-quality");
+        atFinalQuality.setTooltip(new Tooltip("Uses the iteration limit and samples of the final render"));
+        model.stateProperty().subscribe(state -> atFinalQuality.setSelected(state.previewAtFinalQuality()));
+        atFinalQuality.setOnAction(event -> model.setPreviewAtFinalQuality(atFinalQuality.isSelected()));
 
-        List<Integer> samples = IntStream.rangeClosed(1, Downsampler.MAX_SAMPLES_PER_SIDE).boxed().toList();
-        ComboBox<Integer> supersampling = choice("supersampling", samples, n -> n == 1 ? "1 (off)" : n + " x " + n,
-                model::setSupersampling);
-        supersampling.setTooltip(new Tooltip("Samples per pixel, calculated once you pause"));
-        model.supersamplingProperty().subscribe(value -> supersampling.setValue(value.intValue()));
-
-        return section("Preview quality", row("Iteration limit", iterations), row("Samples per pixel", supersampling));
+        Node settings = rows(Settings.quality("", model, () -> model.state().previewQuality(), model::setPreviewQuality));
+        settings.disableProperty().bind(atFinalQuality.selectedProperty());
+        return section("Preview quality", settings, atFinalQuality);
     }
 
-    private interface ViewportChange {
-
-        /** Returns null if the value is not possible. */
-        Viewport apply(Viewport old, double value);
-    }
-
-    private NumberField viewportField(String id, Function<Viewport, Double> get, ViewportChange change) {
-        NumberField field = new NumberField(() -> Numbers.exact(get.apply(model.viewport())), text -> {
-            OptionalDouble value = Numbers.parseDecimal(text);
-            if (value.isEmpty()) {
-                return false;
-            }
-            Viewport viewport = change.apply(model.viewport(), value.getAsDouble());
-            return viewport != null && model.setViewport(viewport);
-        });
-        field.setId(id);
-        model.geometryProperty().subscribe(field::refresh);
-        return field;
-    }
-
-    private static <T> ComboBox<T> choice(String id, List<T> values, Function<T, String> label, Consumer<T> apply) {
-        ComboBox<T> box = new ComboBox<>();
-        box.setId(id);
-        box.getItems().setAll(values);
-        box.setMaxWidth(Double.MAX_VALUE);
-        box.setConverter(new StringConverter<>() {
-            @Override
-            public String toString(T value) {
-                return value == null ? "" : label.apply(value);
-            }
-
-            @Override
-            public T fromString(String text) {
-                throw new UnsupportedOperationException("The box is not editable");
-            }
-        });
-        box.setOnAction(event -> apply.accept(box.getValue()));
-        return box;
-    }
-
-    private record Row(String label, Node control) {
-    }
-
-    private static Row row(String label, Node control) {
-        return new Row(label, control);
-    }
-
-    private static Node section(String title, Row... rows) {
-        Label heading = new Label(title);
-        heading.getStyleClass().add("section-title");
-        GridPane grid = new GridPane();
-        grid.getStyleClass().add("settings");
-        ColumnConstraints labels = new ColumnConstraints(110);
-        ColumnConstraints controls = new ColumnConstraints();
-        controls.setHgrow(Priority.ALWAYS);
-        controls.setHalignment(HPos.LEFT);
-        controls.setFillWidth(true);
-        grid.getColumnConstraints().addAll(labels, controls);
-        for (int i = 0; i < rows.length; i++) {
-            Label label = new Label(rows[i].label());
-            label.setLabelFor(rows[i].control());
-            grid.addRow(i, label, rows[i].control());
+    private Node finalRenderSection() {
+        NumberField width = integerField("output-width", model, () -> model.state().outputSize().width(),
+                value -> setOutputSize(value, model.state().outputSize().height()));
+        NumberField height = integerField("output-height", model, () -> model.state().outputSize().height(),
+                value -> setOutputSize(model.state().outputSize().width(), value));
+        for (NumberField field : List.of(width, height)) {
+            field.setTooltip(new Tooltip("Pixels, 1 to " + ImageSize.MAX_SIDE));
         }
-        VBox section = new VBox(heading, grid);
-        section.getStyleClass().add("section");
-        return section;
+        return section("Final render", rows(row("Width", width), row("Height", height)),
+                rows(Settings.quality("final-", model, () -> model.state().finalQuality(), model::setFinalQuality)));
+    }
+
+    private boolean setOutputSize(int width, int height) {
+        if (!ImageSize.isSide(width) || !ImageSize.isSide(height)) {
+            return false;
+        }
+        model.setOutputSize(new ImageSize(width, height));
+        return true;
     }
 }

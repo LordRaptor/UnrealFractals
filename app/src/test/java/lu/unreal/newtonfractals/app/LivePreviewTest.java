@@ -2,15 +2,13 @@ package lu.unreal.newtonfractals.app;
 
 import lu.unreal.newtonfractals.engine.PreviewRequest;
 import lu.unreal.newtonfractals.engine.TileColoring;
-import lu.unreal.newtonfractals.fractal.newton.RootColoring;
+import lu.unreal.newtonfractals.scene.Quality;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -26,9 +24,11 @@ class LivePreviewTest {
     private final BlockingQueue<Runnable> uiActions = new LinkedBlockingQueue<>();
     private final ExplorerModel model = new ExplorerModel();
     private LivePreview preview;
+    private TileColoring coloring;
 
     private void create(TileColoring coloring) {
-        preview = new LivePreview(coloring, uiActions::add);
+        this.coloring = coloring;
+        preview = new LivePreview(uiActions::add);
         model.setCanvas(100, 60, 1);
     }
 
@@ -39,10 +39,10 @@ class LivePreviewTest {
 
     @Test
     void refinesToTheFinalPictureWithTheRequestedSamples() throws InterruptedException {
-        create(new RootColoring());
-        model.setSupersampling(2);
+        create(model.coloring());
+        model.setPreviewQuality(new Quality(100, 2));
         PreviewRequest request = model.previewRequestProperty().get();
-        preview.show(request);
+        preview.show(request, coloring);
         PaintedFrame frame;
         do {
             uiActions.take().run();
@@ -60,23 +60,50 @@ class LivePreviewTest {
 
     @Test
     void aBusyUserInterfaceGetsOnlyTheNewestPicture() throws InterruptedException {
-        CountDownLatch painted = new CountDownLatch(2);
-        create((data, argb) -> painted.countDown());
-        // Both the reduced and the final picture are finished before the first is taken. The canvas is a single tile
-        // when reduced, so the second call to the coloring belongs to the next picture.
-        model.setCanvas(30, 30, 1);
-        preview.show(model.previewRequestProperty().get());
-        assertTrue(painted.await(20, TimeUnit.SECONDS));
-        preview.close(); // waits for the threads, so every delivery has been made
+        create(model.coloring());
+        preview.show(model.previewRequestProperty().get(), coloring);
+        // Both the reduced and the final picture are finished before the first is taken.
+        while (preview.waitingFrame() == null || !preview.waitingFrame().isFinal()) {
+            Thread.sleep(5); // the test has a time limit
+        }
         assertEquals(1, uiActions.size());
         uiActions.take().run();
-        assertNull(preview.frameProperty().get(), "nothing arrives after closing");
-        preview.show(model.previewRequestProperty().get());
+        assertTrue(preview.frameProperty().get().isFinal(), "the newest picture is delivered");
+    }
+
+    @Test
+    void nothingArrivesAfterClosing() throws InterruptedException {
+        create(model.coloring());
+        preview.show(model.previewRequestProperty().get(), coloring);
+        Runnable delivery = uiActions.take();
+        preview.close();
+        delivery.run();
+        assertNull(preview.frameProperty().get());
+        preview.show(model.previewRequestProperty().get(), coloring); // is ignored
+    }
+
+    /** A picture for the old roots must not use the colors of the new ones, which may even be fewer. */
+    @Test
+    void everyPictureUsesTheColorsOfItsOwnRoots() throws InterruptedException {
+        create(model.coloring());
+        PreviewRequest threeRoots = model.previewRequestProperty().get();
+        preview.show(threeRoots, model.coloring());
+        model.removeRoot(1);
+        model.removeRoot(2);
+        preview.show(model.previewRequestProperty().get(), model.coloring());
+        while (preview.frameProperty().get() == null || !preview.frameProperty().get().isFinal()) {
+            uiActions.take().run();
+            assertNull(preview.failureProperty().get());
+        }
+        PaintedFrame shown = preview.frameProperty().get();
+        assertSame(model.previewRequestProperty().get(), shown.request());
+        int rgb = shown.argb()[0];
+        assertTrue((rgb >> 8 & 0xFF) > (rgb >> 16 & 0xFF) && (rgb >> 8 & 0xFF) > (rgb & 0xFF), "the green root is left");
     }
 
     @Test
     void aFailureIsReportedAndTheNextChangeWorksAgain() throws InterruptedException {
-        RootColoring colors = new RootColoring();
+        TileColoring colors = model.coloring();
         IllegalStateException problem = new IllegalStateException("broken");
         boolean[] broken = {true};
         create((data, argb) -> {
@@ -85,7 +112,7 @@ class LivePreviewTest {
             }
             colors.color(data, argb);
         });
-        preview.show(model.previewRequestProperty().get());
+        preview.show(model.previewRequestProperty().get(), coloring);
         uiActions.take().run();
         Throwable failure = preview.failureProperty().get();
         assertNotNull(failure);
@@ -94,7 +121,7 @@ class LivePreviewTest {
 
         broken[0] = false;
         model.zoomAt(10, 10, 2);
-        preview.show(model.previewRequestProperty().get());
+        preview.show(model.previewRequestProperty().get(), coloring);
         uiActions.take().run();
         assertNull(preview.failureProperty().get());
         assertNotNull(preview.frameProperty().get());

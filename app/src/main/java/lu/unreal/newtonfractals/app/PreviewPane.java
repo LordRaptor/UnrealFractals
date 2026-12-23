@@ -3,9 +3,12 @@ package lu.unreal.newtonfractals.app;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.value.ObservableValue;
+import javafx.geometry.HPos;
 import javafx.geometry.Point2D;
 import javafx.geometry.Rectangle2D;
+import javafx.geometry.VPos;
 import javafx.scene.Scene;
+import javafx.scene.control.Label;
 import javafx.scene.image.ImageView;
 import javafx.scene.image.PixelBuffer;
 import javafx.scene.image.PixelFormat;
@@ -20,7 +23,7 @@ import lu.unreal.newtonfractals.engine.PreviewRequest;
 import java.nio.IntBuffer;
 
 /**
- * Shows the fractal, and on top of it the frame of a fixed aspect ratio and the zoom rectangle.
+ * Shows the fractal, and on top of it the frame of a fixed aspect ratio, the root handles and the zoom rectangle.
  *
  * <p>JavaFX calls {@link #layoutChildren} at most once per screen update, after {@link #requestLayout}. That is where the
  * picture is put in its place and a new one is requested, so that any number of changes in between costs only one
@@ -41,6 +44,8 @@ final class PreviewPane extends Region {
     private final Rectangle dimAfter = createRectangle("frame-outside");
     private final Rectangle frameOutline = createRectangle("frame-outline");
     private final Pane overlay = new Pane();
+    private final RootHandles rootHandles = new RootHandles();
+    private final Label emptyHint = new Label("Double-click to place a root");
     private final Rectangle draggedRectangle = createRectangle("zoom-dragged");
     private final Rectangle zoomRectangle = createRectangle("zoom-target");
     private final Rectangle clip = new Rectangle();
@@ -56,9 +61,12 @@ final class PreviewPane extends Region {
 
         picture.setManaged(false);
         overlay.setPickOnBounds(false); // only its contents receive the mouse
-        overlay.getChildren().addAll(draggedRectangle, zoomRectangle);
+        overlay.getChildren().addAll(rootHandles, draggedRectangle, zoomRectangle);
+        rootHandles.visibleProperty().bind(model.handlesVisibleProperty());
+        emptyHint.setId("empty-hint");
+        emptyHint.setMouseTransparent(true);
         hideZoomRectangle();
-        getChildren().addAll(picture, dimBefore, dimAfter, frameOutline, overlay);
+        getChildren().addAll(picture, dimBefore, dimAfter, frameOutline, overlay, emptyHint);
         setClip(clip);
 
         ObservableValue<Number> outputScale = sceneProperty().flatMap(Scene::windowProperty)
@@ -69,6 +77,7 @@ final class PreviewPane extends Region {
 
         model.geometryProperty().subscribe(this::requestLayout);
         model.previewRequestProperty().subscribe(this::requestLayout);
+        model.selectedRootProperty().subscribe(selected -> requestLayout());
         preview.frameProperty().subscribe(this::showPicture);
 
         addEventFilter(MouseEvent.ANY, event -> pointer.set(
@@ -78,6 +87,10 @@ final class PreviewPane extends Region {
     /** Where the mouse is on the canvas; null if it is elsewhere. */
     ReadOnlyObjectProperty<Point2D> pointerProperty() {
         return pointer.getReadOnlyProperty();
+    }
+
+    RootHandles rootHandles() {
+        return rootHandles;
     }
 
     /**
@@ -108,10 +121,13 @@ final class PreviewPane extends Region {
         }
         placePicture();
         placeFrame();
+        rootHandles.update(model.roots(), model.selectedRoot(), model.geometry());
+        emptyHint.setVisible(model.roots().isEmpty());
+        layoutInArea(emptyHint, 0, 0, getWidth(), getHeight(), 0, HPos.CENTER, VPos.CENTER);
         PreviewRequest wanted = model.previewRequestProperty().get();
         if (!wanted.equals(requested)) {
             requested = wanted;
-            preview.show(wanted);
+            preview.show(wanted, model.coloring());
         }
     }
 

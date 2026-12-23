@@ -10,8 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class CanvasGeometryTest {
 
-    private static final AspectRatio SQUARE = AspectRatio.of("1:1", 1, 1);
-    private static final AspectRatio WIDE = AspectRatio.of("4:1", 4, 1);
+    private static final AspectRatio SQUARE = AspectRatio.of(1, 1);
+    private static final AspectRatio WIDE = AspectRatio.of(4, 1);
 
     private static CanvasGeometry geometry(Viewport viewport, AspectRatio ratio, double scale) {
         return new CanvasGeometry(viewport, ratio, 1200, 800, scale);

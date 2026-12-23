@@ -3,6 +3,10 @@ package lu.unreal.newtonfractals.app;
 import lu.unreal.newtonfractals.app.ExplorerModel.Limit;
 import lu.unreal.newtonfractals.engine.PreviewRequest;
 import lu.unreal.newtonfractals.engine.Viewport;
+import lu.unreal.newtonfractals.fractal.newton.Root;
+import lu.unreal.newtonfractals.scene.FrameShape;
+import lu.unreal.newtonfractals.scene.ImageSize;
+import lu.unreal.newtonfractals.scene.Quality;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -49,7 +53,7 @@ class ExplorerModelTest {
         Viewport viewport = new Viewport(1, 2, 3);
         model.setViewport(viewport);
         model.setCanvas(500, 900, 1.25);
-        model.setAspectRatio(AspectRatio.CHOICES.getLast());
+        model.setFrameShape(FrameShape.SIXTEEN_TO_NINE);
         assertEquals(viewport, model.viewport());
         PreviewRequest request = model.previewRequestProperty().get();
         assertEquals(625, request.width());
@@ -78,7 +82,7 @@ class ExplorerModelTest {
         while (model.zoomAt(600, 400, 1.1)) {
             assertEquals(Limit.NONE, model.limitProperty().get());
         }
-        model.setSupersampling(4);
+        model.setPreviewQuality(new Quality(100, 4));
         assertEquals(Limit.PRECISION, model.limitProperty().get());
         assertTrue(model.pan(10, 0));
         assertFalse(model.zoomAt(600, 400, 1.1));
@@ -106,17 +110,182 @@ class ExplorerModelTest {
     }
 
     @Test
-    void onlyTheIterationLimitNeedsANewKernel() {
+    void movingTheViewDoesNotNeedANewKernel() {
         PreviewRequest first = model.previewRequestProperty().get();
         model.zoomAt(1, 1, 2);
-        model.setSupersampling(3);
+        model.setPreviewQuality(new Quality(100, 3));
         PreviewRequest second = model.previewRequestProperty().get();
         assertSame(first.kernel(), second.kernel());
         assertEquals(3, second.supersampling());
-        assertTrue(model.setIterationLimit(250));
+        model.setPreviewQuality(new Quality(250, 3));
         assertNotSame(first.kernel(), model.previewRequestProperty().get().kernel());
-        assertFalse(model.setIterationLimit(0));
-        assertFalse(model.setIterationLimit(65_536));
-        assertEquals(250, model.iterationLimitProperty().get());
+    }
+
+    @Test
+    void rootsCanBeAddedMovedAndRemoved() {
+        assertTrue(model.addRoot(new Root(2, 1)));
+        int added = model.selectedRoot();
+        assertEquals(new Root(2, 1), position(added));
+        assertTrue(model.moveRoot(added, 3, -1));
+        assertEquals(new Root(3, -1), position(added));
+        PreviewRequest before = model.previewRequestProperty().get();
+        model.removeRoot(added);
+        assertNotSame(before.kernel(), model.previewRequestProperty().get().kernel());
+        assertEquals(RootList.NONE, model.selectedRoot());
+        assertEquals(SceneState.START_ROOTS, model.roots().positions());
+        assertFalse(model.moveRoot(added, 0, 0));
+        model.removeRoot(added);
+        assertEquals(3, model.roots().entries().size());
+    }
+
+    @Test
+    void thereAreAtMostSixtyFourRoots() {
+        for (int i = 3; i < 64; i++) {
+            assertTrue(model.addRootInView());
+        }
+        assertEquals(1, model.roots().highestMultiplicity(), "new roots do not cover others");
+        assertEquals(Limit.NONE, model.limitProperty().get());
+        assertFalse(model.addRootInView());
+        assertFalse(model.addRoot(new Root(0, 0)));
+        assertEquals(Limit.ROOTS, model.limitProperty().get());
+        assertEquals(64, model.roots().entries().size());
+        model.removeRoot(1);
+        assertEquals(Limit.NONE, model.limitProperty().get());
+    }
+
+    @Test
+    void valuesOutOfRangeAreRefused() {
+        assertFalse(model.addRoot(new Root(2e9, 0)));
+        assertFalse(model.moveRoot(1, 0, -2e9));
+        assertFalse(model.setFactor(0, 1e10));
+        assertEquals(Limit.RANGE, model.limitProperty().get());
+        assertFalse(model.setEpsilon(0));
+        assertFalse(model.setEpsilon(2));
+        assertEquals(SceneState.startingWith(SceneState.START_ROOTS), model.state());
+        model.finishInput();
+        assertEquals(Limit.NONE, model.limitProperty().get());
+    }
+
+    @Test
+    void worksWithoutRoots() {
+        for (int id = 1; id <= 3; id++) {
+            model.removeRoot(id);
+        }
+        assertTrue(model.roots().isEmpty());
+        assertTrue(model.addRootInView());
+        assertEquals(new Root(0, 0), model.roots().positions().getFirst());
+    }
+
+    @Test
+    void undoCoversRootsColorsFactorAndViewport() {
+        SceneState start = model.state();
+        model.moveRoot(1, 5, 5);
+        model.setRootColor(2, 0x123456);
+        model.setFactor(0.5, 0.5);
+        model.setViewport(new Viewport(1, 1, 1));
+        model.removeRoot(3);
+        SceneState end = model.state();
+        PreviewRequest lastRequest = model.previewRequestProperty().get();
+        for (int i = 0; i < 5; i++) {
+            assertTrue(model.canUndoProperty().get());
+            model.undo();
+        }
+        assertFalse(model.canUndoProperty().get());
+        assertEquals(start, model.state());
+        assertEquals(Viewport.DEFAULT, model.geometry().viewport());
+        for (int i = 0; i < 5; i++) {
+            model.redo();
+        }
+        assertEquals(end, model.state());
+        assertFalse(model.canRedoProperty().get());
+        assertEquals(lastRequest.viewport(), model.previewRequestProperty().get().viewport());
+    }
+
+    @Test
+    void undoKeepsSettingsItDoesNotCover() {
+        model.moveRoot(1, 5, 5);
+        model.setEpsilon(1e-3);
+        model.setPreviewAtFinalQuality(true);
+        model.undo();
+        assertEquals(1e-3, model.state().epsilon());
+        assertTrue(model.state().previewAtFinalQuality());
+        assertEquals(SceneState.START_ROOTS, model.roots().positions());
+    }
+
+    @Test
+    void aGestureIsOneStepAndCannotBeUndoneHalfway() {
+        model.beginGesture();
+        model.moveRoot(1, 2, 2);
+        model.undo();
+        model.moveRoot(1, 3, 3);
+        model.zoomAt(1, 1, 2);
+        model.endGesture();
+        assertEquals(new Root(3, 3), position(1));
+        model.moveRoot(1, 4, 4);
+        model.undo();
+        assertEquals(new Root(3, 3), position(1));
+        model.undo();
+        assertEquals(new Root(1, 0), position(1));
+        assertEquals(Viewport.DEFAULT, model.viewport());
+        assertFalse(model.canUndoProperty().get());
+    }
+
+    @Test
+    void turningTheWheelWithoutAPauseIsOneStep() {
+        long[] now = {0};
+        ExplorerModel model = new ExplorerModel(SceneState.START_ROOTS, () -> now[0]);
+        long pause = ExplorerModel.WHEEL_PAUSE.toNanos();
+        for (int i = 0; i < 5; i++) {
+            now[0] += pause; // each is short enough, but not their sum
+            model.zoomAt(100, 100, 2);
+        }
+        Viewport first = model.viewport();
+        now[0] += pause + 1;
+        model.zoomAt(100, 100, 2);
+        model.undo();
+        assertEquals(first, model.viewport());
+        model.undo();
+        assertEquals(Viewport.DEFAULT, model.viewport());
+    }
+
+    @Test
+    void undoingAnAddedRootAlsoEndsItsSelection() {
+        model.addRoot(new Root(2, 1));
+        model.undo();
+        assertEquals(RootList.NONE, model.selectedRoot());
+    }
+
+    @Test
+    void thePreviewCanUseTheFinalQuality() {
+        assertEquals(1, model.previewRequestProperty().get().supersampling());
+        assertEquals(100, model.previewRequestProperty().get().maxSteps());
+        model.setPreviewAtFinalQuality(true);
+        assertEquals(2, model.previewRequestProperty().get().supersampling());
+        assertEquals(500, model.previewRequestProperty().get().maxSteps());
+        model.setFinalQuality(new Quality(700, 3));
+        assertEquals(3, model.previewRequestProperty().get().supersampling());
+        assertEquals(700, model.previewRequestProperty().get().maxSteps());
+    }
+
+    @Test
+    void theFrameCanFollowTheOutputSize() {
+        model.setFrameShape(FrameShape.OUTPUT_SIZE);
+        model.setOutputSize(new ImageSize(300, 100));
+        assertEquals(3, model.geometry().aspectRatio().value());
+        for (ImageSize extreme : new ImageSize[]{new ImageSize(100_000, 1), new ImageSize(1, 100_000)}) {
+            model.setOutputSize(extreme);
+            assertTrue(model.geometry().frame().getWidth() > 0);
+        }
+    }
+
+    @Test
+    void newColorsNeedNewPictures() {
+        PreviewRequest before = model.previewRequestProperty().get();
+        model.setRootColor(1, 0x123456);
+        assertNotSame(before.kernel(), model.previewRequestProperty().get().kernel());
+    }
+
+    private Root position(int id) {
+        return model.roots().find(id).orElseThrow().position();
     }
 }

@@ -23,6 +23,19 @@ tasks.named('test') {
     jvmArgs '--enable-native-access=ALL-UNNAMED'
 }
 
+// The same check on a display that Windows scales to 150%, which needs its own process.
+def scaledTest = tasks.register('scaledTest', Test) {
+    group = 'verification'
+    description = 'Checks the window with a display scale of 150%.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter { includeTestsMatching '*ExplorerAppTest.usesTheScaleOfTheDisplay' }
+    systemProperty 'glass.win.uiScale', '1.5'
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
+tasks.named('check') { dependsOn scaledTest }
+
 // Tools that use the real window, run by hand. They live next to the tests. The optional property imitates a display
 // that Windows scales, for example -PuiScale=1.5
 def registerWindowTool = { String name, String tool, String about, List<String> arguments ->

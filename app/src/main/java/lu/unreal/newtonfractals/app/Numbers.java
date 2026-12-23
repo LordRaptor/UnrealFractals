@@ -1,6 +1,7 @@
 package lu.unreal.newtonfractals.app;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Locale;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
@@ -10,6 +11,10 @@ import java.util.regex.Pattern;
 final class Numbers {
 
     private static final Pattern DECIMAL = Pattern.compile("[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?");
+
+    /** Beyond this, a {@code double} near 1 has no more digits. */
+    private static final int MAX_PLAIN_DECIMALS = 16;
+    private static final BigDecimal SMALLEST_PLAIN = new BigDecimal("0.001");
 
     private Numbers() {
     }
@@ -44,12 +49,25 @@ final class Numbers {
         return Double.toString(value).replace(".0E", "E").replace('E', 'e');
     }
 
-    /** A complex number with just enough decimals to tell points at this distance apart. */
+    /** Rounds to a power of ten that is at most a tenth of the resolution, which cannot be seen but is easier to read. */
+    static double round(double value, double resolution) {
+        int decimals = (int) Math.ceil(-Math.log10(resolution)) + 1;
+        return BigDecimal.valueOf(value).setScale(decimals, RoundingMode.HALF_EVEN).doubleValue();
+    }
+
+    /** A complex number with just enough digits to tell points at this distance apart. */
     static String complex(double re, double im, double resolution) {
-        int decimals = (int) Math.clamp(Math.ceil(-Math.log10(resolution)), 0, 17);
-        String format = "%." + decimals + "f";
-        String imaginary = String.format(Locale.ROOT, format, Math.abs(im));
-        return withoutNegativeZero(String.format(Locale.ROOT, format, re)) + (im < 0 ? " - " : " + ") + imaginary + "i";
+        int decimals = (int) Math.max(0, Math.ceil(-Math.log10(resolution)));
+        return withDecimals(re, decimals) + (im < 0 ? " - " : " + ") + withDecimals(Math.abs(im), decimals) + "i";
+    }
+
+    /** Small numbers with many decimals are written like {@code 1.25e-21}, because the first digits would all be zeros. */
+    private static String withDecimals(double value, int decimals) {
+        BigDecimal rounded = BigDecimal.valueOf(value).setScale(decimals, RoundingMode.HALF_UP);
+        if (decimals <= MAX_PLAIN_DECIMALS || rounded.abs().compareTo(SMALLEST_PLAIN) >= 0) {
+            return rounded.setScale(Math.min(decimals, MAX_PLAIN_DECIMALS), RoundingMode.HALF_UP).toPlainString();
+        }
+        return rounded.signum() == 0 ? "0" : String.format(Locale.ROOT, "%." + (rounded.precision() - 1) + "e", rounded);
     }
 
     /** A magnification such as {@code 1x}, {@code 0.25x}, {@code 12.5x} or {@code 3.20e+09x}. */
@@ -62,9 +80,5 @@ final class Numbers {
         int decimals = (int) Math.max(0, Math.ceil(-Math.log10(step) - 1e-9));
         BigDecimal value = new BigDecimal(String.format(Locale.ROOT, "%." + decimals + "f", rounded));
         return value.stripTrailingZeros().toPlainString() + "x";
-    }
-
-    private static String withoutNegativeZero(String number) {
-        return number.matches("-0(\\.0*)?") ? number.substring(1) : number;
     }
 }

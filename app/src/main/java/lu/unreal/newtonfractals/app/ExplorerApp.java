@@ -14,10 +14,15 @@ public class ExplorerApp extends Application {
     @Override
     public void start(Stage stage) {
         view = new ExplorerView(new ExplorerModel());
-        stage.setTitle("Fractal Explorer");
+        stage.titleProperty().bind(view.document().titleProperty());
         stage.setScene(view.scene());
         stage.setMinWidth(640);
         stage.setMinHeight(400);
+        stage.setOnCloseRequest(event -> {
+            if (!view.document().mayDiscard()) {
+                event.consume(); // keeps the window open
+            }
+        });
         stage.show();
     }
 
