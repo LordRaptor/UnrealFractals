@@ -56,6 +56,7 @@ class PreviewRendererTest {
     private PreviewRenderer renderer = new PreviewRenderer(engine, recorder, timer);
 
     @AfterEach
+    @Timeout(5) // a kernel that is wrongly never cancelled must not block the build
     void close() {
         renderer.close();
         engine.close();
