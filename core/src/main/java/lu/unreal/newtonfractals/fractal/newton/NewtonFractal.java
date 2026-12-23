@@ -2,6 +2,7 @@ package lu.unreal.newtonfractals.fractal.newton;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import lu.unreal.newtonfractals.coloring.ColorModel;
 import lu.unreal.newtonfractals.engine.TileKernel;
 import lu.unreal.newtonfractals.fractal.Fractal;
 import lu.unreal.newtonfractals.json.FileFormatException;
@@ -13,6 +14,9 @@ import java.util.List;
 public final class NewtonFractal implements Fractal<NewtonFormula> {
 
     public static final NewtonFractal INSTANCE = new NewtonFractal();
+
+    private static final List<ColorModel> COLOR_MODELS = List.of(
+            ByRootModel.INSTANCE, PeriodicModel.INSTANCE, SmoothModel.INSTANCE, GrayscaleModel.INSTANCE);
 
     private NewtonFractal() {
     }
@@ -56,6 +60,17 @@ public final class NewtonFractal implements Fractal<NewtonFormula> {
     @Override
     public TileKernel createKernel(NewtonFormula formula, int iterationLimit) {
         return new NewtonKernel(formula.withIterationLimit(iterationLimit));
+    }
+
+    /** To add a color model, write a class and add it to the list above. */
+    @Override
+    public List<ColorModel> colorModels() {
+        return COLOR_MODELS;
+    }
+
+    @Override
+    public int coloredParts(NewtonFormula formula) {
+        return formula.roots().size();
     }
 
     private static JsonObject complex(double re, double im) {

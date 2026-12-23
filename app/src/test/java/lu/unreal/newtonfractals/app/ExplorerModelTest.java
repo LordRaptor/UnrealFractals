@@ -1,13 +1,22 @@
 package lu.unreal.newtonfractals.app;
 
 import lu.unreal.newtonfractals.app.ExplorerModel.Limit;
+import lu.unreal.newtonfractals.coloring.ColorModel;
+import lu.unreal.newtonfractals.coloring.ColorSetting;
+import lu.unreal.newtonfractals.coloring.NumberSetting;
+import lu.unreal.newtonfractals.coloring.Setting;
 import lu.unreal.newtonfractals.engine.PreviewRequest;
+import lu.unreal.newtonfractals.engine.TileData;
 import lu.unreal.newtonfractals.engine.Viewport;
+import lu.unreal.newtonfractals.fractal.newton.NewtonFractal;
+import lu.unreal.newtonfractals.fractal.newton.NewtonKernel;
 import lu.unreal.newtonfractals.fractal.newton.Root;
 import lu.unreal.newtonfractals.scene.FrameShape;
 import lu.unreal.newtonfractals.scene.ImageSize;
 import lu.unreal.newtonfractals.scene.Quality;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -217,6 +226,7 @@ class ExplorerModelTest {
         model.beginGesture();
         model.moveRoot(1, 2, 2);
         model.undo();
+        assertEquals(new Root(2, 2), position(1));
         model.moveRoot(1, 3, 3);
         model.zoomAt(1, 1, 2);
         model.endGesture();
@@ -228,6 +238,32 @@ class ExplorerModelTest {
         assertEquals(new Root(1, 0), position(1));
         assertEquals(Viewport.DEFAULT, model.viewport());
         assertFalse(model.canUndoProperty().get());
+    }
+
+    @Test
+    void openingASceneEndsAGesture() {
+        model.beginGesture();
+        model.moveRoot(1, 2, 2);
+        model.load(SceneState.startingWith(SceneState.START_ROOTS));
+        assertFalse(model.gestureProperty().get());
+        model.moveRoot(1, 3, 3);
+        model.moveRoot(1, 4, 4);
+        model.undo();
+        assertEquals(new Root(3, 3), position(1));
+    }
+
+    /** The end of the first one was lost. */
+    @Test
+    void aNewGestureEndsTheOneBefore() {
+        model.beginGesture();
+        model.moveRoot(1, 2, 2);
+        model.beginGesture();
+        model.moveRoot(1, 3, 3);
+        model.endGesture();
+        model.undo();
+        assertEquals(new Root(2, 2), position(1));
+        model.undo();
+        assertEquals(new Root(1, 0), position(1));
     }
 
     @Test
@@ -279,10 +315,106 @@ class ExplorerModelTest {
     }
 
     @Test
-    void newColorsNeedNewPictures() {
+    void changingColorsDoesNotCalculateAnything() {
         PreviewRequest before = model.previewRequestProperty().get();
+        SceneColoring first = model.sceneColoring();
         model.setRootColor(1, 0x123456);
+        SceneColoring second = model.sceneColoring();
+        assertNotSame(first, second);
+        model.setColorModel(smooth());
+        assertNotSame(second, model.sceneColoring());
+        assertTrue(model.setColorSetting(smooth(), brightness(), 3.0));
+        model.resetColorSettings();
+        model.undo();
+        assertEquals(before, model.previewRequestProperty().get());
+        assertSame(before.kernel(), model.previewRequestProperty().get().kernel());
+    }
+
+    @Test
+    void movingARootOrTheViewDoesNotChangeTheColors() {
+        SceneColoring before = model.sceneColoring();
+        model.moveRoot(1, 2, 2);
+        model.zoomAt(1, 1, 2);
+        model.setColorSetting(smooth(), brightness(), brightness().defaultValue());
+        assertSame(before, model.sceneColoring());
+        model.addRoot(new Root(0, 0));
+        assertNotSame(before, model.sceneColoring());
+    }
+
+    @Test
+    void undoCoversTheColorModelAndItsSettings() {
+        SceneState start = model.state();
+        model.setColorModel(smooth());
+        model.setColorSetting(smooth(), brightness(), 3.0);
+        model.resetColorSettings();
+        assertEquals(1, model.coloring().values().get(brightness()));
+        model.undo();
+        assertEquals(3, model.coloring().values().get(brightness()));
+        model.undo();
+        model.undo();
+        assertEquals(start, model.state());
+        assertFalse(model.canUndoProperty().get());
+        assertFalse(model.setColorSetting(smooth(), brightness(), -1.0));
+        assertFalse(model.canUndoProperty().get());
+    }
+
+    @Test
+    void resettingTheSettingsKeepsTheModelAndTheColorsOfTheRoots() {
+        model.setRootColor(1, 0x123456);
+        model.setColorSetting(model.coloring().model(), unconverged(), 0xFFFFFF);
+        model.resetColorSettings();
+        assertEquals(0, model.coloring().values().get(unconverged()));
+        assertEquals(0x123456, model.roots().find(1).orElseThrow().rgb());
+    }
+
+    /** Roots are found by their identity, since their order in an older picture can be another one. */
+    @Test
+    void anOlderPictureGetsTheNewColorsOfItsOwnRoots() {
+        model.setColorSetting(model.coloring().model(), strength(), 0.0);
+        RootList calculated = model.roots();
+        model.setRootColor(1, 0x111111);
+        model.removeRoot(1);
+        model.setRootColor(3, 0x333333);
+        model.addRoot(new Root(5, 5));
+        TileData data = new TileData(model.coloring().model().channels(), 3, 1);
+        System.arraycopy(new byte[]{0, 1, 2}, 0, data.bytes(NewtonKernel.ROOT), 0, 3);
+        int[] argb = new int[3];
+        model.sceneColoring().forRoots(calculated).color(data, argb);
+        List<Integer> original = calculated.colors();
+        assertEquals(0xFF000000 | original.get(0), argb[0], "a root that is gone keeps its color");
+        assertEquals(0xFF000000 | original.get(1), argb[1]);
+        assertEquals(0xFF333333, argb[2]);
+    }
+
+    /** Opening a scene gives new identities to roots that may be at the same places as before. */
+    @Test
+    void aKernelAlwaysStandsForTheSameRoots() {
+        model.removeRoot(1);
+        PreviewRequest before = model.previewRequestProperty().get();
+        SceneState scene = SceneState.startingWith(model.roots().positions());
+        model.load(scene);
         assertNotSame(before.kernel(), model.previewRequestProperty().get().kernel());
+    }
+
+    private static ColorModel smooth() {
+        return NewtonFractal.INSTANCE.colorModels().stream().filter(m -> m.id().equals("classic-smooth")).findFirst()
+                .orElseThrow();
+    }
+
+    private static NumberSetting brightness() {
+        return (NumberSetting) setting(smooth(), "brightness");
+    }
+
+    private NumberSetting strength() {
+        return (NumberSetting) setting(model.coloring().model(), "strength");
+    }
+
+    private ColorSetting unconverged() {
+        return (ColorSetting) setting(model.coloring().model(), "unconverged");
+    }
+
+    private static Setting<?> setting(ColorModel colorModel, String id) {
+        return colorModel.settings().stream().filter(s -> s.id().equals(id)).findFirst().orElseThrow();
     }
 
     private Root position(int id) {

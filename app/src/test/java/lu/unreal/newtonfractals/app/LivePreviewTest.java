@@ -1,18 +1,25 @@
 package lu.unreal.newtonfractals.app;
 
+import lu.unreal.newtonfractals.coloring.ColorModel;
+import lu.unreal.newtonfractals.engine.PreviewFrame;
 import lu.unreal.newtonfractals.engine.PreviewRequest;
 import lu.unreal.newtonfractals.engine.TileColoring;
+import lu.unreal.newtonfractals.fractal.newton.Root;
 import lu.unreal.newtonfractals.scene.Quality;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -24,12 +31,36 @@ class LivePreviewTest {
     private final BlockingQueue<Runnable> uiActions = new LinkedBlockingQueue<>();
     private final ExplorerModel model = new ExplorerModel();
     private LivePreview preview;
-    private TileColoring coloring;
 
-    private void create(TileColoring coloring) {
-        this.coloring = coloring;
-        preview = new LivePreview(uiActions::add);
+    private void create(PictureColoring coloring) {
+        preview = new LivePreview(coloring, uiActions::add);
         model.setCanvas(100, 60, 1);
+    }
+
+    private void show() {
+        preview.show(model.previewRequestProperty().get(), model.roots());
+    }
+
+    /** Takes deliveries until the current request has its final picture. */
+    private PaintedFrame waitForFinalPicture() throws InterruptedException {
+        PaintedFrame frame;
+        do {
+            uiActions.take().run();
+            frame = preview.frameProperty().get();
+        } while (frame == null || !frame.isFinal() || frame.request() != model.previewRequestProperty().get());
+        return frame;
+    }
+
+    private PaintedFrame waitForColoring(PictureColoring coloring) throws InterruptedException {
+        while (preview.frameProperty().get().coloring() != coloring) {
+            uiActions.take().run();
+        }
+        return preview.frameProperty().get();
+    }
+
+    /** Everything in one color. */
+    private static PictureColoring plain(int argb) {
+        return roots -> (data, colors) -> Arrays.fill(colors, argb);
     }
 
     @AfterEach
@@ -39,16 +70,11 @@ class LivePreviewTest {
 
     @Test
     void refinesToTheFinalPictureWithTheRequestedSamples() throws InterruptedException {
-        create(model.coloring());
+        create(model.sceneColoring());
         model.setPreviewQuality(new Quality(100, 2));
-        PreviewRequest request = model.previewRequestProperty().get();
-        preview.show(request, coloring);
-        PaintedFrame frame;
-        do {
-            uiActions.take().run();
-            frame = preview.frameProperty().get();
-        } while (!frame.isFinal());
-        assertSame(request, frame.request());
+        show();
+        PaintedFrame frame = waitForFinalPicture();
+        assertSame(model.previewRequestProperty().get(), frame.request());
         assertEquals(2, frame.supersampling());
         assertEquals(100, frame.width());
         assertEquals(60, frame.height());
@@ -60,8 +86,8 @@ class LivePreviewTest {
 
     @Test
     void aBusyUserInterfaceGetsOnlyTheNewestPicture() throws InterruptedException {
-        create(model.coloring());
-        preview.show(model.previewRequestProperty().get(), coloring);
+        create(model.sceneColoring());
+        show();
         // Both the reduced and the final picture are finished before the first is taken.
         while (preview.waitingFrame() == null || !preview.waitingFrame().isFinal()) {
             Thread.sleep(5); // the test has a time limit
@@ -73,58 +99,187 @@ class LivePreviewTest {
 
     @Test
     void nothingArrivesAfterClosing() throws InterruptedException {
-        create(model.coloring());
-        preview.show(model.previewRequestProperty().get(), coloring);
+        create(model.sceneColoring());
+        show();
         Runnable delivery = uiActions.take();
         preview.close();
         delivery.run();
         assertNull(preview.frameProperty().get());
-        preview.show(model.previewRequestProperty().get(), coloring); // is ignored
+        show(); // is ignored
+        preview.recolor(plain(1)); // and so is this
+        assertNull(preview.calculatedFrame());
     }
 
     /** A picture for the old roots must not use the colors of the new ones, which may even be fewer. */
     @Test
     void everyPictureUsesTheColorsOfItsOwnRoots() throws InterruptedException {
-        create(model.coloring());
-        PreviewRequest threeRoots = model.previewRequestProperty().get();
-        preview.show(threeRoots, model.coloring());
+        create(model.sceneColoring());
+        show();
         model.removeRoot(1);
         model.removeRoot(2);
-        preview.show(model.previewRequestProperty().get(), model.coloring());
-        while (preview.frameProperty().get() == null || !preview.frameProperty().get().isFinal()) {
-            uiActions.take().run();
-            assertNull(preview.failureProperty().get());
-        }
-        PaintedFrame shown = preview.frameProperty().get();
-        assertSame(model.previewRequestProperty().get(), shown.request());
+        preview.recolor(model.sceneColoring());
+        show();
+        PaintedFrame shown = waitForFinalPicture();
+        assertNull(preview.failureProperty().get());
         int rgb = shown.argb()[0];
         assertTrue((rgb >> 8 & 0xFF) > (rgb >> 16 & 0xFF) && (rgb >> 8 & 0xFF) > (rgb & 0xFF), "the green root is left");
     }
 
+    /** With supersampling, because recoloring has to average the samples too. */
     @Test
-    void aFailureIsReportedAndTheNextChangeWorksAgain() throws InterruptedException {
-        TileColoring colors = model.coloring();
-        IllegalStateException problem = new IllegalStateException("broken");
-        boolean[] broken = {true};
-        create((data, argb) -> {
-            if (broken[0]) {
-                throw problem;
-            }
-            colors.color(data, argb);
+    void recoloringGivesTheSamePictureAsCalculatingButCalculatesNothing() throws InterruptedException {
+        create(model.sceneColoring());
+        model.setPreviewQuality(new Quality(100, 2));
+        show();
+        waitForFinalPicture();
+        PreviewFrame values = preview.calculatedFrame();
+        for (ColorModel colorModel : model.coloring().models()) {
+            model.setColorModel(colorModel);
+            model.setRootColor(1, model.roots().colors().getFirst() ^ 0x3F0000);
+            preview.recolor(model.sceneColoring());
+            PaintedFrame recolored = waitForColoring(model.sceneColoring());
+            assertSame(values, preview.calculatedFrame());
+            assertTrue(recolored.isFinal());
+            int[] expected = PaintedFrame.paint(values, model.sceneColoring(), model.roots()).argb();
+            assertTrue(Arrays.equals(expected, recolored.argb()), colorModel.id());
+        }
+    }
+
+    /** The first recoloring is held up until others are waiting. Of those only the last one is painted. */
+    @Test
+    void onlyTheNewestOfManyColoringsIsPainted() throws InterruptedException {
+        create(plain(0xFF000000));
+        show();
+        waitForFinalPicture();
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        PictureColoring slow = roots -> {
+            started.countDown();
+            await(release);
+            return (data, colors) -> Arrays.fill(colors, 0xFF000001);
+        };
+        preview.recolor(slow);
+        started.await();
+        preview.recolor(roots -> {
+            throw new AssertionError("was replaced before it was used");
         });
-        preview.show(model.previewRequestProperty().get(), coloring);
+        PictureColoring last = plain(0xFF000003);
+        preview.recolor(last);
+        release.countDown();
+        assertEquals(0xFF000003, waitForColoring(last).argb()[0]);
+        assertNull(preview.failureProperty().get());
+        preview.close();
+        assertTrue(uiActions.isEmpty(), "nothing older follows");
+    }
+
+    /** The recoloring of an old picture ends only after the next picture was calculated. */
+    @Test
+    void aSlowRecoloringNeverReplacesANewerPicture() throws InterruptedException {
+        create(plain(0xFF000000));
+        show();
+        PaintedFrame first = waitForFinalPicture();
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        PictureColoring slow = roots -> {
+            started.countDown();
+            await(release);
+            return (data, colors) -> Arrays.fill(colors, 0xFF000001);
+        };
+        preview.recolor(slow);
+        started.await();
+        model.zoomAt(10, 10, 2);
+        show();
+        PreviewFrame old = preview.calculatedFrame();
+        while (preview.calculatedFrame() == old) {
+            Thread.sleep(1); // until the values of the new picture are there
+        }
+        PictureColoring newest = plain(0xFF000002);
+        preview.recolor(newest);
+        release.countDown();
+        PreviewRequest wanted = model.previewRequestProperty().get();
+        boolean newPictureSeen = false;
+        while (!(preview.frameProperty().get().isFinal() && preview.frameProperty().get().request() == wanted
+                && preview.frameProperty().get().coloring() == newest)) {
+            uiActions.take().run();
+            PaintedFrame shown = preview.frameProperty().get();
+            assertFalse(newPictureSeen && shown.request() == first.request(), "went back to the old picture");
+            newPictureSeen |= shown.request() == wanted;
+            assertTrue(shown.request() == first.request() || shown.coloring() == newest, "a new picture in old colors");
+        }
+    }
+
+    @Test
+    void aRunningCalculationAppearsInTheNewestColors() throws InterruptedException {
+        create(model.sceneColoring());
+        show();
+        PictureColoring newest = plain(0xFF000002);
+        preview.recolor(newest);
+        waitForFinalPicture();
+        assertEquals(0xFF000002, waitForColoring(newest).argb()[0]);
+    }
+
+    /** Otherwise the memory limit for supersampling would have to count two pictures. */
+    @Test
+    void onlyTheValuesOfTheNewestPictureAreKept() throws InterruptedException {
+        create(model.sceneColoring());
+        model.setPreviewQuality(new Quality(100, 3));
+        show();
+        waitForFinalPicture();
+        PreviewFrame supersampled = preview.calculatedFrame();
+        assertEquals(3, supersampled.supersampling());
+        model.zoomAt(10, 10, 2);
+        show();
+        while (preview.frameProperty().get().request() != model.previewRequestProperty().get()) {
+            uiActions.take().run();
+        }
+        assertNotSame(supersampled, preview.calculatedFrame());
+        waitForFinalPicture();
+        preview.close();
+        assertNull(preview.calculatedFrame());
+    }
+
+    @Test
+    void aFailureIsReportedAndOtherColorsWorkAgain() throws InterruptedException {
+        TileColoring broken = (data, argb) -> {
+            throw new IllegalStateException("broken");
+        };
+        create(roots -> broken);
+        show();
         uiActions.take().run();
         Throwable failure = preview.failureProperty().get();
         assertNotNull(failure);
         assertTrue(StatusText.message(failure, ExplorerModel.Limit.NONE).contains("broken"));
         assertNull(preview.frameProperty().get());
 
-        broken[0] = false;
-        model.zoomAt(10, 10, 2);
-        preview.show(model.previewRequestProperty().get(), coloring);
-        uiActions.take().run();
+        preview.recolor(model.sceneColoring());
+        waitForFinalPicture();
         assertNull(preview.failureProperty().get());
-        assertNotNull(preview.frameProperty().get());
-        assertFalse(preview.frameProperty().get().argb().length == 0);
+        assertSame(model.sceneColoring(), preview.frameProperty().get().coloring());
+    }
+
+    @Test
+    void recoloringDoesNotHideThatTheCalculationFailed() throws InterruptedException {
+        create(model.sceneColoring());
+        show();
+        waitForFinalPicture();
+        PreviewRequest request = model.previewRequestProperty().get();
+        PreviewRequest failing = new PreviewRequest(new FailingKernel(request.kernel().channels()), request.viewport(), 100,
+                60, 1);
+        preview.show(failing, RootList.of(List.<Root>of()));
+        while (preview.failureProperty().get() == null) {
+            uiActions.take().run();
+        }
+        PictureColoring other = plain(0xFF000005);
+        preview.recolor(other);
+        waitForColoring(other);
+        assertNotNull(preview.failureProperty().get());
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            latch.await();
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

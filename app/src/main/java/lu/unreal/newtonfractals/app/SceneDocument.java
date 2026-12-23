@@ -46,7 +46,7 @@ final class SceneDocument {
     }
 
     void newScene() {
-        if (mayDiscard()) {
+        if (mayLeave()) {
             replace(SceneState.startingWith(SceneState.START_ROOTS), null);
         }
     }
@@ -55,7 +55,7 @@ final class SceneDocument {
         if (!mayDiscard()) {
             return;
         }
-        Optional<Path> chosen = dialogs.chooseFileToOpen(folder);
+        Optional<Path> chosen = dialogs().chooseFileToOpen(folder);
         if (chosen.isEmpty()) {
             return;
         }
@@ -63,7 +63,7 @@ final class SceneDocument {
         try {
             scene = SceneState.of(codec.open(chosen.get()));
         } catch (IOException | FileFormatException e) {
-            dialogs.showError("The scene could not be opened", chosen.get().getFileName() + "\n\n" + describe(e));
+            dialogs().showError("The scene could not be opened", chosen.get().getFileName() + "\n\n" + describe(e));
             return;
         }
         replace(scene, chosen.get());
@@ -76,7 +76,17 @@ final class SceneDocument {
 
     boolean saveAs() {
         String name = file == null ? "scene.json" : file.getFileName().toString();
-        return dialogs.chooseFileToSave(folder, name).map(this::saveTo).orElse(false);
+        return dialogs().chooseFileToSave(folder, name).map(this::saveTo).orElse(false);
+    }
+
+    /**
+     * The question before a new scene and before the end of the app. Looking around in the starting scene is not worth
+     * saving, so only other changes are asked about.
+     *
+     * @return false if the user wants to stay
+     */
+    boolean mayLeave() {
+        return file == null && model.state().differsOnlyInViewOrQuality(saved) || mayDiscard();
     }
 
     /** Asks what to do with unsaved changes, and saves them if wanted. Returns false if the user wants to stay. */
@@ -84,11 +94,17 @@ final class SceneDocument {
         if (!isModified()) {
             return true;
         }
-        return switch (dialogs.askAboutUnsavedChanges(name())) {
+        return switch (dialogs().askAboutUnsavedChanges(name())) {
             case SAVE -> save();
             case DISCARD -> true;
             case CANCEL -> false;
         };
+    }
+
+    /** A dialog takes the mouse away from a drag, which therefore ends here. */
+    private Dialogs dialogs() {
+        model.endGesture();
+        return dialogs;
     }
 
     private boolean saveTo(Path target) {
@@ -96,7 +112,7 @@ final class SceneDocument {
         try {
             codec.save(state.toScene(), target);
         } catch (IOException e) {
-            dialogs.showError("The scene could not be saved", target.getFileName() + "\n\n" + describe(e));
+            dialogs().showError("The scene could not be saved", target.getFileName() + "\n\n" + describe(e));
             return false;
         }
         saved = state;

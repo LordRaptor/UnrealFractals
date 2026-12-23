@@ -26,6 +26,12 @@ final class RootMouseHandler {
 
     static void install(PreviewPane pane, ExplorerModel model) {
         RootMouseHandler handler = new RootMouseHandler(pane, model);
+        model.gestureProperty().subscribe((before, active) -> {
+            if (!active) {
+                handler.dragged = RootList.NONE;
+                handler.showHovered(RootList.NONE);
+            }
+        });
         // Filters run before the handlers of the same node, which do not see what a filter consumes.
         pane.addEventFilter(MouseEvent.MOUSE_PRESSED, handler::pressed);
         pane.addEventFilter(MouseEvent.MOUSE_DRAGGED, handler::dragged);

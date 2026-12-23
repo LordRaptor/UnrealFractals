@@ -17,6 +17,11 @@ public record FractalDefinition<P>(Fractal<P> fractal, P parameters) {
         return fractal.createKernel(parameters, iterationLimit);
     }
 
+    /** See {@link Fractal#coloredParts}. */
+    public int coloredParts() {
+        return fractal.coloredParts(parameters);
+    }
+
     public JsonObject writeParameters() {
         return fractal.writeParameters(parameters);
     }

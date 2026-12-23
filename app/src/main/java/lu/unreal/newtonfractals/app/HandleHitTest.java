@@ -25,11 +25,10 @@ final class HandleHitTest {
         double smallest = GRAB_RADIUS;
         for (RootEntry entry : entries) {
             double distance = Math.hypot(geometry.x(entry.position().re()) - x, geometry.y(entry.position().im()) - y);
-            boolean onTop = entry.id() == selected;
-            if (distance <= VISIBLE_RADIUS && (onTop || visible != selected || visible == RootList.NONE)) {
+            if (distance <= VISIBLE_RADIUS && (visible != selected || visible == RootList.NONE)) {
                 visible = entry.id();
             }
-            if (distance < smallest || distance == smallest && (onTop || nearest != selected)) {
+            if (distance < smallest || distance == smallest && nearest != selected) {
                 smallest = distance;
                 nearest = entry.id();
             }

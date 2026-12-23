@@ -1,13 +1,15 @@
 package lu.unreal.newtonfractals.app;
 
+import lu.unreal.newtonfractals.fractal.newton.ByRootModel;
 import lu.unreal.newtonfractals.fractal.newton.NewtonParameters;
 import lu.unreal.newtonfractals.fractal.newton.Root;
-import lu.unreal.newtonfractals.fractal.newton.RootColoring;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 /** The roots with their colors. Immutable: every change gives a new list. */
@@ -22,7 +24,7 @@ record RootList(List<RootEntry> entries) {
 
     /** Gives every root one of the default colors. */
     static RootList of(List<Root> positions) {
-        return of(positions, IntStream.range(0, positions.size()).mapToObj(RootColoring::defaultColor).toList());
+        return of(positions, IntStream.range(0, positions.size()).mapToObj(ByRootModel::defaultColor).toList());
     }
 
     static RootList of(List<Root> positions, List<Integer> colors) {
@@ -46,7 +48,7 @@ record RootList(List<RootEntry> entries) {
     RootList add(Root position) {
         int id = 1 + entries.stream().mapToInt(RootEntry::id).max().orElse(NONE);
         List<Integer> used = colors();
-        int rgb = IntStream.range(0, NewtonParameters.MAX_ROOTS).map(RootColoring::defaultColor)
+        int rgb = IntStream.range(0, NewtonParameters.MAX_ROOTS).map(ByRootModel::defaultColor)
                 .filter(color -> !used.contains(color)).findFirst().orElseThrow();
         List<RootEntry> longer = new ArrayList<>(entries);
         longer.add(new RootEntry(id, position, rgb));
@@ -67,6 +69,15 @@ record RootList(List<RootEntry> entries) {
 
     List<Integer> colors() {
         return entries.stream().map(RootEntry::rgb).toList();
+    }
+
+    /** Identities in the order of the roots. */
+    List<Integer> ids() {
+        return entries.stream().map(RootEntry::id).toList();
+    }
+
+    Map<Integer, Integer> colorsById() {
+        return entries.stream().collect(Collectors.toMap(RootEntry::id, RootEntry::rgb));
     }
 
     /** How many roots are at this place. */

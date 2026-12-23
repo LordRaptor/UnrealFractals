@@ -44,7 +44,11 @@ public final class PreviewRenderer implements AutoCloseable {
     /** Small, so that even a reduced image keeps all workers busy. */
     private static final int TILE_SIZE_IN_PIXELS = 32;
 
-    /** Share of the largest possible heap for one frame. A new frame may be calculated while others are still in use. */
+    /**
+     * Share of the largest possible heap for one frame. The listener may keep the values of the latest frame: every request
+     * starts with passes of one sample per pixel or less, so those have replaced a supersampled frame before the next one is
+     * calculated. The rest is for them, for finished pictures, and for everything else in the app.
+     */
     private static final int HEAP_SHARE = 4;
 
     private enum Stage {

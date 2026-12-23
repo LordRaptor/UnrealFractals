@@ -40,11 +40,12 @@ final class Settings {
         return section;
     }
 
-    record Row(String label, Node control) {
+    /** @param description shown when the mouse is over the label; may be null */
+    record Row(String label, Node control, String description) {
     }
 
     static Row row(String label, Node control) {
-        return new Row(label, control);
+        return new Row(label, control, null);
     }
 
     static GridPane rows(Row... rows) {
@@ -59,6 +60,9 @@ final class Settings {
         for (int i = 0; i < rows.length; i++) {
             Label label = new Label(rows[i].label());
             label.setLabelFor(rows[i].control());
+            if (rows[i].description() != null) {
+                label.setTooltip(new Tooltip(rows[i].description()));
+            }
             grid.addRow(i, label, rows[i].control());
         }
         return grid;

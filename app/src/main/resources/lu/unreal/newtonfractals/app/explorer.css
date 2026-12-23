@@ -154,13 +154,18 @@
     -fx-background-color: #3b5573;
 }
 
-.root-color {
+.color-button {
     -fx-color-label-visible: false;
     -fx-padding: 2 0 2 0;
 }
 
-.root-color > .arrow-button {
+.color-button > .arrow-button {
     -fx-padding: 0 4 0 0;
+}
+
+.slider-row {
+    -fx-spacing: 8;
+    -fx-alignment: center-left;
 }
 
 .delete-root {

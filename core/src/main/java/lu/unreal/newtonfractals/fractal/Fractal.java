@@ -1,9 +1,12 @@
 package lu.unreal.newtonfractals.fractal;
 
 import com.google.gson.JsonObject;
+import lu.unreal.newtonfractals.coloring.ColorModel;
 import lu.unreal.newtonfractals.engine.TileKernel;
 import lu.unreal.newtonfractals.json.FileFormatException;
 import lu.unreal.newtonfractals.json.JsonFields;
+
+import java.util.List;
 
 /**
  * One kind of fractal, as seen by everything that works with any fractal, such as scene files and stored renders.
@@ -26,6 +29,14 @@ public interface Fractal<P> {
 
     /** @param iterationLimit from 1 to {@link #MAX_ITERATION_LIMIT} */
     TileKernel createKernel(P parameters, int iterationLimit);
+
+    /** All ways to color this fractal, at least one. The first is the default. Always the same objects. */
+    List<ColorModel> colorModels();
+
+    /** How many parts of the fractal, such as roots, can have a color of their own. */
+    default int coloredParts(P parameters) {
+        return 0;
+    }
 
     /** Iterations are stored in 16 bits. */
     int MAX_ITERATION_LIMIT = 65_535;

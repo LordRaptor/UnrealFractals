@@ -103,7 +103,13 @@ between threads; any scratch memory belongs to the call.
   describes those settings (type, range, default), so the sidebar can build their controls without model-specific code.
 - The sidebar has a model selector. Switching models recolors at once, without recalculating, and each model remembers
   its settings while you switch.
-- Scenes and `coloring.json` store the chosen model's identifier and settings.
+- A setting is a number (range, step, optionally a linear or logarithmic slider), one of several options, a switch, a color,
+  or the colors of the parts of the fractal, such as its roots. The last kind has no control among the settings, because it is
+  edited in the list of the parts.
+- Scenes and `coloring.json` store the chosen model's identifier and settings, and those of the other models. Settings that
+  are missing have their default. An unknown chosen model or an invalid value is an error with a message.
+- The sample values and the settings are all that colors may depend on, not even on the iteration limit, so that tiles fit
+  together and the preview matches the final image.
 - One stored render can be exported with several models, each to its own PNG, from the same tiles.
 
 ### Viewport
@@ -164,7 +170,12 @@ The same viewport and fractal parameters are rendered with two separate sets of 
 
 
 While panning and zooming, the previous image is moved or scaled as a placeholder. Preview channels stay in memory, so
-recoloring needs no recalculation.
+recoloring needs no recalculation. Only those of the newest picture are kept. Because the passes at lower resolution
+replace them before the next supersampling, there is never more than one supersampled picture in memory.
+
+Painting always takes the newest channels and the newest colors, one painting at a time and never on the JavaFX thread.
+Changes that arrive meanwhile are covered together by the next one. The root index of a picture refers to the roots it was
+calculated with, whose current colors are found by the identity of the root.
 
 Targets **(call)**, for degree 8 or lower, A = 1, 1200x800, the default viewport and default preview quality on the
 user's machine: at least 30 updates per second while dragging, and full resolution within 500 ms of pausing. The
@@ -221,9 +232,13 @@ root has one color.
 
 ### Color models
 The first version ships at least these three; more can follow at any time.
-- **By root (default):** each root has its own color, editable in the sidebar, shaded by iterations and/or maxAbs.
+- **By root (default):** each root has its own color, editable in the sidebar, shaded by iterations and/or maxAbs. The
+  shade is `x / (1 + x)` with `x = (value / middle) ^ contrast`. It depends on ratios, so fast and slow fractals both have
+  visible shades with the same settings. Settings: what to shade by, strength, contrast, middle iterations, middle distance.
 - **Classic Periodic** and **Classic Smooth:** hue from the angle of the final z, with the old formulas for saturation
-  and brightness, including their adjustable constants.
+  and brightness, including their adjustable constants. Both also have a hue shift. Angles just below a full circle, and
+  those of a z within 1e-4 of 0, count as 0; otherwise a root at 0 or on the positive real axis would flicker.
+- **Grayscale:** the brightness of Classic Periodic without color, optionally inverted.
 - Unconverged and undefined pixels each have a configurable color, black by default.
 
 No roots: an empty dark canvas with a hint. One root: works normally.
@@ -272,14 +287,15 @@ Mouse and keyboard mapping **(call)**:
 - The viewport can be typed as numbers, so an exact region can be set, copied or returned to. Zooming and panning update
   the fields.
 - Root handles can be hidden, and are never part of an export.
-- Undo covers roots with their colors, A and the viewport **(call)**. While a field has input that was not confirmed, undo
+- Undo covers roots with their colors, A, the viewport and the coloring **(call)**. While a field has input that was not confirmed, undo
   belongs to the field.
 - Dragged and added roots are rounded to about a tenth of a screen pixel, to keep the numbers readable. Roots and A are
   limited to 1e9.
 - A **scene** (fractal, parameters, viewport, preview and final quality, coloring) can be saved to and opened from a JSON file, so good finds are kept
   **(call)**.
 - The window title shows the file name and a star for unsaved changes, which the app asks about before discarding them.
-  Moving the view is also a change.
+  Moving the view is also a change. Exiting or starting anew does not ask if a scene that was never saved differs from the
+  starting scene only in its viewport or quality.
 - Starting scene: the roots of z^3 - 1, with A = 1.
 
 ## 7. Export and stored renders

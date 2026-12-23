@@ -8,15 +8,16 @@ import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
+import lu.unreal.newtonfractals.coloring.ColorModel;
+import lu.unreal.newtonfractals.coloring.Coloring;
+import lu.unreal.newtonfractals.coloring.Setting;
 import lu.unreal.newtonfractals.engine.PreviewRequest;
-import lu.unreal.newtonfractals.engine.TileColoring;
 import lu.unreal.newtonfractals.engine.TileKernel;
 import lu.unreal.newtonfractals.engine.Viewport;
 import lu.unreal.newtonfractals.fractal.newton.NewtonFormula;
 import lu.unreal.newtonfractals.fractal.newton.NewtonFractal;
 import lu.unreal.newtonfractals.fractal.newton.NewtonParameters;
 import lu.unreal.newtonfractals.fractal.newton.Root;
-import lu.unreal.newtonfractals.fractal.newton.RootColoring;
 import lu.unreal.newtonfractals.scene.FractalScene;
 import lu.unreal.newtonfractals.scene.FrameShape;
 import lu.unreal.newtonfractals.scene.ImageSize;
@@ -55,6 +56,7 @@ final class ExplorerModel {
     private final ReadOnlyObjectWrapper<CanvasGeometry> geometry;
     private final ReadOnlyObjectWrapper<Limit> limit = new ReadOnlyObjectWrapper<>(Limit.NONE);
     private final ReadOnlyObjectWrapper<PreviewRequest> previewRequest = new ReadOnlyObjectWrapper<>();
+    private final ReadOnlyObjectWrapper<SceneColoring> sceneColoring = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyIntegerWrapper selectedRoot = new ReadOnlyIntegerWrapper(RootList.NONE);
     private final BooleanProperty handlesVisible = new SimpleBooleanProperty(true);
 
@@ -63,6 +65,7 @@ final class ExplorerModel {
     private final ReadOnlyBooleanWrapper canRedo = new ReadOnlyBooleanWrapper();
     /** The drag in progress, or null. */
     private Object gesture;
+    private final ReadOnlyBooleanWrapper gestureActive = new ReadOnlyBooleanWrapper();
     /** The field whose input is being applied, or null. */
     private Object editor;
     private long lastWheelTime;
@@ -70,9 +73,8 @@ final class ExplorerModel {
     // What the kernel was made for. Moving the viewport does not need a new one.
     private NewtonFormula formula;
     private int iterationLimit;
-    private List<Integer> colors;
+    private List<Integer> rootIds;
     private TileKernel kernel;
-    private TileColoring coloring;
 
     ExplorerModel() {
         this(SceneState.START_ROOTS);
@@ -127,14 +129,23 @@ final class ExplorerModel {
         return limit.getReadOnlyProperty();
     }
 
-    /** What the preview should show now. Changes with everything that affects the picture. */
+    /** What the preview should calculate now. Does not change with the colors. */
     ReadOnlyObjectProperty<PreviewRequest> previewRequestProperty() {
         return previewRequest.getReadOnlyProperty();
     }
 
-    /** The colors that belong to the current {@link #previewRequestProperty}. */
-    TileColoring coloring() {
-        return coloring;
+    /** How the preview should color what it calculates. Changes only if that makes a difference. */
+    ReadOnlyObjectProperty<SceneColoring> sceneColoringProperty() {
+        return sceneColoring.getReadOnlyProperty();
+    }
+
+    SceneColoring sceneColoring() {
+        return sceneColoring.get();
+    }
+
+    /** The color model and the settings of all models. */
+    Coloring coloring() {
+        return state().design().coloring();
     }
 
     /** The id of the selected root, or {@link RootList#NONE}. */
@@ -161,15 +172,29 @@ final class ExplorerModel {
 
     // Undo and redo
 
-    /** Everything until {@link #endGesture} is one step for undo. Call it when a drag begins. */
-    void beginGesture() {
-        history.finishStep();
-        gesture = new Object();
+    /**
+     * Whether a drag is in progress. It can also end without the mouse button being released, so whoever keeps a state for
+     * a drag has to give it up when this becomes false.
+     */
+    ReadOnlyBooleanProperty gestureProperty() {
+        return gestureActive.getReadOnlyProperty();
     }
 
-    void endGesture() {
-        gesture = null;
+    /** Everything until {@link #endGesture} is one step for undo. Call it when a drag begins. */
+    void beginGesture() {
+        endGesture(); // in case the end of the last one was lost
         finishStep();
+        gesture = new Object();
+        gestureActive.set(true);
+    }
+
+    /** Does nothing if there is no gesture. */
+    void endGesture() {
+        if (gesture != null) {
+            gesture = null;
+            finishStep();
+            gestureActive.set(false);
+        }
     }
 
     /**
@@ -216,7 +241,7 @@ final class ExplorerModel {
 
     /** Replaces the whole scene. This cannot be undone. */
     void load(SceneState scene) {
-        gesture = null;
+        endGesture();
         selectedRoot.set(RootList.NONE);
         history = new History<>(scene.design());
         show(scene);
@@ -289,6 +314,27 @@ final class ExplorerModel {
         }
         changeDesign(state().design().withFactor(new Factor(re, im)));
         return true;
+    }
+
+    // Colors
+
+    /** Uses another color model with the settings it had before. */
+    void setColorModel(ColorModel colorModel) {
+        changeDesign(state().design().withColoring(coloring().withModel(colorModel)));
+    }
+
+    /** @return whether the value is allowed */
+    <T> boolean setColorSetting(ColorModel colorModel, Setting<T> setting, T value) {
+        if (!setting.allows(value)) {
+            return false;
+        }
+        changeDesign(state().design().withColoring(coloring().with(colorModel, setting, value)));
+        return true;
+    }
+
+    /** Resets the settings of the color model in use. The colors of the roots stay. */
+    void resetColorSettings() {
+        changeDesign(state().design().withColoring(coloring().withDefaults(coloring().model())));
     }
 
     // Viewport
@@ -400,6 +446,10 @@ final class ExplorerModel {
         updateKernel(next);
         state.set(next);
         geometry.set(geometry().withViewport(next.design().viewport()).withAspectRatio(next.aspectRatio()));
+        SceneColoring newColoring = next.sceneColoring();
+        if (sceneColoring() == null || !newColoring.looksLike(sceneColoring())) {
+            sceneColoring.set(newColoring);
+        }
         selectRoot(selectedRoot());
         historyChanged();
         updateRequest();
@@ -413,19 +463,15 @@ final class ExplorerModel {
     private void updateKernel(SceneState next) {
         NewtonFormula newFormula = next.formula();
         int newLimit = next.shownQuality().iterationLimit();
-        List<Integer> newColors = next.design().roots().colors();
-        boolean sameColors = newColors.equals(colors);
-        if (sameColors && newLimit == iterationLimit && newFormula.equals(formula)) {
+        // The same positions can belong to other roots after opening a scene. A kernel always stands for the same roots.
+        List<Integer> newIds = next.design().roots().ids();
+        if (newIds.equals(rootIds) && newLimit == iterationLimit && newFormula.equals(formula)) {
             return;
         }
         formula = newFormula;
         iterationLimit = newLimit;
-        // Other colors come with a new kernel too, so that everything is calculated again.
         kernel = NewtonFractal.INSTANCE.createKernel(newFormula, newLimit);
-        if (!sameColors) {
-            colors = newColors;
-            coloring = new RootColoring(newColors);
-        }
+        rootIds = newIds;
     }
 
     private void updateLimit() {

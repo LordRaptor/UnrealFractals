@@ -37,6 +37,7 @@ final class PreviewPane extends Region {
     private final ExplorerModel model;
     private final LivePreview preview;
     private PreviewRequest requested;
+    private SceneColoring colored;
 
     private final ImageView picture = new ImageView();
     /** Darkens what is left and right of the frame, or above and below it. */
@@ -77,6 +78,7 @@ final class PreviewPane extends Region {
 
         model.geometryProperty().subscribe(this::requestLayout);
         model.previewRequestProperty().subscribe(this::requestLayout);
+        model.sceneColoringProperty().subscribe(this::requestLayout);
         model.selectedRootProperty().subscribe(selected -> requestLayout());
         preview.frameProperty().subscribe(this::showPicture);
 
@@ -124,10 +126,14 @@ final class PreviewPane extends Region {
         rootHandles.update(model.roots(), model.selectedRoot(), model.geometry());
         emptyHint.setVisible(model.roots().isEmpty());
         layoutInArea(emptyHint, 0, 0, getWidth(), getHeight(), 0, HPos.CENTER, VPos.CENTER);
+        if (model.sceneColoring() != colored) { // before calculating, so that the new picture has the new colors
+            colored = model.sceneColoring();
+            preview.recolor(colored);
+        }
         PreviewRequest wanted = model.previewRequestProperty().get();
         if (!wanted.equals(requested)) {
             requested = wanted;
-            preview.show(wanted, model.coloring());
+            preview.show(wanted, model.roots());
         }
     }
 

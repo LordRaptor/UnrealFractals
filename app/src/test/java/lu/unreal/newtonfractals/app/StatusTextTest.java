@@ -29,7 +29,7 @@ class StatusTextTest {
         ExplorerModel model = new ExplorerModel();
         model.setPreviewQuality(new Quality(100, requested));
         PreviewRequest request = model.previewRequestProperty().get();
-        return new PaintedFrame(request, request.viewport().grid(1, 1), 1, 1, new int[1], factor, supersampling,
+        return new PaintedFrame(request, null, request.viewport().grid(1, 1), 1, 1, new int[1], factor, supersampling,
                 Duration.ofNanos(12_300_000), isFinal);
     }
 }

@@ -3,8 +3,8 @@ package lu.unreal.newtonfractals.scene;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
+import lu.unreal.newtonfractals.coloring.Coloring;
 import lu.unreal.newtonfractals.engine.Viewport;
-import lu.unreal.newtonfractals.fractal.ColoringSettings;
 import lu.unreal.newtonfractals.fractal.Fractal;
 import lu.unreal.newtonfractals.fractal.FractalDefinition;
 import lu.unreal.newtonfractals.json.FileFormatException;
@@ -13,12 +13,14 @@ import lu.unreal.newtonfractals.json.JsonFields;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.List;
 
 /**
@@ -75,7 +77,7 @@ public final class SceneCodec {
         FrameShape shape = FrameShape.byId(frame)
                 .orElseThrow(() -> new FileFormatException("\"frame\" has the unknown value \"" + frame + "\""));
         JsonFields preview = json.object("previewQuality");
-        ColoringSettings coloring = DescriptionJson.readColoring(json.object("coloring"));
+        Coloring coloring = DescriptionJson.readColoring(json.object("coloring"), definition);
         return new FractalScene(definition, viewport, shape, DescriptionJson.readQuality(preview),
                 preview.flag("useFinalQuality"), DescriptionJson.readQuality(json.object("finalQuality")),
                 DescriptionJson.readSize(json.object("outputSize")), coloring);
@@ -86,7 +88,13 @@ public final class SceneCodec {
         Path target = file.toAbsolutePath();
         Path temporary = Files.createTempFile(target.getParent(), "scene", ".tmp");
         try {
-            Files.writeString(temporary, write(scene));
+            try (FileChannel out = FileChannel.open(temporary, StandardOpenOption.WRITE)) {
+                ByteBuffer content = StandardCharsets.UTF_8.encode(write(scene));
+                while (content.hasRemaining()) {
+                    out.write(content);
+                }
+                out.force(true); // or else a power failure after the move could leave an empty file
+            }
             try {
                 Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
             } catch (AtomicMoveNotSupportedException e) {

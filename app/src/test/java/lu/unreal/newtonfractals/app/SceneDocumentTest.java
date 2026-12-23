@@ -1,6 +1,8 @@
 package lu.unreal.newtonfractals.app;
 
 import lu.unreal.newtonfractals.app.Dialogs.UnsavedChanges;
+import lu.unreal.newtonfractals.coloring.ColorModel;
+import lu.unreal.newtonfractals.coloring.ColorSetting;
 import lu.unreal.newtonfractals.engine.Viewport;
 import lu.unreal.newtonfractals.fractal.newton.Root;
 import lu.unreal.newtonfractals.scene.FrameShape;
@@ -42,6 +44,10 @@ class SceneDocumentTest {
         model.setPreviewQuality(new Quality(222, 3));
         model.setFinalQuality(new Quality(3333, 4));
         model.setPreviewAtFinalQuality(true);
+        ColorModel byRoot = model.coloring().model();
+        ColorSetting undefined = (ColorSetting) byRoot.settings().getLast();
+        model.setColorSetting(byRoot, undefined, 0x445566);
+        model.setColorModel(model.coloring().models().get(1));
         SceneState before = model.state();
         dialogs.file = folder.resolve("mine.json");
         assertTrue(document.save());
@@ -53,6 +59,9 @@ class SceneDocumentTest {
         document.open();
         SceneState after = model.state();
         assertEquals(before.toScene(), after.toScene());
+        assertEquals(before.design().coloring(), after.design().coloring());
+        assertEquals(0x445566, model.coloring().values(byRoot).get(undefined));
+        assertEquals(before.design().roots().colors(), after.design().roots().colors());
         assertEquals("mine.json - Fractal Explorer", title());
         assertFalse(document.isModified());
         assertFalse(model.canUndoProperty().get());
@@ -110,6 +119,60 @@ class SceneDocumentTest {
         document.newScene();
         assertTrue(Files.exists(dialogs.file));
         assertEquals("Fractal Explorer", title());
+    }
+
+    @Test
+    void lookingAroundInTheStartingSceneIsNotWorthAQuestion() {
+        model.setViewport(new Viewport(1, 2, 0.5));
+        model.setPreviewQuality(new Quality(222, 3));
+        model.setFinalQuality(new Quality(3333, 4));
+        model.setPreviewAtFinalQuality(true);
+        assertTrue(document.isModified(), "it can still be saved");
+        assertTrue(document.mayLeave());
+        document.newScene();
+        assertEquals(List.of(), dialogs.calls);
+        assertEquals(Viewport.DEFAULT, model.viewport());
+    }
+
+    @Test
+    void everyOtherChangeOfTheStartingSceneIsAskedAbout() {
+        List<Runnable> changes = List.of(() -> model.moveRoot(1, 2, 2), () -> model.setRootColor(1, 0x123456),
+                () -> model.setFactor(0.9, 0), () -> model.setEpsilon(1e-5),
+                () -> model.setColorModel(model.coloring().models().get(1)),
+                () -> model.setFrameShape(FrameShape.SQUARE), () -> model.setOutputSize(new ImageSize(10, 10)));
+        for (Runnable change : changes) {
+            model.load(SceneState.startingWith(SceneState.START_ROOTS));
+            model.zoomAt(1, 1, 2);
+            dialogs.calls.clear();
+            change.run();
+            assertFalse(document.mayLeave());
+            assertEquals(List.of("unsaved Untitled"), dialogs.calls);
+        }
+    }
+
+    @Test
+    void aSceneWithAFileIsAskedAboutAfterAnyChange() {
+        dialogs.file = folder.resolve("a.json");
+        document.save();
+        assertTrue(document.mayLeave());
+        model.zoomAt(1, 1, 2);
+        assertFalse(document.mayLeave());
+        assertEquals("unsaved a.json", dialogs.calls.getLast());
+    }
+
+    /** The dialog receives the release of the mouse button, so the drag would never end. */
+    @Test
+    void aQuestionEndsADrag() {
+        List<Runnable> questions = List.of(document::open, document::saveAs, document::newScene);
+        for (Runnable question : questions) {
+            model.moveRoot(1, 1, 1);
+            model.beginGesture();
+            model.moveRoot(1, 2, 2);
+            question.run();
+            assertFalse(model.gestureProperty().get());
+            model.undo();
+            assertEquals(new Root(1, 1), model.roots().positions().getFirst());
+        }
     }
 
     @Test

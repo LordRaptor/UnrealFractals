@@ -24,6 +24,8 @@ final class NumberField extends TextField {
     private final Predicate<String> apply;
     /** The text before the user started typing. */
     private String original = "";
+    /** Whether something was typed since the last {@link #finish}, even if the text is the same again. */
+    private boolean edited;
     /** While the input is being applied, the model must not overwrite what the user is typing. */
     private boolean applying;
 
@@ -86,7 +88,8 @@ final class NumberField extends TextField {
     }
 
     private void finish() {
-        if (!getText().equals(original)) {
+        if (edited) {
+            edited = false;
             refresh();
             model.finishInput();
         }
@@ -96,6 +99,7 @@ final class NumberField extends TextField {
         if (applying) {
             return;
         }
+        edited = true;
         applying = true;
         try {
             pseudoClassStateChanged(INVALID, !model.edit(this, () -> apply.test(text)));

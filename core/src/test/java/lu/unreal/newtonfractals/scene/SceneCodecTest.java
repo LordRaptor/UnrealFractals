@@ -1,15 +1,20 @@
 package lu.unreal.newtonfractals.scene;
 
 import com.google.gson.JsonObject;
+import lu.unreal.newtonfractals.coloring.ColorModel;
+import lu.unreal.newtonfractals.coloring.Coloring;
+import lu.unreal.newtonfractals.coloring.NumberSetting;
+import lu.unreal.newtonfractals.coloring.Setting;
+import lu.unreal.newtonfractals.coloring.SettingValues;
+import lu.unreal.newtonfractals.engine.Channel;
+import lu.unreal.newtonfractals.engine.TileColoring;
 import lu.unreal.newtonfractals.engine.TileKernel;
 import lu.unreal.newtonfractals.engine.Viewport;
-import lu.unreal.newtonfractals.fractal.ColoringSettings;
 import lu.unreal.newtonfractals.fractal.Fractal;
 import lu.unreal.newtonfractals.fractal.FractalDefinition;
 import lu.unreal.newtonfractals.fractal.newton.NewtonFormula;
 import lu.unreal.newtonfractals.fractal.newton.NewtonFractal;
 import lu.unreal.newtonfractals.fractal.newton.Root;
-import lu.unreal.newtonfractals.fractal.newton.RootColoring;
 import lu.unreal.newtonfractals.json.FileFormatException;
 import lu.unreal.newtonfractals.json.JsonFields;
 import org.junit.jupiter.api.Test;
@@ -38,11 +43,15 @@ class SceneCodecTest {
     @Test
     void everyValueSurvivesExactly() throws Exception {
         List<Root> roots = List.of(new Root(0.1 + 0.2, -0.0), new Root(Double.MIN_VALUE, -1e9), new Root(1.0 / 3, 1e-300));
+        List<ColorModel> models = NewtonFractal.INSTANCE.colorModels();
+        ColorModel smooth = models.get(2);
+        Coloring coloring = change(change(Coloring.defaults(models), smooth), models.get(1))
+                .withModel(smooth).withPartColors(List.of(0, 0xFFFFFF, 0x12AB00));
         FractalScene scene = new FractalScene(
                 new FractalDefinition<>(NewtonFractal.INSTANCE, new NewtonFormula(roots, Math.PI, -1e-17, 1.23e-14)),
                 new Viewport(-0.7436438870371587, 0.13182590420531198, 1.0000000000000002e-100), FrameShape.OUTPUT_SIZE,
                 new Quality(65_535, 4), true, new Quality(1, 3), new ImageSize(7087, 4724),
-                RootColoring.toSettings(List.of(0, 0xFFFFFF, 0x12AB00)));
+                coloring);
         assertEquals(scene, codec.read(codec.write(scene)));
     }
 
@@ -112,12 +121,49 @@ class SceneCodecTest {
             "useFinalQuality": false             | "useFinalQuality": "false"  | "previewQuality.useFinalQuality"
             "width": 1920                        | "width": 1e99999999999      | "outputSize.width"
             "model": "by-root"                   | "model": []                 | "coloring.model"
+            "model": "by-root"                   | "model": "plasma"           | does not know the color model "plasma"
             "settings": {                        | "colors": {                 | "coloring.settings" is missing
+            "strength": 0.85                     | "strength": 2               | "coloring.settings.strength" must be a number from 0.0 to 1.0
+            "shadeBy": "iterations"              | "shadeBy": "size"           | "coloring.settings.shadeBy" has the unknown value "size"
+            "shadeBy": "iterations"              | "shadeBy": 1                | "coloring.settings.shadeBy"
+            "unconverged": "#000000"             | "unconverged": "black"      | not a color
+            "rootColors": [                      | "rootColors": [ "#123456",  | "coloring.settings.rootColors" has 2 colors, but 1 are needed
+            "inverted": false                    | "inverted": 0               | "coloring.otherSettings.grayscale.inverted"
             """)
     void saysWhatIsWrong(String valid, String broken, String message) {
         String text = codec.write(scene(List.of(new Root(1, 2))));
         assertTrue(text.contains(valid), text);
         assertMessage(message, text.replace(valid, broken));
+    }
+
+    /** Written by the app before there were other color models than "by-root", which had no settings but the colors. */
+    @Test
+    void opensScenesFromBeforeColorModels() throws Exception {
+        String text = """
+                {
+                  "format": "fractal-explorer-scene",
+                  "version": 1,
+                  "fractal": "newton",
+                  "parameters": {
+                    "roots": [ { "re": 1.0, "im": 0.0 }, { "re": -1.0, "im": 0.5 } ],
+                    "a": { "re": 1.0, "im": 0.0 },
+                    "epsilon": 1.0E-6
+                  },
+                  "viewport": { "centerRe": 0.0, "centerIm": 0.0, "height": 4.0 },
+                  "frame": "window",
+                  "previewQuality": { "iterationLimit": 100, "supersampling": 1, "useFinalQuality": false },
+                  "finalQuality": { "iterationLimit": 500, "supersampling": 2 },
+                  "outputSize": { "width": 1920, "height": 1080 },
+                  "coloring": {
+                    "model": "by-root",
+                    "settings": { "rootColors": [ "#52a7ff", "#ff52a0" ] }
+                  }
+                }
+                """;
+        Coloring expected = Coloring.defaults(NewtonFractal.INSTANCE.colorModels());
+        Coloring read = codec.read(text).coloring();
+        assertEquals(List.of(0x52A7FF, 0xFF52A0), read.partColors());
+        assertEquals(expected, read.withPartColors(List.of()));
     }
 
     @Test
@@ -133,7 +179,7 @@ class SceneCodecTest {
         FractalScene newton = scene(List.of());
         FractalScene spiral = new FractalScene(new FractalDefinition<>(new Spiral(), 7), newton.viewport(),
                 newton.frameShape(), newton.previewQuality(), false, newton.finalQuality(), newton.outputSize(),
-                new ColoringSettings("anything", new JsonObject()));
+                Coloring.defaults(new Spiral().colorModels()));
         assertEquals(spiral, both.read(both.write(spiral)));
     }
 
@@ -147,6 +193,17 @@ class SceneCodecTest {
         try (Stream<Path> files = Files.list(directory)) {
             assertEquals(List.of(file), files.toList(), "no temporary files are left");
         }
+    }
+
+    /** A second name for the old file still has the old content only if the file was replaced instead of overwritten. */
+    @Test
+    void neverWritesIntoAnExistingFile(@TempDir Path directory) throws Exception {
+        Path file = directory.resolve("scene.json");
+        FractalScene first = scene(List.of());
+        codec.save(first, file);
+        Path old = Files.createLink(directory.resolve("old.json"), file);
+        codec.save(scene(List.of(new Root(3, 4))), file);
+        assertEquals(first, codec.open(old));
     }
 
     @Test
@@ -165,11 +222,50 @@ class SceneCodecTest {
         assertTrue(message.contains(expected), message);
     }
 
+    /** Gives every number of a model an unusual value. */
+    private static Coloring change(Coloring coloring, ColorModel model) {
+        for (Setting<?> setting : model.settings()) {
+            if (setting instanceof NumberSetting number) {
+                coloring = coloring.with(model, number, number.min() + (number.max() - number.min()) / 3);
+            }
+        }
+        return coloring;
+    }
+
     private static FractalScene scene(List<Root> roots) {
         return new FractalScene(new FractalDefinition<>(NewtonFractal.INSTANCE, new NewtonFormula(roots, 1, 0, 1e-6)),
                 Viewport.DEFAULT, FrameShape.MATCH_WINDOW, new Quality(100, 1), false, new Quality(500, 2),
-                new ImageSize(1920, 1080), RootColoring.toSettings(roots.stream().map(root -> 0x4A8FD6).toList()));
+                new ImageSize(1920, 1080), Coloring.defaults(NewtonFractal.INSTANCE.colorModels())
+                        .withPartColors(roots.stream().map(root -> 0x4A8FD6).toList()));
     }
+
+    private static final ColorModel PLAIN = new ColorModel() {
+
+        @Override
+        public String id() {
+            return "plain";
+        }
+
+        @Override
+        public String displayName() {
+            return "Plain";
+        }
+
+        @Override
+        public List<Channel> channels() {
+            return List.of();
+        }
+
+        @Override
+        public List<Setting<?>> settings() {
+            return List.of();
+        }
+
+        @Override
+        public TileColoring createColoring(SettingValues values) {
+            throw new UnsupportedOperationException();
+        }
+    };
 
     private record Spiral() implements Fractal<Integer> {
 
@@ -198,6 +294,11 @@ class SceneCodecTest {
         @Override
         public TileKernel createKernel(Integer arms, int iterationLimit) {
             throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<ColorModel> colorModels() {
+            return List.of(PLAIN);
         }
     }
 }

@@ -4,7 +4,6 @@ import javafx.css.PseudoClass;
 import javafx.geometry.Bounds;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
-import javafx.scene.control.ColorPicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
@@ -104,7 +103,7 @@ final class RootsSection extends VBox {
 
     private final class RootRow extends HBox {
 
-        private final ColorPicker color = new ColorPicker();
+        private final ColorButton color;
         private final NumberField re;
         private final NumberField im;
         private RootEntry entry;
@@ -113,9 +112,8 @@ final class RootsSection extends VBox {
             this.entry = entry;
             int id = entry.id();
             getStyleClass().add("root-row");
-            color.setId("root-" + id + "-color");
-            color.getStyleClass().addAll("button", "root-color");
-            color.setTooltip(new Tooltip("Color of this root"));
+            color = new ColorButton("root-" + id + "-color", "Color of this root", () -> this.entry.rgb(),
+                    rgb -> model.setRootColor(id, rgb));
             re = coordinate("re", Root::re, value -> new Root(value, this.entry.position().im()));
             im = coordinate("im", Root::im, value -> new Root(this.entry.position().re(), value));
             Button delete = new Button("×");
@@ -125,7 +123,6 @@ final class RootsSection extends VBox {
             delete.setOnAction(event -> model.removeRoot(id));
             getChildren().addAll(color, re, new Label("+"), im, new Label("i"), delete);
             show(entry);
-            color.setOnAction(event -> model.setRootColor(id, RootHandles.toRgb(color.getValue())));
             // Whatever is clicked or reached with the Tab key in this row, its root is selected.
             addEventFilter(MouseEvent.MOUSE_PRESSED, event -> model.selectRoot(id));
             focusWithinProperty().subscribe((before, focused) -> {
@@ -152,7 +149,7 @@ final class RootsSection extends VBox {
 
         void show(RootEntry newEntry) {
             entry = newEntry;
-            color.setValue(RootHandles.toColor(newEntry.rgb()));
+            color.refresh();
             re.refresh();
             im.refresh();
         }

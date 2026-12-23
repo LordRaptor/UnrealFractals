@@ -38,7 +38,7 @@ abstract class WindowTest {
             view = new ExplorerView(model, dialogs);
             pane = view.previewPane();
             stage = new Stage();
-            stage.setScene(view.scene());
+            view.attachTo(stage);
             stage.show();
         });
         waitForFinalPicture();
@@ -55,7 +55,8 @@ abstract class WindowTest {
     void waitForFinalPicture() throws Exception {
         Fx.waitFor("the final picture is shown", () -> {
             PaintedFrame frame = view.preview().frameProperty().get();
-            return frame != null && frame.isFinal() && frame.request().equals(model.previewRequestProperty().get());
+            return frame != null && frame.isFinal() && frame.request().equals(model.previewRequestProperty().get())
+                    && frame.coloring() == model.sceneColoring();
         });
     }
 
@@ -98,7 +99,7 @@ abstract class WindowTest {
     void mouse(Node target, EventType<MouseEvent> type, double x, double y, int clicks, boolean shift, boolean still) {
         Point2D scene = target.localToScene(x, y);
         Event.fireEvent(target, new MouseEvent(type, scene.getX(), scene.getY(), 0, 0, MouseButton.PRIMARY, clicks, shift,
-                false, false, false, type != MouseEvent.MOUSE_RELEASED, false, false, false, false, still, pick(scene)));
+                false, false, false, type != MouseEvent.MOUSE_RELEASED && type != MouseEvent.MOUSE_MOVED, false, false, false, false, still, pick(scene)));
     }
 
     void click(double x, double y, int clicks) {

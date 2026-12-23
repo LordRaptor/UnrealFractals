@@ -13,7 +13,7 @@ Each task ends with a passing build, tests for what it added, and its status upd
 | 3 | Render engine | 1 | Done |
 | 4 | Explorer: preview and navigation | 2, 3 | Done |
 | 5 | Explorer: roots, A and sidebar | 4 | Done |
-| 6 | Coloring | 4 | Not started |
+| 6 | Coloring | 4 | Done |
 | 7 | Stored, resumable renders | 2, 3 | Not started |
 | 8 | Image export | 6, 7 | Not started |
 | 9 | Export in the app | 5, 8 | Not started |
@@ -54,9 +54,10 @@ undo and redo; saving and opening scenes.
 **Scope:** the color model registry and selector, settings controls generated from each model's description, the By root,
 Classic Periodic and Classic Smooth models, and recoloring from channels in memory.
 **Shared with task 5:** root colors appear in the root list and in scene files. Whichever task finishes second connects
-them. Task 5 is done: every root in the app has its own color, `RootColoring` takes the colors as
-input, and scenes store them as the settings of the model `by-root` in a generic `ColoringSettings`. What is left is to
-let the registry choose the model, and to recolor without calculating: a changed color still calculates everything again.
+them. Done: the app gives the colors of the root list to every model that has a `PartColorsSetting`.
+**For tasks 7 and 8:** `Coloring` holds the chosen model and the settings of all models. `DescriptionJson` writes and reads
+it, for `coloring.json` as well as for scenes. `coloring.withModel(m).createColoring()` gives the `TileColoring` of any
+model, so one render can be exported with several.
 **Done when:** changing a color setting updates the preview without recalculating, and a new model can be added as
 one registered class.
 

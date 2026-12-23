@@ -1,7 +1,7 @@
 package lu.unreal.newtonfractals.scene;
 
+import lu.unreal.newtonfractals.coloring.Coloring;
 import lu.unreal.newtonfractals.engine.Viewport;
-import lu.unreal.newtonfractals.fractal.ColoringSettings;
 import lu.unreal.newtonfractals.fractal.FractalDefinition;
 
 import java.util.Objects;
@@ -14,7 +14,7 @@ import java.util.Objects;
  */
 public record FractalScene(FractalDefinition<?> definition, Viewport viewport, FrameShape frameShape,
                            Quality previewQuality, boolean previewAtFinalQuality, Quality finalQuality,
-                           ImageSize outputSize, ColoringSettings coloring) {
+                           ImageSize outputSize, Coloring coloring) {
 
     /** Limits for a viewport. Far beyond anything worth seeing, but they keep every calculation in range. */
     public static final double MIN_VIEWPORT_HEIGHT = 1e-100;

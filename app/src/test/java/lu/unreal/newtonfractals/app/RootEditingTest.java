@@ -5,11 +5,16 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ColorPicker;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextField;
 import javafx.scene.image.PixelReader;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.paint.Color;
+import javafx.stage.Stage;
+import javafx.stage.Window;
+import javafx.stage.WindowEvent;
 import lu.unreal.newtonfractals.engine.Viewport;
 import lu.unreal.newtonfractals.fractal.newton.Root;
 import org.junit.jupiter.api.Test;
@@ -17,6 +22,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -234,6 +241,119 @@ class RootEditingTest extends WindowTest {
                 model.undo();
             }
             assertFalse(model.canUndoProperty().get());
+        });
+    }
+
+    /** As when another window takes the focus during a drag. */
+    @Test
+    void aDragWhoseReleaseWasLostEndsWithTheNextMove() throws Exception {
+        Fx.run(() -> {
+            layout();
+            FactorPad pad = find("#factor-pad", FactorPad.class);
+            Node thumb = find("#by-root-strength-slider", SettingSlider.class).lookup(".thumb");
+            List<Runnable> lostDrags = List.of(
+                    () -> dragWithoutRelease(pane, x(1), y(1), false),
+                    () -> dragWithoutRelease(pane, 200, 150, false),
+                    () -> dragWithoutRelease(pane, 200, 150, true),
+                    () -> dragWithoutRelease(pad, 50, 50, false),
+                    () -> dragWithoutRelease(thumb, 5, 5, false));
+            for (Runnable lostDrag : lostDrags) {
+                SceneState before = model.state();
+                lostDrag.run();
+                assertTrue(model.gestureProperty().get());
+                mouse(pane, MouseEvent.MOUSE_MOVED, 300, 100, 0, false, false);
+                assertFalse(model.gestureProperty().get());
+                assertFalse(pane.lookup(".zoom-target").isVisible());
+                SceneState after = model.state();
+                mouse(pane, MouseEvent.MOUSE_DRAGGED, 320, 130, 1, false, false);
+                mouse(pad, MouseEvent.MOUSE_DRAGGED, 30, 30, 1, false, false);
+                assertEquals(after, model.state(), "nothing is dragged any more");
+                model.undo();
+                assertEquals(before, model.state());
+                assertFalse(model.canUndoProperty().get());
+            }
+        });
+    }
+
+    private void dragWithoutRelease(Node target, double x, double y, boolean shift) {
+        mouse(target, MouseEvent.MOUSE_PRESSED, x, y, 1, shift, true);
+        mouse(target, MouseEvent.MOUSE_DRAGGED, x - 30, y + 20, 1, shift, false);
+    }
+
+    @Test
+    void typingTheOldValueAgainLeavesNothingToUndo() throws Exception {
+        Fx.run(() -> {
+            NumberField field = field("root-1-re");
+            field.requestFocus();
+            field.setText("1.75");
+            field.setText("1");
+            pane.requestFocus();
+            assertFalse(model.canUndoProperty().get());
+        });
+    }
+
+    @Test
+    void closingTheWindowAsksAboutChanges() throws Exception {
+        Fx.run(() -> {
+            model.moveRoot(1, 2, 2);
+            stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST));
+            assertEquals(List.of("unsaved Untitled"), dialogs.calls);
+            assertTrue(stage.isShowing());
+            dialogs.answer = Dialogs.UnsavedChanges.DISCARD;
+            stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST));
+            assertFalse(stage.isShowing());
+        });
+    }
+
+    /** With the title bar of the window for custom colors, which has shown its color in the button until then. */
+    @Test
+    void closingTheCustomColorWindowRestoresTheButton() throws Exception {
+        for (String id : List.of("root-1-color", "by-root-unconverged")) {
+            ColorButton button = Fx.call(() -> find("#" + id, ColorButton.class));
+            Color before = Fx.call(button::getValue);
+            Stage custom = openCustomColors(button);
+            Fx.run(() -> {
+                webField(custom).setText("#123456");
+                webField(custom).fireEvent(new ActionEvent());
+                assertEquals(Color.web("#123456"), button.getValue());
+                custom.fireEvent(new WindowEvent(custom, WindowEvent.WINDOW_CLOSE_REQUEST));
+                assertFalse(custom.isShowing());
+            });
+            Fx.waitFor("the button shows the color in use", () -> button.getValue().equals(before));
+            Fx.run(button::hide);
+            assertFalse(Fx.call(() -> model.canUndoProperty().get()));
+
+            Stage again = openCustomColors(button);
+            Fx.run(() -> {
+                webField(again).setText("#123456");
+                webField(again).fireEvent(new ActionEvent());
+                again.getScene().getRoot().lookupAll(".button").stream().map(Button.class::cast)
+                        .filter(Button::isDefaultButton).findFirst().orElseThrow().fire();
+            });
+            Fx.run(() -> {
+                assertEquals(Color.web("#123456"), button.getValue(), "a chosen color stays");
+                assertTrue(model.canUndoProperty().get());
+                model.undo();
+                assertEquals(before, button.getValue());
+                button.hide();
+            });
+        }
+    }
+
+    private static TextField webField(Stage custom) {
+        custom.getScene().getRoot().applyCss();
+        return custom.getScene().getRoot().lookupAll(".text-input").stream().filter(TextField.class::isInstance)
+                .map(TextField.class::cast).filter(field -> field.getText().startsWith("#")).findFirst().orElseThrow();
+    }
+
+    private Stage openCustomColors(ColorButton button) throws Exception {
+        return Fx.call(() -> {
+            button.show();
+            Hyperlink link = Window.getWindows().stream().map(window -> window.getScene().getRoot().lookup(".hyperlink"))
+                    .filter(Objects::nonNull).map(Hyperlink.class::cast).findFirst().orElseThrow();
+            link.fire();
+            return Window.getWindows().stream().filter(window -> window instanceof Stage && window != stage)
+                    .map(Stage.class::cast).findFirst().orElseThrow();
         });
     }
 
