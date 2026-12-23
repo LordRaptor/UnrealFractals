@@ -56,7 +56,7 @@ Base package stays `lu.unreal.newtonfractals` **(call)**, with `engine`, `storag
 | Guava, commons-math3 | used in a few places | removed |
 
 If a plugin turns out not to work with this Gradle version, the builder may replace it or configure the task by hand.
-The Gradle wrapper files are currently git-ignored and must be committed, so that a fresh clone builds. Add a README.
+The Gradle wrapper files are tracked, so that a fresh clone builds.
 
 **Continuous integration:** GitHub Actions runs on every push to `master` and every pull request. It does a full build on
 Windows, the platform the app is used on, and builds `core` on Linux as a portability check. Benchmarks do not run
@@ -323,9 +323,6 @@ about 134 million samples, or 2.0 GB before compression at 15 bytes each. The ol
 `Complex`, `ComplexMath`, the polynomial classes and `NewtonsMethod` are prototypes. The kernel replaces
 `NewtonsMethod` and `NewtonPixel`. Keep only what display and tests need, and fix it there: polynomial formatting
 currently drops a constant term of 1, prints `z0` for a root at 0, and writes `+-`. `RealPolynomial` can be removed.
-
-The working tree has an uncommitted rename in `NewtonsMethod.java` (`findRoot` to `calculate`). It is the user's; ask
-before committing or discarding it.
 
 ## 10. Left to the builder
 

@@ -11,7 +11,7 @@ Work in progress. So far there is a build, some math prototypes and an empty win
 
 ## Building
 
-Requires JDK 25. Gradle is downloaded by the wrapper. On Windows, use `gradlew.bat` in place of `./gradlew`.
+Requires JDK 25. Gradle is downloaded by the wrapper. The commands work as written in PowerShell; in cmd, use `gradlew.bat`.
 
 | Command | Does |
 |---|---|
