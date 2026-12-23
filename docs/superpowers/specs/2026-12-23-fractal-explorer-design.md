@@ -83,7 +83,7 @@ Changing a color setting re-runs only the coloring step, in both preview and exp
 Sketch, with exact names left to the builder:
 
     interface TileKernel {
-        void compute(TileRegion region, TileData out, Cancellation cancel);
+        boolean compute(TileRegion region, TileData out, Cancellation cancel);
     }
 
 Virtual calls happen per tile. The pixel loop is entirely inside the fractal's code. Kernels are immutable and shared
@@ -152,9 +152,9 @@ The same viewport and fractal parameters are rendered with two separate sets of 
 While panning and zooming, the previous image is moved or scaled as a placeholder. Preview channels stay in memory, so
 recoloring needs no recalculation.
 
-Targets **(call)**, for degree 8 or lower, A = 1, 1200x800, the default viewport and default preview quality on the user's machine: at least 30
-updates per second while dragging, and full resolution within 500 ms of pausing. These are unmeasured. Roadmap task 2 measures
-them before GUI work depends on them.
+Targets **(call)**, for degree 8 or lower, A = 1, 1200x800, the default viewport and default preview quality on the
+user's machine: at least 30 updates per second while dragging, and full resolution within 500 ms of pausing. The
+calculation alone meets both; see [the results](../../benchmarks/newton-kernel.md).
 
 ## 5. Newton fractal
 
@@ -170,15 +170,12 @@ A = 1, real A and complex A, chosen once when the kernel is built.
 ### Evaluation
 Work directly from the roots, on local `double` variables, with flat arrays for the root coordinates:
 
-    p = 1, dp = 0
-    for each root:  u = z - r_k;  dp = dp * u + p;  p = p * u
+    s = sum over all roots of 1 / (z - r_k)
+    p / p' = 1 / s
 
-This gives p and p' together, needs no expanded coefficients, and has no division until the final p / p'. The expanded
-polynomial is only for display.
-
-Benchmark it against (a) the sum form `1 / sum(1 / (z - r_k))` and (b) Horner on expanded coefficients. Keep the
-fastest one that passes the accuracy tests. Also measure whether specialised loops for low degrees pay off. The Java
-Vector API is out of scope while it is an incubator module.
+This needs no expanded coefficients, which are only for display. It was chosen by measurement over building p and p' as a
+product and over Horner; see [the results](../../benchmarks/newton-kernel.md). Special loops for low degrees did not pay
+off. The Java Vector API is out of scope while it is an incubator module.
 
 Inner-loop rules: no allocation, no `pow`/`exp`/`log`/trigonometry, no square root for comparisons (compare squared
 magnitudes), no interface calls.
@@ -188,9 +185,8 @@ magnitudes), no interface calls.
   is guaranteed to lie within degree * |p/p'| of z. Default epsilon is 1e-6, as in the old project.
 - **Not converged:** the iteration limit is reached. Defaults are in section 4; the maximum is 65,535.
 - **Undefined:** p' = 0 while p != 0, or z itself stops being finite. This must never be reported as converged.
-- **Overflow is not "undefined":** with many roots, p, p' or |p'|^2 can overflow while z is still ordinary (at degree 64,
-  |p'|^2 overflows from about |z| = 250). The kernel must avoid this or fall back to a form that does not overflow,
-  such as the sum form, without slowing the normal path. All evaluation methods must agree on such points.
+- **Extreme values are not "undefined":** where the squares in the sum overflow or underflow although z is ordinary, the
+  kernel switches to a slower form that is scaled to stay in range.
 
 The nearest root is looked up once, after converging. The iteration count is the number of steps actually applied.
 
