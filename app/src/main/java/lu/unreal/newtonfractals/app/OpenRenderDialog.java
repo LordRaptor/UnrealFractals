@@ -158,7 +158,7 @@ final class OpenRenderDialog {
         }
         boolean usable = entry.render() != null;
         name.setText(entry.name());
-        details.setText(StoredRenders.describe(entry));
+        details.setText(renders.describe(entry));
         ColorChoice before = colors.getValue();
         colors.getItems().setAll(usable ? StoredRenders.colorChoices(entry, model.state()) : List.of());
         colors.getSelectionModel().select(colors.getItems().contains(before) ? before

@@ -50,32 +50,32 @@ final class WindowPicture {
             ((TextField) view.scene().lookup("#height")).setText("abc");
         });
         save(new File(directory, "eight-roots.png"), model -> {
-            addFiveRoots(model);
-            model.setFactor(0.8, 0.45);
-            model.selectRoot(6);
-        }, (model, view) -> view.previewPane().rootHandles().setHovered(2));
+            NewtonModel newton = addFiveRoots(model);
+            newton.setFactor(0.8, 0.45);
+            newton.selectRoot(6);
+        }, (model, view) -> ((NewtonControls) view.controls()).handles().setHovered(2));
         for (ColorModel colorModel : NewtonFractal.INSTANCE.colorModels()) {
             BiConsumer<ExplorerModel, ExplorerView> scrollDown =
                     (model, view) -> ((ScrollPane) view.scene().lookup("#sections")).setVvalue(1);
             save(new File(directory, "colors-" + colorModel.id() + "-start.png"),
                     model -> model.setColorModel(colorModel), scrollDown);
             save(new File(directory, "colors-" + colorModel.id() + "-eight-roots.png"), model -> {
-                addFiveRoots(model);
-                model.setFactor(0.8, 0.45);
+                addFiveRoots(model).setFactor(0.8, 0.45);
                 model.setColorModel(colorModel);
                 model.handlesVisibleProperty().set(false);
             }, scrollDown);
         }
         save(new File(directory, "no-roots.png"), model -> {
             for (int id = 1; id <= 3; id++) {
-                model.removeRoot(id);
+                new NewtonModel(model).removeRoot(id);
             }
         }, (model, view) -> { });
         save(new File(directory, "sixty-four-roots.png"), model -> {
-            while (model.addRootInView()) {
-                model.selectRoot(RootList.NONE);
+            NewtonModel newton = new NewtonModel(model);
+            while (newton.addRootInView()) {
+                newton.selectRoot(RootList.NONE);
             }
-            model.selectRoot(40);
+            newton.selectRoot(40);
         }, (model, view) -> ((ScrollPane) view.scene().lookup("#sections")).setVvalue(1));
         saveColorPopup(new File(directory, "color-popup.png"), 0x2A9D8F);
         saveColorPopup(new File(directory, "color-popup-palette.png"), 0xFF8000);
@@ -90,7 +90,7 @@ final class WindowPicture {
             Stage created = new Stage();
             created.setScene(view.scene());
             created.show();
-            model.setRootColor(1, rgb);
+            new NewtonModel(model).setRootColor(1, rgb);
             return created;
         });
         waitForPicture(model, view);
@@ -149,7 +149,7 @@ final class WindowPicture {
         Fx.run(() -> {
             model.setOutputSize(new ImageSize(600, 400));
             view.exports().start(new ExportModel.Request(new RenderFolders.Choice(renders, "eight-roots", "", null),
-                    model.state().renderSettings(OptionalInt.of(300)), model.state().coloringWithRoots()));
+                    model.state().renderSettings(OptionalInt.of(300)), model.state().coloringWithParts()));
         });
         Fx.waitFor("the image is finished", () -> !view.exports().isBusy());
         write(new File(directory, "job-finished.png"), stage.getScene());
@@ -178,11 +178,13 @@ final class WindowPicture {
                 .filter(root -> id.equals(root.getId())).findFirst().orElseThrow();
     }
 
-    private static void addFiveRoots(ExplorerModel model) {
+    private static NewtonModel addFiveRoots(ExplorerModel model) {
+        NewtonModel newton = new NewtonModel(model);
         double[] positions = {1.9, 0.4, 0.3, 1.2, -1.2, 0.9, -0.4, -0.5, 0.9, -1.1};
         for (int i = 0; i < positions.length; i += 2) {
-            model.addRoot(new Root(positions[i], positions[i + 1]));
+            newton.addRoot(new Root(positions[i], positions[i + 1]));
         }
+        return newton;
     }
 
     private static void save(File file, Consumer<ExplorerModel> prepare, BiConsumer<ExplorerModel, ExplorerView> decorate)

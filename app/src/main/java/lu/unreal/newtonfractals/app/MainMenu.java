@@ -8,6 +8,8 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.input.KeyCombination;
 
+import java.util.List;
+
 /** The menu bar. JavaFX also runs the keyboard shortcuts of its items. */
 final class MainMenu extends MenuBar {
 
@@ -16,7 +18,8 @@ final class MainMenu extends MenuBar {
                    Runnable exit) {
     }
 
-    MainMenu(ExplorerModel model, SceneDocument document, Actions actions) {
+    /** @param ofFractal items for editing that only this kind of fractal has */
+    MainMenu(ExplorerModel model, SceneDocument document, List<MenuItem> ofFractal, Actions actions) {
         Menu file = new Menu("File", null,
                 item("New", "Ctrl+N", document::newScene),
                 item("Open...", "Ctrl+O", document::open),
@@ -29,11 +32,11 @@ final class MainMenu extends MenuBar {
                 item("Exit", null, actions.exit()));
         Menu edit = new Menu("Edit", null,
                 enabledIf(model.canUndoProperty(), item("Undo", "Ctrl+Z", actions.undo())),
-                enabledIf(model.canRedoProperty(), item("Redo", "Ctrl+Y", actions.redo())),
-                new SeparatorMenuItem(),
-                item("Add root", null, model::addRootInView),
-                enabledIf(model.selectedRootProperty().map(id -> id.intValue() != RootList.NONE),
-                        item("Delete root", "Delete", () -> model.removeRoot(model.selectedRoot()))));
+                enabledIf(model.canRedoProperty(), item("Redo", "Ctrl+Y", actions.redo())));
+        if (!ofFractal.isEmpty()) {
+            edit.getItems().add(new SeparatorMenuItem());
+            edit.getItems().addAll(ofFractal);
+        }
         CheckMenuItem handles = new CheckMenuItem("Show handles");
         handles.selectedProperty().bindBidirectional(model.handlesVisibleProperty());
         Menu view = new Menu("View", null, item("Reset view", "Home", model::resetViewport), handles);
@@ -41,7 +44,8 @@ final class MainMenu extends MenuBar {
         getMenus().addAll(file, edit, view, help);
     }
 
-    private static MenuItem item(String text, String shortcut, Runnable action) {
+    /** @param shortcut null if there is none */
+    static MenuItem item(String text, String shortcut, Runnable action) {
         MenuItem item = new MenuItem(text);
         if (shortcut != null) {
             item.setAccelerator(KeyCombination.valueOf(shortcut));
@@ -50,7 +54,7 @@ final class MainMenu extends MenuBar {
         return item;
     }
 
-    private static MenuItem enabledIf(ObservableValue<Boolean> condition, MenuItem item) {
+    static MenuItem enabledIf(ObservableValue<Boolean> condition, MenuItem item) {
         item.disableProperty().bind(condition.map(enabled -> !enabled));
         return item;
     }

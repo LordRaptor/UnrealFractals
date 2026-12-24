@@ -33,6 +33,7 @@ class LivePreviewTest {
 
     private final BlockingQueue<Runnable> uiActions = new LinkedBlockingQueue<>();
     private final ExplorerModel model = new ExplorerModel();
+    private final NewtonModel newton = new NewtonModel(model);
     private LivePreview preview;
     private final List<HeldUpColoring> heldUp = new ArrayList<>();
 
@@ -120,8 +121,8 @@ class LivePreviewTest {
     void everyPictureUsesTheColorsOfItsOwnRoots() throws InterruptedException {
         create(model.sceneColoring());
         show();
-        model.removeRoot(1);
-        model.removeRoot(2);
+        newton.removeRoot(1);
+        newton.removeRoot(2);
         preview.recolor(model.sceneColoring());
         show();
         PaintedFrame shown = waitForFinalPicture();
@@ -140,7 +141,7 @@ class LivePreviewTest {
         PreviewFrame values = preview.calculatedFrame();
         for (ColorModel colorModel : model.coloring().models()) {
             model.setColorModel(colorModel);
-            model.setRootColor(1, model.roots().colors().getFirst() ^ 0x3F0000);
+            newton.setRootColor(1, newton.roots().colors().getFirst() ^ 0x3F0000);
             preview.recolor(model.sceneColoring());
             PaintedFrame recolored = waitForColoring(model.sceneColoring());
             assertSame(values, preview.calculatedFrame());

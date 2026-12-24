@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ExplorerModelTest {
 
     private final ExplorerModel model = new ExplorerModel();
+    private final NewtonModel newton = new NewtonModel(model);
 
     @Test
     void zoomingKeepsThePointUnderThePointer() {
@@ -136,51 +137,51 @@ class ExplorerModelTest {
 
     @Test
     void rootsCanBeAddedMovedAndRemoved() {
-        assertTrue(model.addRoot(new Root(2, 1)));
-        int added = model.selectedRoot();
+        assertTrue(newton.addRoot(new Root(2, 1)));
+        int added = newton.selectedRoot();
         assertEquals(new Root(2, 1), position(added));
-        assertTrue(model.moveRoot(added, 3, -1));
+        assertTrue(newton.moveRoot(added, 3, -1));
         assertEquals(new Root(3, -1), position(added));
         PreviewRequest before = model.previewRequestProperty().get();
-        model.removeRoot(added);
+        newton.removeRoot(added);
         assertNotSame(before.kernel(), model.previewRequestProperty().get().kernel());
-        assertEquals(RootList.NONE, model.selectedRoot());
-        assertEquals(SceneState.START_ROOTS, model.roots().positions());
-        assertFalse(model.moveRoot(added, 0, 0));
-        model.removeRoot(added);
-        assertEquals(3, model.roots().entries().size());
+        assertEquals(RootList.NONE, newton.selectedRoot());
+        assertEquals(NewtonContent.START_ROOTS, newton.roots().positions());
+        assertFalse(newton.moveRoot(added, 0, 0));
+        newton.removeRoot(added);
+        assertEquals(3, newton.roots().entries().size());
     }
 
     @Test
     void thereAreAtMostSixtyFourRoots() {
         for (int i = 3; i < 64; i++) {
-            assertTrue(model.addRootInView());
+            assertTrue(newton.addRootInView());
         }
-        assertEquals(1, model.roots().highestMultiplicity(), "new roots do not cover others");
+        assertEquals(1, newton.roots().highestMultiplicity(), "new roots do not cover others");
         assertEquals(Limit.NONE, model.limitProperty().get());
-        assertFalse(model.addRootInView());
-        assertFalse(model.addRoot(new Root(0, 0)));
-        assertEquals(Limit.ROOTS, model.limitProperty().get());
-        assertEquals(64, model.roots().entries().size());
-        model.removeRoot(1);
+        assertFalse(newton.addRootInView());
+        assertFalse(newton.addRoot(new Root(0, 0)));
+        assertEquals(NewtonModel.TOO_MANY_ROOTS, model.limitProperty().get());
+        assertEquals(64, newton.roots().entries().size());
+        newton.removeRoot(1);
         assertEquals(Limit.NONE, model.limitProperty().get());
     }
 
     @Test
     void randomRootsAreSpreadOverTheFrameInOneStep() {
         model.setFrameShape(FrameShape.SQUARE);
-        assertTrue(model.addRandomRoots(20, new Random(1)));
-        assertEquals(23, model.roots().entries().size());
-        assertEquals(23, Set.copyOf(model.roots().colors()).size());
-        List<Root> added = model.roots().positions().subList(3, 23);
+        assertTrue(newton.addRandomRoots(20, new Random(1)));
+        assertEquals(23, newton.roots().entries().size());
+        assertEquals(23, Set.copyOf(newton.roots().colors()).size());
+        List<Root> added = newton.roots().positions().subList(3, 23);
         Rectangle2D frame = model.geometry().frame();
         for (Root root : added) {
             assertTrue(frame.contains(model.geometry().x(root.re()), model.geometry().y(root.im())), root.toString());
         }
         for (int i = 0; i < 23; i++) {
             for (int j = 0; j < i; j++) {
-                Root a = model.roots().positions().get(i);
-                Root b = model.roots().positions().get(j);
+                Root a = newton.roots().positions().get(i);
+                Root b = newton.roots().positions().get(j);
                 double distance = Math.hypot(a.re() - b.re(), a.im() - b.im()) / model.geometry().unitsPerPixel();
                 assertTrue(distance > 39, i + " and " + j + " are " + distance + " pixels apart");
             }
@@ -190,35 +191,35 @@ class ExplorerModelTest {
             assertTrue(added.stream().anyMatch(root -> (root.re() > 0) == (q < 2) && (root.im() > 0) == (q % 2 == 0)));
         }
         model.undo();
-        assertEquals(SceneState.START_ROOTS, model.roots().positions());
+        assertEquals(NewtonContent.START_ROOTS, newton.roots().positions());
         assertFalse(model.canUndoProperty().get());
     }
 
     @Test
     void randomRootsStopAtTheLimit() {
-        assertTrue(model.addRandomRoots(64, new Random(1)));
-        assertEquals(64, model.roots().entries().size());
-        assertEquals(Limit.ROOTS, model.limitProperty().get());
-        assertFalse(model.addRandomRoots(1, new Random(1)));
+        assertTrue(newton.addRandomRoots(64, new Random(1)));
+        assertEquals(64, newton.roots().entries().size());
+        assertEquals(NewtonModel.TOO_MANY_ROOTS, model.limitProperty().get());
+        assertFalse(newton.addRandomRoots(1, new Random(1)));
     }
 
     /** The view is too small for the usual distance between so many. */
     @Test
     void randomRootsFitIntoASmallView() {
         model.setCanvas(60, 60, 1);
-        assertTrue(model.addRandomRoots(30, new Random(1)));
-        assertEquals(33, model.roots().entries().size());
+        assertTrue(newton.addRandomRoots(30, new Random(1)));
+        assertEquals(33, newton.roots().entries().size());
     }
 
     @Test
     void valuesOutOfRangeAreRefused() {
-        assertFalse(model.addRoot(new Root(2e9, 0)));
-        assertFalse(model.moveRoot(1, 0, -2e9));
-        assertFalse(model.setFactor(0, 1e10));
+        assertFalse(newton.addRoot(new Root(2e9, 0)));
+        assertFalse(newton.moveRoot(1, 0, -2e9));
+        assertFalse(newton.setFactor(0, 1e10));
         assertEquals(Limit.RANGE, model.limitProperty().get());
-        assertFalse(model.setEpsilon(0));
-        assertFalse(model.setEpsilon(2));
-        assertEquals(SceneState.startingWith(SceneState.START_ROOTS), model.state());
+        assertFalse(newton.setEpsilon(0));
+        assertFalse(newton.setEpsilon(2));
+        assertEquals(SceneState.startingWith(NewtonContent.START), model.state());
         model.finishInput();
         assertEquals(Limit.NONE, model.limitProperty().get());
     }
@@ -226,21 +227,21 @@ class ExplorerModelTest {
     @Test
     void worksWithoutRoots() {
         for (int id = 1; id <= 3; id++) {
-            model.removeRoot(id);
+            newton.removeRoot(id);
         }
-        assertTrue(model.roots().isEmpty());
-        assertTrue(model.addRootInView());
-        assertEquals(new Root(0, 0), model.roots().positions().getFirst());
+        assertTrue(newton.roots().isEmpty());
+        assertTrue(newton.addRootInView());
+        assertEquals(new Root(0, 0), newton.roots().positions().getFirst());
     }
 
     @Test
     void undoCoversRootsColorsFactorAndViewport() {
         SceneState start = model.state();
-        model.moveRoot(1, 5, 5);
-        model.setRootColor(2, 0x123456);
-        model.setFactor(0.5, 0.5);
+        newton.moveRoot(1, 5, 5);
+        newton.setRootColor(2, 0x123456);
+        newton.setFactor(0.5, 0.5);
         model.setViewport(new Viewport(1, 1, 1));
-        model.removeRoot(3);
+        newton.removeRoot(3);
         SceneState end = model.state();
         PreviewRequest lastRequest = model.previewRequestProperty().get();
         for (int i = 0; i < 5; i++) {
@@ -260,26 +261,40 @@ class ExplorerModelTest {
 
     @Test
     void undoKeepsSettingsItDoesNotCover() {
-        model.moveRoot(1, 5, 5);
-        model.setEpsilon(1e-3);
+        newton.moveRoot(1, 5, 5);
+        model.setFinalQuality(new Quality(700, 3));
         model.setPreviewAtFinalQuality(true);
         model.undo();
-        assertEquals(1e-3, model.state().epsilon());
+        assertEquals(new Quality(700, 3), model.state().finalQuality());
         assertTrue(model.state().previewAtFinalQuality());
-        assertEquals(SceneState.START_ROOTS, model.roots().positions());
+        assertEquals(NewtonContent.START_ROOTS, newton.roots().positions());
+    }
+
+    @Test
+    void undoCoversEpsilon() {
+        PreviewRequest before = model.previewRequestProperty().get();
+        assertTrue(newton.setEpsilon(1e-3));
+        PreviewRequest changed = model.previewRequestProperty().get();
+        assertNotSame(before.kernel(), changed.kernel());
+        model.undo();
+        assertEquals(1e-6, newton.epsilon());
+        assertEquals(SceneState.startingWith(NewtonContent.START), model.state());
+        assertFalse(model.canUndoProperty().get());
+        model.redo();
+        assertEquals(1e-3, newton.epsilon());
     }
 
     @Test
     void aGestureIsOneStepAndCannotBeUndoneHalfway() {
         model.beginGesture();
-        model.moveRoot(1, 2, 2);
+        newton.moveRoot(1, 2, 2);
         model.undo();
         assertEquals(new Root(2, 2), position(1));
-        model.moveRoot(1, 3, 3);
+        newton.moveRoot(1, 3, 3);
         model.zoomAt(1, 1, 2);
         model.endGesture();
         assertEquals(new Root(3, 3), position(1));
-        model.moveRoot(1, 4, 4);
+        newton.moveRoot(1, 4, 4);
         model.undo();
         assertEquals(new Root(3, 3), position(1));
         model.undo();
@@ -291,11 +306,11 @@ class ExplorerModelTest {
     @Test
     void openingASceneEndsAGesture() {
         model.beginGesture();
-        model.moveRoot(1, 2, 2);
-        model.load(SceneState.startingWith(SceneState.START_ROOTS));
+        newton.moveRoot(1, 2, 2);
+        model.load(SceneState.startingWith(NewtonContent.START));
         assertFalse(model.gestureProperty().get());
-        model.moveRoot(1, 3, 3);
-        model.moveRoot(1, 4, 4);
+        newton.moveRoot(1, 3, 3);
+        newton.moveRoot(1, 4, 4);
         model.undo();
         assertEquals(new Root(3, 3), position(1));
     }
@@ -304,9 +319,9 @@ class ExplorerModelTest {
     @Test
     void aNewGestureEndsTheOneBefore() {
         model.beginGesture();
-        model.moveRoot(1, 2, 2);
+        newton.moveRoot(1, 2, 2);
         model.beginGesture();
-        model.moveRoot(1, 3, 3);
+        newton.moveRoot(1, 3, 3);
         model.endGesture();
         model.undo();
         assertEquals(new Root(2, 2), position(1));
@@ -317,7 +332,7 @@ class ExplorerModelTest {
     @Test
     void turningTheWheelWithoutAPauseIsOneStep() {
         long[] now = {0};
-        ExplorerModel model = new ExplorerModel(SceneState.START_ROOTS, () -> now[0]);
+        ExplorerModel model = new ExplorerModel(FractalModules.OF_THE_APP, NewtonContent.START, () -> now[0]);
         long pause = ExplorerModel.WHEEL_PAUSE.toNanos();
         for (int i = 0; i < 5; i++) {
             now[0] += pause; // each is short enough, but not their sum
@@ -334,9 +349,9 @@ class ExplorerModelTest {
 
     @Test
     void undoingAnAddedRootAlsoEndsItsSelection() {
-        model.addRoot(new Root(2, 1));
+        newton.addRoot(new Root(2, 1));
         model.undo();
-        assertEquals(RootList.NONE, model.selectedRoot());
+        assertEquals(RootList.NONE, newton.selectedRoot());
     }
 
     @Test
@@ -366,7 +381,7 @@ class ExplorerModelTest {
     void changingColorsDoesNotCalculateAnything() {
         PreviewRequest before = model.previewRequestProperty().get();
         SceneColoring first = model.sceneColoring();
-        model.setRootColor(1, 0x123456);
+        newton.setRootColor(1, 0x123456);
         SceneColoring second = model.sceneColoring();
         assertNotSame(first, second);
         model.setColorModel(smooth());
@@ -381,11 +396,11 @@ class ExplorerModelTest {
     @Test
     void movingARootOrTheViewDoesNotChangeTheColors() {
         SceneColoring before = model.sceneColoring();
-        model.moveRoot(1, 2, 2);
+        newton.moveRoot(1, 2, 2);
         model.zoomAt(1, 1, 2);
         model.setColorSetting(smooth(), brightness(), brightness().defaultValue());
         assertSame(before, model.sceneColoring());
-        model.addRoot(new Root(0, 0));
+        newton.addRoot(new Root(0, 0));
         assertNotSame(before, model.sceneColoring());
     }
 
@@ -408,11 +423,11 @@ class ExplorerModelTest {
 
     @Test
     void resettingTheSettingsKeepsTheModelAndTheColorsOfTheRoots() {
-        model.setRootColor(1, 0x123456);
+        newton.setRootColor(1, 0x123456);
         model.setColorSetting(model.coloring().model(), unconverged(), 0xFFFFFF);
         model.resetColorSettings();
         assertEquals(0, model.coloring().values().get(unconverged()));
-        assertEquals(0x123456, model.roots().find(1).orElseThrow().rgb());
+        assertEquals(0x123456, newton.roots().find(1).orElseThrow().rgb());
     }
 
     /** Roots are found by their identity, since their order in an older picture can be another one. */
@@ -420,15 +435,15 @@ class ExplorerModelTest {
     void anOlderPictureGetsTheNewColorsOfItsOwnRoots() {
         model.setColorSetting(model.coloring().model(), strength(), 0.0);
         PictureSource calculated = model.state().pictureSource();
-        model.setRootColor(1, 0x111111);
-        model.removeRoot(1);
-        model.setRootColor(3, 0x333333);
-        model.addRoot(new Root(5, 5));
+        newton.setRootColor(1, 0x111111);
+        newton.removeRoot(1);
+        newton.setRootColor(3, 0x333333);
+        newton.addRoot(new Root(5, 5));
         TileData data = new TileData(model.coloring().model().channels(), 3, 1);
         System.arraycopy(new byte[]{0, 1, 2}, 0, data.bytes(NewtonKernel.ROOT), 0, 3);
         int[] argb = new int[3];
         model.sceneColoring().forPicture(calculated).color(data, argb);
-        List<Integer> original = calculated.roots().colors();
+        List<Integer> original = calculated.parts().stream().<Integer>map(ColoredPart::rgb).toList();
         assertEquals(0xFF000000 | original.get(0), argb[0], "a root that is gone keeps its color");
         assertEquals(0xFF000000 | original.get(1), argb[1]);
         assertEquals(0xFF333333, argb[2]);
@@ -440,7 +455,7 @@ class ExplorerModelTest {
         ChoiceSetting source = (ChoiceSetting) setting(smooth(), "colorsFrom");
         assertTrue(model.setColorSetting(smooth(), source, source.options().getLast()));
         PreviewRequest request = model.previewRequestProperty().get();
-        model.setRootColor(1, 0x123456);
+        newton.setRootColor(1, 0x123456);
         assertEquals(request, model.previewRequestProperty().get());
         TileData data = new TileData(smooth().channels(), 1, 1);
         data.floats(NewtonKernel.MAX_ABS)[0] = (float) Math.PI; // the brightest ring
@@ -452,13 +467,13 @@ class ExplorerModelTest {
     /** The number of iterations that is normal depends on A, so a late picture needs the A that it was calculated with. */
     @Test
     void anOlderPictureIsColoredForItsOwnFormula() {
-        model.setFactor(0.5, 0);
+        newton.setFactor(0.5, 0);
         PictureSource calculated = model.state().pictureSource();
         TileData data = new TileData(model.coloring().model().channels(), 1, 1);
         data.shorts(NewtonKernel.ITERATIONS)[0] = 25;
         int[] expected = new int[1];
         model.sceneColoring().forPicture(calculated).color(data, expected);
-        model.setFactor(1, 0);
+        newton.setFactor(1, 0);
         int[] argb = new int[1];
         model.sceneColoring().forPicture(calculated).color(data, argb);
         assertEquals(expected[0], argb[0]);
@@ -469,9 +484,9 @@ class ExplorerModelTest {
     /** Opening a scene gives new identities to roots that may be at the same places as before. */
     @Test
     void aKernelAlwaysStandsForTheSameRoots() {
-        model.removeRoot(1);
+        newton.removeRoot(1);
         PreviewRequest before = model.previewRequestProperty().get();
-        SceneState scene = SceneState.startingWith(model.roots().positions());
+        SceneState scene = SceneState.startingWith(NewtonContent.of(newton.roots().positions()));
         model.load(scene);
         assertNotSame(before.kernel(), model.previewRequestProperty().get().kernel());
     }
@@ -498,6 +513,6 @@ class ExplorerModelTest {
     }
 
     private Root position(int id) {
-        return model.roots().find(id).orElseThrow().position();
+        return newton.roots().find(id).orElseThrow().position();
     }
 }

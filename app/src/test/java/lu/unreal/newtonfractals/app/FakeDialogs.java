@@ -39,8 +39,8 @@ final class FakeDialogs implements Dialogs {
     }
 
     @Override
-    public void showControls() {
-        calls.add("controls");
+    public void showControls(List<FractalControls.InputHelp> ofFractal) {
+        calls.add("controls " + ofFractal);
     }
 
     @Override

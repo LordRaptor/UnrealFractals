@@ -28,14 +28,14 @@ class StoredRendersTest {
     @TempDir
     Path base;
     private final StoredRenders renders =
-            new StoredRenders(new Background(Runnable::run, Runnable::run), List.of(NewtonFractal.INSTANCE));
+            new StoredRenders(new Background(Runnable::run, Runnable::run), FractalModules.OF_THE_APP);
 
     private Path create(String name, int age, int rootColor) throws Exception {
         ExplorerModel model = new ExplorerModel();
         model.setOutputSize(new ImageSize(600, 400));
-        model.setRootColor(1, rootColor);
+        new NewtonModel(model).setRootColor(1, rootColor);
         StoredRender render = StoredRender.create(base.resolve(name), model.state().renderSettings(OptionalInt.of(300)),
-                model.state().coloringWithRoots());
+                model.state().coloringWithParts());
         Files.setLastModifiedTime(render.directory().resolve("render.json"), FileTime.fromMillis(1_000_000_000L - age * 10_000L));
         return render.directory();
     }
@@ -74,7 +74,7 @@ class StoredRendersTest {
         Entry broken = renders.entries().stream().filter(entry -> entry.name().equals("broken")).findFirst().orElseThrow();
         assertNull(broken.render());
         assertEquals("Cannot be used", broken.state());
-        assertTrue(StoredRenders.describe(broken).contains("damaged"), StoredRenders.describe(broken));
+        assertTrue(renders.describe(broken).contains("damaged"), renders.describe(broken));
         Entry colorless = renders.entries().stream().filter(entry -> entry != broken).findFirst().orElseThrow();
         assertEquals("0% calculated", colorless.state());
         assertTrue(colorless.problem().contains("default colors"));
@@ -89,7 +89,7 @@ class StoredRendersTest {
         assertTrue(lock.setWritable(true)); // or it could not be deleted
         Entry entry = renders.entries().getFirst();
         assertFalse(entry.writable());
-        assertTrue(StoredRenders.describe(entry).contains("write-protected"));
+        assertTrue(renders.describe(entry).contains("write-protected"));
         renders.search(base);
         assertTrue(renders.entries().getFirst().writable());
     }
@@ -98,7 +98,7 @@ class StoredRendersTest {
     void anOlderSearchIsForgotten() throws Exception {
         create("a", 1, 0);
         ManualUi ui = new ManualUi();
-        StoredRenders slow = new StoredRenders(new Background(Runnable::run, ui), List.of(NewtonFractal.INSTANCE));
+        StoredRenders slow = new StoredRenders(new Background(Runnable::run, ui), FractalModules.OF_THE_APP);
         slow.search(base);
         slow.search(base.resolve("missing"));
         ui.runUntil("the search has ended", () -> slow.messageProperty().get().startsWith("There are no"));
@@ -109,7 +109,7 @@ class StoredRendersTest {
     void describesTheRender() throws Exception {
         create("a", 1, 0);
         renders.search(base);
-        String text = StoredRenders.describe(renders.entries().getFirst());
+        String text = renders.describe(renders.entries().getFirst());
         for (String part : List.of("0 of 6 tiles", "600 × 400 pixels", "5.1 × 3.4 cm at 300 DPI", "500 iterations", "3 roots",
                 "A = 1", "height 4", "No image yet")) {
             assertTrue(text.contains(part), part + " in " + text);
@@ -122,7 +122,7 @@ class StoredRendersTest {
         renders.search(base);
         Entry entry = renders.entries().getFirst();
         ExplorerModel explorer = new ExplorerModel();
-        explorer.setRootColor(1, 0xABCDEF);
+        new NewtonModel(explorer).setRootColor(1, 0xABCDEF);
         explorer.setColorModel(explorer.coloring().models().get(1));
         List<ColorChoice> choices = StoredRenders.colorChoices(entry, explorer.state());
         assertEquals(List.of("As saved: By root", "As in the explorer: Classic Periodic", "Classic Periodic",
@@ -130,7 +130,7 @@ class StoredRendersTest {
         assertEquals(0x123456, choices.getFirst().coloring().partColors().getFirst());
         assertEquals(0xABCDEF, choices.get(1).coloring().partColors().getFirst());
 
-        explorer.addRoot(new Root(2, 2)); // now the colors of its roots do not fit
+        new NewtonModel(explorer).addRoot(new Root(2, 2)); // now the colors of its roots do not fit
         Coloring adapted = StoredRenders.colorChoices(entry, explorer.state()).get(1).coloring();
         assertEquals(entry.coloring().partColors(), adapted.partColors());
         assertNotEquals(entry.coloring().model(), adapted.model());

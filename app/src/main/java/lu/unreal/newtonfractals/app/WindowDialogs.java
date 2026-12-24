@@ -9,10 +9,13 @@ import javafx.scene.layout.Region;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
+import lu.unreal.newtonfractals.app.FractalControls.InputHelp;
 
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -85,25 +88,23 @@ final class WindowDialogs implements Dialogs {
     }
 
     @Override
-    public void showControls() {
-        String[] controls = {
-                "Add a root", "Double-click an empty place",
-                "Move a root", "Drag its handle",
-                "Delete the selected root", "Delete",
-                "Zoom at the pointer", "Mouse wheel",
-                "Zoom to a rectangle", "Shift + drag",
-                "Move the view", "Drag an empty place",
-                "Reset the view", "Home",
-                "Undo, redo", "Ctrl+Z, Ctrl+Y",
-                "New, open, save a scene", "Ctrl+N, Ctrl+O, Ctrl+S",
-                "Export an image", "Ctrl+E",
-                "Open a stored render", "Ctrl+Shift+O"};
+    public void showControls(List<InputHelp> ofFractal) {
+        List<InputHelp> controls = new ArrayList<>(ofFractal);
+        controls.addAll(List.of(
+                new InputHelp("Zoom at the pointer", "Mouse wheel"),
+                new InputHelp("Zoom to a rectangle", "Shift + drag"),
+                new InputHelp("Move the view", "Drag an empty place"),
+                new InputHelp("Reset the view", "Home"),
+                new InputHelp("Undo, redo", "Ctrl+Z, Ctrl+Y"),
+                new InputHelp("New, open, save a scene", "Ctrl+N, Ctrl+O, Ctrl+S"),
+                new InputHelp("Export an image", "Ctrl+E"),
+                new InputHelp("Open a stored render", "Ctrl+Shift+O")));
         GridPane table = new GridPane();
         table.getStyleClass().add("controls-table");
-        for (int i = 0; i < controls.length; i += 2) {
-            Label input = new Label(controls[i + 1]);
+        for (InputHelp line : controls) {
+            Label input = new Label(line.input());
             input.getStyleClass().add("input");
-            table.addRow(i / 2, new Label(controls[i]), input);
+            table.addRow(table.getRowCount(), new Label(line.action()), input);
         }
         Alert alert = createAlert(Alert.AlertType.INFORMATION, "Mouse and keyboard", "", ButtonType.CLOSE);
         alert.setGraphic(null);

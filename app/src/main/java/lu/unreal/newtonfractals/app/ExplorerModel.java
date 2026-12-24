@@ -8,17 +8,13 @@ import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
-import javafx.geometry.Rectangle2D;
 import lu.unreal.newtonfractals.coloring.ColorModel;
 import lu.unreal.newtonfractals.coloring.Coloring;
 import lu.unreal.newtonfractals.coloring.Setting;
 import lu.unreal.newtonfractals.engine.PreviewRequest;
 import lu.unreal.newtonfractals.engine.TileKernel;
 import lu.unreal.newtonfractals.engine.Viewport;
-import lu.unreal.newtonfractals.fractal.newton.NewtonFormula;
-import lu.unreal.newtonfractals.fractal.newton.NewtonFractal;
-import lu.unreal.newtonfractals.fractal.newton.NewtonParameters;
-import lu.unreal.newtonfractals.fractal.newton.Root;
+import lu.unreal.newtonfractals.fractal.FractalDefinition;
 import lu.unreal.newtonfractals.scene.FractalScene;
 import lu.unreal.newtonfractals.scene.FrameShape;
 import lu.unreal.newtonfractals.scene.ImageSize;
@@ -28,7 +24,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
-import java.util.random.RandomGenerator;
 
 /**
  * Everything the user can change, and the rules for changing it. The views show these properties and call these methods;
@@ -36,6 +31,9 @@ import java.util.random.RandomGenerator;
  *
  * <p>The scene is one immutable {@link SceneState}. Changes to its {@link Design} can be undone. By default each is a step
  * of its own; see {@link #beginGesture} and {@link #edit} for changes that belong together.
+ *
+ * <p>Nothing here knows a certain fractal. What is special about one is in its {@link FractalModule}, which changes the
+ * scene with {@link #changeContent}.
  *
  * <p>Needs no window. Use it on one thread only, which is the JavaFX thread in the app.
  */
@@ -45,23 +43,27 @@ final class ExplorerModel {
     static final Duration WHEEL_PAUSE = Duration.ofMillis(700);
     private static final Object WHEEL = "wheel";
 
-    /** Distance between a new root and the others, on the canvas. */
-    private static final double FREE_SPACE = 40;
-    /** After this many random places without enough distance to the others, there is probably no space. */
-    private static final int MAX_TRIES = 200;
+    /**
+     * Why something could not be changed as asked, or is shown less precisely than it should be.
+     *
+     * @param message for the user
+     */
+    record Limit(String message) {
 
-    /** Why something could not be changed as asked, or is shown less precisely than it should be. */
-    enum Limit {
-        NONE, PRECISION, RANGE, ROOTS
+        static final Limit NONE = new Limit("");
+        static final Limit PRECISION =
+                new Limit("Zoom limit reached: neighbouring pixels are too close for the precision of the numbers");
+        static final Limit RANGE = new Limit("That is outside the range that can be used");
     }
 
+    private final FractalModules modules;
     private final LongSupplier nanoTime;
     private final ReadOnlyObjectWrapper<SceneState> state;
     private final ReadOnlyObjectWrapper<CanvasGeometry> geometry;
     private final ReadOnlyObjectWrapper<Limit> limit = new ReadOnlyObjectWrapper<>(Limit.NONE);
     private final ReadOnlyObjectWrapper<PreviewRequest> previewRequest = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyObjectWrapper<SceneColoring> sceneColoring = new ReadOnlyObjectWrapper<>();
-    private final ReadOnlyIntegerWrapper selectedRoot = new ReadOnlyIntegerWrapper(RootList.NONE);
+    private final ReadOnlyIntegerWrapper selectedPart = new ReadOnlyIntegerWrapper(ColoredPart.NONE);
     private final BooleanProperty handlesVisible = new SimpleBooleanProperty(true);
     private boolean exportFrameShown;
 
@@ -76,27 +78,29 @@ final class ExplorerModel {
     private long lastWheelTime;
 
     // What the kernel was made for. Moving the viewport does not need a new one.
-    private NewtonFormula formula;
+    private FractalDefinition<?> definition;
     private int iterationLimit;
-    private List<Integer> rootIds;
+    private List<Integer> partIds;
     private TileKernel kernel;
 
     ExplorerModel() {
-        this(SceneState.START_ROOTS);
+        this(FractalModules.OF_THE_APP, FractalModules.OF_THE_APP.start(), System::nanoTime);
     }
 
-    ExplorerModel(List<Root> roots) {
-        this(roots, System::nanoTime);
-    }
-
-    ExplorerModel(List<Root> roots, LongSupplier nanoTime) {
+    /** @param content what to start with, of one of the modules */
+    ExplorerModel(FractalModules modules, FractalContent content, LongSupplier nanoTime) {
+        this.modules = modules;
         this.nanoTime = nanoTime;
-        SceneState start = SceneState.startingWith(roots);
+        SceneState start = SceneState.startingWith(content);
         state = new ReadOnlyObjectWrapper<>(start);
         geometry = new ReadOnlyObjectWrapper<>(
                 new CanvasGeometry(start.design().viewport(), start.aspectRatio(), 1200, 800, 1));
         history = new History<>(start.design());
         show(start);
+    }
+
+    FractalModules modules() {
+        return modules;
     }
 
     // What the views show
@@ -109,12 +113,9 @@ final class ExplorerModel {
         return state.get();
     }
 
-    RootList roots() {
-        return state().design().roots();
-    }
-
-    Factor factor() {
-        return state().design().factor();
+    /** The fractal with its parameters. Only its module knows more about it. */
+    FractalContent content() {
+        return state().design().content();
     }
 
     /** The viewport together with its place on the screen. */
@@ -128,6 +129,11 @@ final class ExplorerModel {
 
     Viewport viewport() {
         return state().design().viewport();
+    }
+
+    /** What this fractal looks like from the start, which is also what a zoom of 1 stands for. */
+    Viewport startViewport() {
+        return state().definition().fractal().startViewport();
     }
 
     ReadOnlyObjectProperty<Limit> limitProperty() {
@@ -153,16 +159,16 @@ final class ExplorerModel {
         return state().design().coloring();
     }
 
-    /** The id of the selected root, or {@link RootList#NONE}. */
-    ReadOnlyIntegerProperty selectedRootProperty() {
-        return selectedRoot.getReadOnlyProperty();
+    /** The id of the selected part of the content, or {@link ColoredPart#NONE}. Not part of the scene. */
+    ReadOnlyIntegerProperty selectedPartProperty() {
+        return selectedPart.getReadOnlyProperty();
     }
 
-    int selectedRoot() {
-        return selectedRoot.get();
+    int selectedPart() {
+        return selectedPart.get();
     }
 
-    /** Whether the roots are marked in the preview. Not part of the scene. */
+    /** Whether the handles are shown in the preview. Not part of the scene. */
     BooleanProperty handlesVisibleProperty() {
         return handlesVisible;
     }
@@ -247,113 +253,21 @@ final class ExplorerModel {
     /** Replaces the whole scene. This cannot be undone. */
     void load(SceneState scene) {
         endGesture();
-        selectedRoot.set(RootList.NONE);
+        selectedPart.set(ColoredPart.NONE);
         history = new History<>(scene.design());
         show(scene);
     }
 
-    // Roots and A
+    // The fractal
 
-    void selectRoot(int id) {
-        selectedRoot.set(roots().find(id).isPresent() ? id : RootList.NONE);
+    /** For the module of the fractal, whose rules it has to follow. */
+    void changeContent(FractalContent content) {
+        changeDesign(state().design().withContent(content));
     }
 
-    /**
-     * Adds and selects a root.
-     *
-     * @return whether that was possible; the {@link #limitProperty} says why not
-     */
-    boolean addRoot(Root position) {
-        if (roots().isFull()) {
-            return refuse(Limit.ROOTS);
-        }
-        if (!NewtonFormula.isAllowed(position.re(), position.im())) {
-            return refuse(Limit.RANGE);
-        }
-        changeDesign(state().design().withRoots(roots().add(position)));
-        selectRoot(roots().entries().getLast().id());
-        return true;
-    }
-
-    /** Adds a root in the middle of the view, or near it if there are others. */
-    boolean addRootInView() {
-        CanvasGeometry now = geometry();
-        double x = now.width() / 2;
-        double y = now.height() / 2;
-        for (int i = 1; i < 1000 && !isFree(x, y, roots()); i++) { // along a spiral
-            double distance = 0.5 * FREE_SPACE * Math.sqrt(i);
-            x = now.width() / 2 + distance * Math.cos(i * 2.4);
-            y = now.height() / 2 + distance * Math.sin(i * 2.4);
-        }
-        return addRoot(now.point(x, y));
-    }
-
-    /**
-     * Adds roots at random places in the frame, not close to others as long as there is space. This is one step for undo.
-     *
-     * @return whether any could be added; the {@link #limitProperty} says why not all
-     */
-    boolean addRandomRoots(int count, RandomGenerator random) {
-        Rectangle2D frame = geometry().frame();
-        RootList longer = roots();
-        for (int i = 0; i < count && !longer.isFull(); i++) {
-            Root position = randomPosition(frame, random);
-            for (int tries = 1; tries < MAX_TRIES && !isFree(position, longer); tries++) {
-                position = randomPosition(frame, random);
-            }
-            if (!NewtonFormula.isAllowed(position.re(), position.im())) {
-                return refuse(Limit.RANGE);
-            }
-            longer = longer.add(position);
-        }
-        int added = longer.entries().size() - roots().entries().size();
-        changeDesign(state().design().withRoots(longer));
-        if (added < count) {
-            refuse(Limit.ROOTS);
-        }
-        return added > 0;
-    }
-
-    private Root randomPosition(Rectangle2D frame, RandomGenerator random) {
-        return geometry().point(frame.getMinX() + random.nextDouble() * frame.getWidth(),
-                frame.getMinY() + random.nextDouble() * frame.getHeight());
-    }
-
-    private boolean isFree(Root position, RootList others) {
-        return isFree(geometry().x(position.re()), geometry().y(position.im()), others);
-    }
-
-    private boolean isFree(double x, double y, RootList others) {
-        return others.positions().stream()
-                .allMatch(root -> Math.hypot(geometry().x(root.re()) - x, geometry().y(root.im()) - y) >= FREE_SPACE);
-    }
-
-    boolean moveRoot(int id, double re, double im) {
-        if (roots().find(id).isEmpty()) {
-            return false;
-        }
-        if (!NewtonFormula.isAllowed(re, im)) {
-            return refuse(Limit.RANGE);
-        }
-        changeDesign(state().design().withRoots(roots().change(id, entry -> entry.withPosition(new Root(re, im)))));
-        return true;
-    }
-
-    /** @param rgb 0xRRGGBB */
-    void setRootColor(int id, int rgb) {
-        changeDesign(state().design().withRoots(roots().change(id, entry -> entry.withColor(rgb))));
-    }
-
-    void removeRoot(int id) {
-        changeDesign(state().design().withRoots(roots().remove(id)));
-    }
-
-    boolean setFactor(double re, double im) {
-        if (!NewtonFormula.isAllowed(re, im)) {
-            return refuse(Limit.RANGE);
-        }
-        changeDesign(state().design().withFactor(new Factor(re, im)));
-        return true;
+    /** @param id of a part of the content; selects nothing if there is no such part */
+    void selectPart(int id) {
+        selectedPart.set(content().parts().stream().anyMatch(part -> part.id() == id) ? id : ColoredPart.NONE);
     }
 
     // Colors
@@ -372,7 +286,7 @@ final class ExplorerModel {
         return true;
     }
 
-    /** Resets the settings of the color model in use. The colors of the roots stay. */
+    /** Resets the settings of the color model in use. The colors of the parts stay. */
     void resetColorSettings() {
         changeDesign(state().design().withColoring(coloring().withDefaults(coloring().model())));
     }
@@ -409,7 +323,7 @@ final class ExplorerModel {
     }
 
     void resetViewport() {
-        setViewport(Viewport.DEFAULT);
+        setViewport(startViewport());
     }
 
     /**
@@ -460,14 +374,6 @@ final class ExplorerModel {
         show(state().withFrameShape(shape));
     }
 
-    boolean setEpsilon(double epsilon) {
-        if (!(epsilon >= NewtonParameters.MIN_EPSILON && epsilon <= NewtonParameters.MAX_EPSILON)) {
-            return false;
-        }
-        show(state().withEpsilon(epsilon));
-        return true;
-    }
-
     void setPreviewQuality(Quality quality) {
         show(state().withPreviewQuality(quality));
     }
@@ -484,7 +390,8 @@ final class ExplorerModel {
         show(state().withOutputSize(size));
     }
 
-    private boolean refuse(Limit reason) {
+    /** Tells the user why a change was not made, until the next one. Returns false. */
+    boolean refuse(Limit reason) {
         limit.set(reason);
         return false;
     }
@@ -503,10 +410,10 @@ final class ExplorerModel {
         state.set(next);
         geometry.set(geometry().withViewport(next.design().viewport()).withAspectRatio(shownAspectRatio(next)));
         SceneColoring newColoring = next.sceneColoring();
-        if (sceneColoring() == null || !newColoring.looksLike(sceneColoring())) {
+        if (!newColoring.equals(sceneColoring())) {
             sceneColoring.set(newColoring);
         }
-        selectRoot(selectedRoot());
+        selectPart(selectedPart()); // it may be gone
         historyChanged();
         updateRequest();
     }
@@ -517,17 +424,17 @@ final class ExplorerModel {
     }
 
     private void updateKernel(SceneState next) {
-        NewtonFormula newFormula = next.formula();
+        FractalDefinition<?> newDefinition = next.definition();
         int newLimit = next.shownQuality().iterationLimit();
-        // The same positions can belong to other roots after opening a scene. A kernel always stands for the same roots.
-        List<Integer> newIds = next.design().roots().ids();
-        if (newIds.equals(rootIds) && newLimit == iterationLimit && newFormula.equals(formula)) {
+        // The same parameters can belong to other parts after opening a scene. A kernel always stands for the same parts.
+        List<Integer> newIds = next.design().content().parts().stream().<Integer>map(ColoredPart::id).toList();
+        if (newIds.equals(partIds) && newLimit == iterationLimit && newDefinition.equals(definition)) {
             return;
         }
-        formula = newFormula;
+        definition = newDefinition;
         iterationLimit = newLimit;
-        kernel = NewtonFractal.INSTANCE.createKernel(newFormula, newLimit);
-        rootIds = newIds;
+        kernel = newDefinition.createKernel(newLimit);
+        partIds = newIds;
     }
 
     private void updateLimit() {

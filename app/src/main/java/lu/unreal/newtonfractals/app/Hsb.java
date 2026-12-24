@@ -13,12 +13,12 @@ import javafx.scene.paint.Color;
 record Hsb(double hue, double saturation, double brightness) {
 
     static Hsb of(int rgb) {
-        Color color = RootHandles.toColor(rgb);
+        Color color = ColorCodes.toColor(rgb);
         return new Hsb(color.getHue() % 360, color.getSaturation(), color.getBrightness());
     }
 
     int rgb() {
-        return RootHandles.toRgb(Color.hsb(hue, saturation, brightness));
+        return ColorCodes.toRgb(Color.hsb(hue, saturation, brightness));
     }
 
     /** The place of another color, which keeps what that color leaves open. */

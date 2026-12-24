@@ -40,11 +40,11 @@ class RootEditingTest extends WindowTest {
     }
 
     private Root position(int id) {
-        return model.roots().find(id).orElseThrow().position();
+        return newton.roots().find(id).orElseThrow().position();
     }
 
     private int count() {
-        return model.roots().entries().size();
+        return newton.roots().entries().size();
     }
 
     private void assertPosition(double re, double im, Root actual) {
@@ -61,7 +61,7 @@ class RootEditingTest extends WindowTest {
             assertEquals(3, count());
             click(200, 150, 2);
             assertEquals(4, count());
-            assertEquals(4, model.selectedRoot());
+            assertEquals(4, newton.selectedRoot());
             assertPosition(re, im, position(4));
             assertEquals(Viewport.DEFAULT, model.viewport());
             press(pane, KeyCode.Z, true, false);
@@ -74,11 +74,11 @@ class RootEditingTest extends WindowTest {
         Fx.run(() -> {
             doubleClick(x(1), y(1));
             assertEquals(3, count());
-            assertEquals(1, model.selectedRoot());
+            assertEquals(1, newton.selectedRoot());
             doubleClick(200, 150);
             assertEquals(4, count());
             click(300, 100, 1);
-            assertEquals(RootList.NONE, model.selectedRoot());
+            assertEquals(RootList.NONE, newton.selectedRoot());
         });
     }
 
@@ -99,7 +99,7 @@ class RootEditingTest extends WindowTest {
             assertEquals(Viewport.DEFAULT, model.viewport());
             assertEquals(Numbers.exact(position(1).re()), text("#root-1-re"));
             layout();
-            Node handle = pane.rootHandles().getChildren().getFirst();
+            Node handle = handles().getChildren().getFirst();
             assertEquals(x + 60, handle.getLayoutX(), 1);
             assertEquals(y - 50, handle.getLayoutY(), 1);
 
@@ -118,7 +118,7 @@ class RootEditingTest extends WindowTest {
     @Test
     void rootsAtTheSamePositionCanBeSeparated() throws Exception {
         Fx.run(() -> {
-            model.moveRoot(2, 1, 0);
+            newton.moveRoot(2, 1, 0);
             layout();
             assertTrue(text("#attraction-hint").contains("2-fold"));
             drag(pane, x(1), y(1), x(1) + 50, y(1) + 50);
@@ -142,7 +142,7 @@ class RootEditingTest extends WindowTest {
             assertSame(pane, view.scene().getFocusOwner());
             press(view.scene().getFocusOwner(), KeyCode.DELETE);
             assertEquals(2, count());
-            assertTrue(model.roots().find(2).isEmpty());
+            assertTrue(newton.roots().find(2).isEmpty());
             assertNull(view.scene().lookup("#root-2-re"));
         });
     }
@@ -155,13 +155,13 @@ class RootEditingTest extends WindowTest {
             assertTrue(has(row, "selected"));
             assertFalse(has(field("root-1-re").getParent(), "selected"));
             mouse(field("root-1-re"), MouseEvent.MOUSE_PRESSED, 3, 3, 1, false, true);
-            assertEquals(1, model.selectedRoot());
+            assertEquals(1, newton.selectedRoot());
             layout();
-            assertTrue(has(pane.rootHandles().getChildren().getFirst(), "selected"));
+            assertTrue(has(handles().getChildren().getFirst(), "selected"));
             find("#root-1-delete", Button.class).fire();
             assertEquals(2, count());
             chooseColor("#root-2-color", "#123456");
-            assertEquals(0x123456, model.roots().find(2).orElseThrow().rgb());
+            assertEquals(0x123456, newton.roots().find(2).orElseThrow().rgb());
         });
     }
 
@@ -243,13 +243,13 @@ class RootEditingTest extends WindowTest {
             double middle = pad.getWidth() / 2;
             double axis = pad.getHeight() / 2;
             drag(pad, middle, axis, middle + 30, axis - 20, middle - 30, axis - 30);
-            assertEquals(new Factor(0.5, 0.5), model.factor());
+            assertEquals(new Factor(0.5, 0.5), newton.factor());
             assertEquals("0.5", text("#factor-im"));
             drag(pad, middle, axis, middle + 60, axis + 2);
-            assertEquals(new Factor(2, 0), model.factor());
+            assertEquals(new Factor(2, 0), newton.factor());
             assertTrue(text("#attraction-hint").contains("do not attract"));
             find("#reset-factor", Button.class).fire();
-            assertEquals(Factor.ONE, model.factor());
+            assertEquals(Factor.ONE, newton.factor());
             for (int i = 0; i < 3; i++) {
                 model.undo();
             }
@@ -308,7 +308,7 @@ class RootEditingTest extends WindowTest {
     @Test
     void closingTheWindowAsksAboutChanges() throws Exception {
         Fx.run(() -> {
-            model.moveRoot(1, 2, 2);
+            newton.moveRoot(1, 2, 2);
             stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST));
             assertEquals(List.of("unsaved Untitled"), dialogs.calls);
             assertTrue(stage.isShowing());
@@ -322,7 +322,7 @@ class RootEditingTest extends WindowTest {
     @Test
     void homeAndDeleteBelongToAFieldWithTheFocus() throws Exception {
         Fx.run(() -> {
-            model.selectRoot(1);
+            newton.selectRoot(1);
             model.setViewport(new Viewport(1, 1, 1));
             NumberField field = field("factor-re");
             field.requestFocus();
@@ -361,7 +361,7 @@ class RootEditingTest extends WindowTest {
     void hiddenHandlesCannotBeDragged() throws Exception {
         Fx.run(() -> {
             find("#show-handles", CheckBox.class).setSelected(false);
-            assertFalse(pane.rootHandles().isVisible());
+            assertFalse(handles().isVisible());
             drag(pane, x(1), y(1), x(1) + 50, y(1));
             assertEquals(new Root(1, 0), position(1));
             assertFalse(model.viewport().equals(Viewport.DEFAULT));
@@ -371,7 +371,7 @@ class RootEditingTest extends WindowTest {
     @Test
     void aMessageTellsThatThereAreTooManyRoots() throws Exception {
         Fx.run(() -> {
-            while (!model.roots().isFull()) {
+            while (!newton.roots().isFull()) {
                 find("#add-root", Button.class).fire();
             }
             layout();
@@ -393,7 +393,7 @@ class RootEditingTest extends WindowTest {
             layout();
             assertFalse(find("#empty-hint", Node.class).isVisible());
             for (int id = 1; id <= 3; id++) {
-                model.removeRoot(id);
+                newton.removeRoot(id);
             }
         });
         waitForFinalPicture();
@@ -414,14 +414,14 @@ class RootEditingTest extends WindowTest {
     @Test
     void thePolynomialFollowsTheRoots() throws Exception {
         Fx.waitFor("the polynomial is shown", () -> text("#polynomial").equals("z³ − 1"));
-        Fx.run(() -> model.removeRoot(1));
+        Fx.run(() -> newton.removeRoot(1));
         Fx.waitFor("the polynomial is updated", () -> text("#polynomial").equals("z² + z + 1"));
     }
 
     @Test
     void shortcutsSaveAndOpenScenes(@TempDir Path folder) throws Exception {
         Fx.run(() -> {
-            model.moveRoot(1, 2, 2);
+            newton.moveRoot(1, 2, 2);
             dialogs.file = folder.resolve("a.json");
             press(pane, KeyCode.S, true, false);
             assertTrue(Files.exists(dialogs.file));
@@ -438,7 +438,7 @@ class RootEditingTest extends WindowTest {
     @Test
     void handlesAreDrawnInTheColorOfTheirRootInsideAWhiteRing() throws Exception {
         Fx.run(() -> {
-            model.setRootColor(1, 0x204060);
+            newton.setRootColor(1, 0x204060);
             layout();
             PixelReader shown = pane.snapshot(null, null).getPixelReader();
             int x = (int) x(1);
@@ -446,7 +446,7 @@ class RootEditingTest extends WindowTest {
             assertEquals(Color.web("#204060"), shown.getColor(x, y));
             assertTrue(shown.getColor(x + 6, y).getBrightness() > 0.9);
             Color without = shown.getColor(x + 12, y);
-            model.selectRoot(1);
+            newton.selectRoot(1);
             layout();
             Color with = pane.snapshot(null, null).getPixelReader().getColor(x + 12, y);
             assertTrue(with.getSaturation() < 0.2 && without.getSaturation() > 0.3, without + " -> " + with);

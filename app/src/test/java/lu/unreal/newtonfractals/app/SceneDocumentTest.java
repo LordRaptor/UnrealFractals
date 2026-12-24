@@ -24,6 +24,7 @@ class SceneDocumentTest {
     @TempDir
     Path folder;
     private final ExplorerModel model = new ExplorerModel();
+    private final NewtonModel newton = new NewtonModel(model);
     private final FakeDialogs dialogs = new FakeDialogs();
     private final SceneDocument document = new SceneDocument(model, dialogs, UserSettings.temporary(Path.of("renders")));
 
@@ -33,11 +34,11 @@ class SceneDocumentTest {
 
     @Test
     void aSavedSceneOpensExactlyAsItWas() {
-        model.removeRoot(2);
-        model.addRoot(new Root(0.1 + 0.2, -1.0 / 3));
-        model.setRootColor(1, 0x00FF7F);
-        model.setFactor(0.9, -0.1);
-        model.setEpsilon(1e-7);
+        newton.removeRoot(2);
+        newton.addRoot(new Root(0.1 + 0.2, -1.0 / 3));
+        newton.setRootColor(1, 0x00FF7F);
+        newton.setFactor(0.9, -0.1);
+        newton.setEpsilon(1e-7);
         model.setViewport(new Viewport(0.1, 0.2, 0.3));
         model.setFrameShape(FrameShape.OUTPUT_SIZE);
         model.setOutputSize(new ImageSize(1000, 700));
@@ -53,7 +54,7 @@ class SceneDocumentTest {
         assertTrue(document.save());
         dialogs.answer = UnsavedChanges.DISCARD;
         document.newScene();
-        assertEquals(SceneState.startingWith(SceneState.START_ROOTS), model.state());
+        assertEquals(SceneState.startingWith(NewtonContent.START), model.state());
         assertEquals("Fractal Explorer", title());
 
         document.open();
@@ -61,7 +62,7 @@ class SceneDocumentTest {
         assertEquals(before.toScene(), after.toScene());
         assertEquals(before.design().coloring(), after.design().coloring());
         assertEquals(0x445566, model.coloring().values(byRoot).get(undefined));
-        assertEquals(before.design().roots().colors(), after.design().roots().colors());
+        assertEquals(before.coloringWithParts().partColors(), after.coloringWithParts().partColors());
         assertEquals("mine.json - Fractal Explorer", title());
         assertFalse(document.isModified());
         assertFalse(model.canUndoProperty().get());
@@ -70,15 +71,15 @@ class SceneDocumentTest {
     @Test
     void theTitleShowsUnsavedChanges() {
         assertEquals("Fractal Explorer", title());
-        model.moveRoot(1, 2, 2);
+        newton.moveRoot(1, 2, 2);
         assertEquals("*Untitled - Fractal Explorer", title());
         model.undo();
         assertEquals("Fractal Explorer", title());
-        model.setEpsilon(1e-5);
+        newton.setEpsilon(1e-5);
         dialogs.file = folder.resolve("a.json");
         document.save();
         assertEquals("a.json - Fractal Explorer", title());
-        model.setEpsilon(1e-4);
+        newton.setEpsilon(1e-4);
         assertEquals("*a.json - Fractal Explorer", title());
     }
 
@@ -86,7 +87,7 @@ class SceneDocumentTest {
     void saveUsesTheSameFileAndSaveAsAsksAgain() {
         dialogs.file = folder.resolve("a.json");
         document.save();
-        model.moveRoot(1, 2, 2);
+        newton.moveRoot(1, 2, 2);
         assertTrue(document.save());
         assertEquals(List.of("save in null as scene.json"), dialogs.calls);
         dialogs.file = folder.resolve("b.json");
@@ -104,7 +105,7 @@ class SceneDocumentTest {
         document.newScene();
         assertEquals(List.of(), dialogs.calls, "nothing to lose yet");
 
-        model.moveRoot(1, 2, 2);
+        newton.moveRoot(1, 2, 2);
         SceneState changed = model.state();
         document.newScene();
         document.open();
@@ -137,12 +138,12 @@ class SceneDocumentTest {
 
     @Test
     void everyOtherChangeOfTheStartingSceneIsAskedAbout() {
-        List<Runnable> changes = List.of(() -> model.moveRoot(1, 2, 2), () -> model.setRootColor(1, 0x123456),
-                () -> model.setFactor(0.9, 0), () -> model.setEpsilon(1e-5),
+        List<Runnable> changes = List.of(() -> newton.moveRoot(1, 2, 2), () -> newton.setRootColor(1, 0x123456),
+                () -> newton.setFactor(0.9, 0), () -> newton.setEpsilon(1e-5),
                 () -> model.setColorModel(model.coloring().models().get(1)),
                 () -> model.setFrameShape(FrameShape.SQUARE));
         for (Runnable change : changes) {
-            model.load(SceneState.startingWith(SceneState.START_ROOTS));
+            model.load(SceneState.startingWith(NewtonContent.START));
             model.zoomAt(1, 1, 2);
             dialogs.calls.clear();
             change.run();
@@ -166,13 +167,13 @@ class SceneDocumentTest {
     void aQuestionEndsADrag() {
         List<Runnable> questions = List.of(document::open, document::saveAs, document::newScene);
         for (Runnable question : questions) {
-            model.moveRoot(1, 1, 1);
+            newton.moveRoot(1, 1, 1);
             model.beginGesture();
-            model.moveRoot(1, 2, 2);
+            newton.moveRoot(1, 2, 2);
             question.run();
             assertFalse(model.gestureProperty().get());
             model.undo();
-            assertEquals(new Root(1, 1), model.roots().positions().getFirst());
+            assertEquals(new Root(1, 1), newton.roots().positions().getFirst());
         }
     }
 
@@ -183,7 +184,7 @@ class SceneDocumentTest {
         String text = Files.readString(dialogs.file);
         String start = text.replaceFirst("\"rootColors\": \\[\\s*\"#\\w+\",", "\"rootColors\": [");
         assertFalse(start.equals(text));
-        model.moveRoot(1, 2, 2);
+        newton.moveRoot(1, 2, 2);
         SceneState state = model.state();
         dialogs.answer = UnsavedChanges.DISCARD;
         for (String broken : new String[]{"", "{}", text.replace("\"newton\"", "\"other\""), text.replace("by-root", "x"),
@@ -203,7 +204,7 @@ class SceneDocumentTest {
 
     @Test
     void aFailureToSaveIsReportedAndKeepsTheMarker() {
-        model.moveRoot(1, 2, 2);
+        newton.moveRoot(1, 2, 2);
         dialogs.file = folder.resolve("missing").resolve("a.json");
         assertFalse(document.save());
         assertTrue(dialogs.calls.getLast().startsWith("The scene could not be saved"));

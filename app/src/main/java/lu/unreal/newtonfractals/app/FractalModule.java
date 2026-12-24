@@ -1,0 +1,30 @@
+package lu.unreal.newtonfractals.app;
+
+import lu.unreal.newtonfractals.fractal.Fractal;
+import lu.unreal.newtonfractals.fractal.FractalDefinition;
+
+import java.util.List;
+
+/**
+ * Everything the app has to know about one kind of fractal. What it calculates and how it is colored is described by its
+ * {@link Fractal}; this adds what the user edits, and the controls for it.
+ */
+interface FractalModule {
+
+    /** What its contents can be calculated as. Scenes and renders of these can be opened. */
+    List<Fractal<?>> fractals();
+
+    /** For a new scene. */
+    FractalContent start();
+
+    /**
+     * The content of a scene or a render.
+     *
+     * @param definition of one of the {@link #fractals}
+     * @param partColors a color for each part, or an empty list for the default colors
+     */
+    FractalContent read(FractalDefinition<?> definition, List<Integer> partColors);
+
+    /** Called once per window. From then on, the content of the model is always one of this module. */
+    FractalControls createControls(ExplorerModel model, UserSettings settings);
+}

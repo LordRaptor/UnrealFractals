@@ -24,7 +24,7 @@ final class FactorPad extends Region {
     /** Close to the real axis A becomes real, which is often wanted, hard to hit by hand, and faster to calculate. */
     private static final double SNAP = 3;
 
-    private final ExplorerModel model;
+    private final NewtonModel newton;
     private final Rectangle clip = new Rectangle();
     private final Circle attracting = styled(new Circle(UNIT), "attracting");
     private final Line realAxis = styled(new Line(), "axis");
@@ -33,8 +33,9 @@ final class FactorPad extends Region {
     private final Circle marker = styled(new Circle(6), "marker");
     private boolean dragging;
 
-    FactorPad(ExplorerModel model) {
-        this.model = model;
+    FactorPad(NewtonModel newton) {
+        this.newton = newton;
+        ExplorerModel model = newton.explorer();
         setId("factor-pad");
         getStyleClass().add("factor-pad");
         getChildren().addAll(attracting, realAxis, imaginaryAxis, one, marker);
@@ -70,7 +71,7 @@ final class FactorPad extends Region {
         double y = Math.clamp(event.getY(), 0, getHeight());
         double up = getHeight() / 2 - y;
         double im = Math.abs(up) <= SNAP ? 0 : up / UNIT;
-        model.setFactor(Numbers.round(1 + (x - getWidth() / 2) / UNIT, 0.1), Numbers.round(im, 0.1));
+        newton.setFactor(Numbers.round(1 + (x - getWidth() / 2) / UNIT, 0.1), Numbers.round(im, 0.1));
     }
 
     @Override
@@ -84,8 +85,8 @@ final class FactorPad extends Region {
         place(realAxis, 0, axis, getWidth(), axis);
         place(imaginaryAxis, middle - UNIT, 0, middle - UNIT, getHeight());
 
-        double x = middle + (model.factor().re() - 1) * UNIT;
-        double y = axis - model.factor().im() * UNIT;
+        double x = middle + (newton.factor().re() - 1) * UNIT;
+        double y = axis - newton.factor().im() * UNIT;
         double shownX = Math.clamp(x, 0, getWidth());
         double shownY = Math.clamp(y, 0, getHeight());
         place(marker, shownX, shownY);

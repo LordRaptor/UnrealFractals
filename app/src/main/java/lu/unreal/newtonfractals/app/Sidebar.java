@@ -12,7 +12,6 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 import lu.unreal.newtonfractals.engine.Viewport;
-import lu.unreal.newtonfractals.fractal.newton.NewtonParameters;
 import lu.unreal.newtonfractals.scene.FrameShape;
 import lu.unreal.newtonfractals.scene.ImageSize;
 
@@ -34,19 +33,20 @@ final class Sidebar extends BorderPane {
     private final UserSettings settings;
 
     /**
+     * @param controls the sections of the fractal
      * @param window   the main window; can supply null as long as there is none
      * @param jobPanel shows the final render in progress
      */
-    Sidebar(ExplorerModel model, UserSettings settings, Supplier<Window> window, Runnable exportImage, Node jobPanel) {
+    Sidebar(ExplorerModel model, FractalControls controls, UserSettings settings, Supplier<Window> window,
+            Runnable exportImage, Node jobPanel) {
         this.model = model;
         this.settings = settings;
         getStyleClass().add("sidebar");
-        RootsSection roots = new RootsSection(model);
-        TitledPane rootsPane = section("roots", "", roots);
-        rootsPane.textProperty().bind(roots.titleProperty());
-        VBox sections = new VBox(rootsPane, factorSection(), section("coloring", "Coloring", new ColoringSection(model).node()),
-                viewportSection(), previewQualitySection(),
-                section("polynomial", "Polynomial", new PolynomialSection(model).node()));
+        VBox sections = new VBox();
+        sections.getChildren().addAll(controls.sections());
+        sections.getChildren().addAll(section("coloring", "Coloring", new ColoringSection(model).node()), viewportSection(),
+                previewQualitySection());
+        sections.getChildren().addAll(controls.lastSections());
         ScrollPane scroller = new ScrollPane(sections);
         scroller.setId("sections");
         scroller.setFitToWidth(true);
@@ -64,30 +64,6 @@ final class Sidebar extends BorderPane {
 
     private TitledPane section(String id, String title, Node... content) {
         return Settings.folding(id, title, settings, content);
-    }
-
-    private Node factorSection() {
-        NumberField re = decimalField("factor-re", model, () -> model.factor().re(),
-                value -> model.setFactor(value, model.factor().im()));
-        NumberField im = decimalField("factor-im", model, () -> model.factor().im(),
-                value -> model.setFactor(model.factor().re(), value));
-        Label hint = new Label();
-        hint.setId("attraction-hint");
-        hint.getStyleClass().add("hint");
-        hint.setWrapText(true);
-        hint.setMinHeight(USE_PREF_SIZE);
-        hint.setTooltip(new Tooltip("""
-                A root of multiplicity m attracts nearby points only if |1 − A/m| < 1.
-                Otherwise much of the picture may stay black."""));
-        model.stateProperty().subscribe(state -> hint.setText(
-                state.design().factor().attractionHint(state.design().roots().highestMultiplicity())));
-
-        NumberField epsilon = decimalField("epsilon", model, () -> model.state().epsilon(), model::setEpsilon);
-        epsilon.setTooltip(new Tooltip("How close to a root the calculation stops, "
-                + Numbers.exact(NewtonParameters.MIN_EPSILON) + " to " + Numbers.exact(NewtonParameters.MAX_EPSILON)));
-        return section("factor", "Factor A", rows(row("Real", re), row("Imaginary", im)), new FactorPad(model), hint,
-                Settings.button("reset-factor", "Reset to 1", () -> model.setFactor(1, 0)),
-                rows(row("Epsilon", epsilon)));
     }
 
     private Node viewportSection() {

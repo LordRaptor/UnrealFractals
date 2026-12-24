@@ -1,0 +1,56 @@
+{
+  "model": "by-root",
+  "settings": {
+    "rootColors": [
+      "#8844cc",
+      "#ff5284",
+      "#52ff52",
+      "#8552ff"
+    ],
+    "shadeBy": "iterations",
+    "evenOut": true,
+    "strength": 0.85,
+    "contrast": 1.4,
+    "halfIterations": 30.0,
+    "halfDistance": 10.0,
+    "unconverged": "#000000",
+    "undefined": "#000000"
+  },
+  "otherSettings": {
+    "classic-periodic": {
+      "rootColors": [
+        "#8844cc",
+        "#ff5284",
+        "#52ff52",
+        "#8552ff"
+      ],
+      "colorsFrom": "angle",
+      "hueShift": 0.0,
+      "saturationPeriod": 64.0,
+      "maxIterations": 100.0,
+      "waveSpeed": 1.0,
+      "unconverged": "#000000",
+      "undefined": "#000000"
+    },
+    "classic-smooth": {
+      "rootColors": [
+        "#8844cc",
+        "#ff5284",
+        "#52ff52",
+        "#8552ff"
+      ],
+      "colorsFrom": "angle",
+      "hueShift": 0.0,
+      "saturationPeriod": 500.0,
+      "brightness": 1.0,
+      "unconverged": "#000000",
+      "undefined": "#000000"
+    },
+    "grayscale": {
+      "waveSpeed": 1.0,
+      "inverted": false,
+      "unconverged": "#000000",
+      "undefined": "#000000"
+    }
+  }
+}

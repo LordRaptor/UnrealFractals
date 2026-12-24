@@ -12,6 +12,8 @@ import lu.unreal.newtonfractals.fractal.newton.Root;
 final class RootMouseHandler {
 
     private final PreviewPane pane;
+    private final RootHandles handles;
+    private final NewtonModel newton;
     private final ExplorerModel model;
     /** The root being dragged, or {@link RootList#NONE}. */
     private int dragged = RootList.NONE;
@@ -19,14 +21,16 @@ final class RootMouseHandler {
     private double offsetX;
     private double offsetY;
 
-    private RootMouseHandler(PreviewPane pane, ExplorerModel model) {
+    private RootMouseHandler(PreviewPane pane, RootHandles handles, NewtonModel newton) {
         this.pane = pane;
-        this.model = model;
+        this.handles = handles;
+        this.newton = newton;
+        model = newton.explorer();
     }
 
-    static void install(PreviewPane pane, ExplorerModel model) {
-        RootMouseHandler handler = new RootMouseHandler(pane, model);
-        model.gestureProperty().subscribe((before, active) -> {
+    static void install(PreviewPane pane, RootHandles handles, NewtonModel newton) {
+        RootMouseHandler handler = new RootMouseHandler(pane, handles, newton);
+        newton.explorer().gestureProperty().subscribe((before, active) -> {
             if (!active) {
                 handler.dragged = RootList.NONE;
                 handler.showHovered(RootList.NONE);
@@ -52,13 +56,13 @@ final class RootMouseHandler {
         pane.requestFocus();
         model.beginGesture(); // moving a root that was just added belongs to the same step
         if (hit != RootList.NONE) {
-            model.selectRoot(hit);
-        } else if (!model.addRoot(model.geometry().point(event.getX(), event.getY()))) {
+            newton.selectRoot(hit);
+        } else if (!newton.addRoot(newton.rootAt(event.getX(), event.getY()))) {
             model.endGesture();
             return;
         }
-        dragged = model.selectedRoot();
-        Root position = model.roots().find(dragged).orElseThrow().position();
+        dragged = newton.selectedRoot();
+        Root position = newton.roots().find(dragged).orElseThrow().position();
         offsetX = model.geometry().x(position.re()) - event.getX();
         offsetY = model.geometry().y(position.im()) - event.getY();
         showHovered(dragged);
@@ -70,8 +74,8 @@ final class RootMouseHandler {
         }
         event.consume();
         if (!event.isStillSincePress()) { // otherwise a click with a slightly unsteady hand
-            Root target = model.geometry().point(event.getX() + offsetX, event.getY() + offsetY);
-            model.moveRoot(dragged, target.re(), target.im());
+            Root target = newton.rootAt(event.getX() + offsetX, event.getY() + offsetY);
+            newton.moveRoot(dragged, target.re(), target.im());
         }
     }
 
@@ -85,7 +89,7 @@ final class RootMouseHandler {
             model.endGesture();
             updateHover(event.getX(), event.getY());
         } else if (event.isStillSincePress() && !event.isShiftDown()) {
-            model.selectRoot(RootList.NONE); // a click on empty space
+            newton.selectRoot(RootList.NONE); // a click on empty space
         }
     }
 
@@ -94,13 +98,13 @@ final class RootMouseHandler {
     }
 
     private void showHovered(int root) {
-        pane.rootHandles().setHovered(root);
+        handles.setHovered(root);
         pane.setCursor(root == RootList.NONE ? null : dragged == RootList.NONE ? Cursor.OPEN_HAND : Cursor.CLOSED_HAND);
     }
 
     private int find(double x, double y) {
         return model.handlesVisibleProperty().get()
-                ? HandleHitTest.find(model.roots().entries(), model.selectedRoot(), model.geometry(), x, y)
+                ? RootHitTest.find(newton.roots().entries(), newton.selectedRoot(), model.geometry(), x, y)
                 : RootList.NONE;
     }
 }

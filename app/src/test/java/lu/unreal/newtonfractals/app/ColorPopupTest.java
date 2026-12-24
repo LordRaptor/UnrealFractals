@@ -20,7 +20,7 @@ class ColorPopupTest extends WindowTest {
     private ColorPopup popup;
 
     private void open(int root, int rgb) {
-        model.setRootColor(root, rgb);
+        newton.setRootColor(root, rgb);
         layout();
         ColorButton button = find("#root-" + root + "-color", ColorButton.class);
         button.fire();
@@ -46,7 +46,7 @@ class ColorPopupTest extends WindowTest {
     }
 
     private int color(int root) {
-        return model.roots().find(root).orElseThrow().rgb();
+        return newton.roots().find(root).orElseThrow().rgb();
     }
 
     @Test
@@ -59,7 +59,7 @@ class ColorPopupTest extends WindowTest {
             assertEquals("100", code("color-brightness").getText());
             String tooltip = find("#root-1-color", ColorButton.class).getTooltip().getText();
             assertTrue(tooltip.contains("#FF8000 · RGB 255, 128, 0"), tooltip);
-            model.setRootColor(1, 0x0000FF);
+            newton.setRootColor(1, 0x0000FF);
             assertCodes("#0000FF", "0", "0", "255");
         });
     }
@@ -143,7 +143,7 @@ class ColorPopupTest extends WindowTest {
             node("#hue-circle").requestFocus();
             // As from the keyboard: the main window gets the key and passes it on.
             Event.fireEvent(stage, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.DELETE, false, false, false, false));
-            assertEquals(3, model.roots().entries().size());
+            assertEquals(3, newton.roots().entries().size());
             Event.fireEvent(stage, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ESCAPE, false, false, false, false));
             assertFalse(popup.isShowing());
         });
@@ -161,7 +161,7 @@ class ColorPopupTest extends WindowTest {
             model.undo();
             assertEquals(0x0000FF, color(1), "each time is a step of its own");
             open(1, 0x0000FF);
-            model.removeRoot(1);
+            newton.removeRoot(1);
             assertFalse(popup.isShowing());
         });
     }
