@@ -5,21 +5,27 @@ import javafx.stage.Stage;
 import lu.unreal.newtonfractals.coloring.NumberSetting;
 import lu.unreal.newtonfractals.fractal.newton.ByRootModel;
 import lu.unreal.newtonfractals.fractal.newton.Root;
+import lu.unreal.newtonfractals.scene.ImageSize;
 import lu.unreal.newtonfractals.scene.Quality;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.TreeMap;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * Measures how fluid the preview is in the real window: the viewport, a root or a color setting is changed before every screen update, as
  * if it was dragged, and every new picture on the screen is counted. Run it with {@code gradlew :app:previewSpeed}; it takes about
- * a minute. See docs/benchmarks/preview.md.
+ * a minute and a half. See docs/benchmarks/preview.md.
  *
  * <p>Latency is from the change until JavaFX starts drawing the picture that shows it. The graphics card and the screen
  * add their own delay, which cannot be seen from here.
@@ -74,6 +80,7 @@ final class PreviewSpeed {
         for (int samples : new int[]{1, 4}) {
             new PreviewSpeed(8, Dragged.COLOR_SETTING).measureRecoloring(samples);
         }
+        measureDuringARender();
         System.exit(0);
     }
 
@@ -112,8 +119,52 @@ final class PreviewSpeed {
         });
     }
 
+    /** Exploring has to stay fluid while a final render uses the other processors. */
+    private static void measureDuringARender() throws Exception {
+        Path folder = Files.createTempDirectory("preview-speed");
+        for (Dragged dragged : new Dragged[]{Dragged.PICTURE, Dragged.ROOT}) {
+            PreviewSpeed speed = new PreviewSpeed(3, dragged);
+            Fx.run(() -> {
+                speed.model.setOutputSize(new ImageSize(20_000, 14_000)); // takes longer than the measurement
+                speed.open();
+                speed.view.exports().start(new ExportModel.Request(new RenderFolders.Choice(folder, dragged.name(), "", null),
+                        speed.model.state().renderSettings(OptionalInt.empty()), speed.model.state().coloringWithRoots()));
+            });
+            speed.drag(WARM_UP_SECONDS);
+            int before = speed.tilesDone();
+            speed.drag(DRAG_SECONDS);
+            int after = speed.tilesDone();
+            speed.waitForFinalPicture();
+            Fx.run(() -> {
+                print("During a final render, which finished %d tiles meanwhile:", after - before);
+                speed.report(3);
+                speed.view.exports().shutDown();
+            });
+            Fx.waitFor("the render has stopped", () -> !speed.view.exports().isBusy());
+            Fx.run(() -> {
+                speed.stage.close();
+                speed.view.close();
+            });
+        }
+        try (Stream<Path> files = Files.walk(folder)) {
+            for (Path file : files.sorted(Comparator.reverseOrder()).toList()) {
+                Files.delete(file);
+            }
+        }
+    }
+
+    private int tilesDone() throws Exception {
+        return Fx.call(() -> {
+            JobStatus status = view.exports().status();
+            if (status.phase() != JobStatus.Phase.CALCULATING) {
+                throw new IllegalStateException("The render is not running: " + status);
+            }
+            return (int) status.done();
+        });
+    }
+
     private void open() {
-        view = new ExplorerView(model);
+        view = WindowTest.createView(model);
         stage = new Stage();
         stage.setScene(view.scene());
         stage.show();

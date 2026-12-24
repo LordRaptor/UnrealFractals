@@ -30,6 +30,10 @@ public final class StorageException extends IOException {
         INCOMPLETE,
         /** For an image: there is already one with this name. */
         IMAGE_EXISTS,
+        /** For an image: the existing one cannot be replaced, most likely because another program has it open. */
+        IMAGE_IN_USE,
+        /** Nothing can be written into the directory. The render can be looked at, but not continued or exported. */
+        READ_ONLY,
         DISK_FULL,
         /** The directory is gone, access was denied, or the disk reported an error. */
         ACCESS_FAILED

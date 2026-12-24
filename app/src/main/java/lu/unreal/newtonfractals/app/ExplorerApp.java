@@ -5,15 +5,25 @@ import javafx.stage.Stage;
 
 public class ExplorerApp extends Application {
 
+    private UserSettings settings;
     private ExplorerView view;
 
     public static void main(String[] args) {
         launch(args);
     }
 
+    /** JavaFX calls this before {@link #start}, on another thread. */
+    @Override
+    public void init() {
+        settings = UserSettings.load(UserFolders.settingsFile(), UserFolders.renders());
+    }
+
     @Override
     public void start(Stage stage) {
-        view = new ExplorerView(new ExplorerModel());
+        ExplorerModel model = new ExplorerModel();
+        model.setOutputSize(settings.outputSize());
+        model.setFinalQuality(settings.finalQuality());
+        view = new ExplorerView(model, settings, null, new SystemFileViewer(getHostServices()));
         view.attachTo(stage);
         stage.setMinWidth(640);
         stage.setMinHeight(400);
@@ -24,5 +34,7 @@ public class ExplorerApp extends Application {
     @Override
     public void stop() {
         view.close();
+        settings.save();
+        settings.close();
     }
 }

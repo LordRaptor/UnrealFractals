@@ -5,6 +5,7 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.TitledPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
@@ -38,6 +39,22 @@ final class Settings {
         section.getChildren().addAll(content);
         section.getStyleClass().add("section");
         return section;
+    }
+
+    /**
+     * A section whose content can be hidden by clicking its title. That is remembered.
+     *
+     * @param id identifies the section in the settings of the user
+     */
+    static TitledPane folding(String id, String title, UserSettings settings, Node... content) {
+        VBox box = new VBox(content);
+        box.getStyleClass().add("section");
+        TitledPane pane = new TitledPane(title, box);
+        pane.setId("section-" + id);
+        pane.setAnimated(false);
+        pane.setExpanded(!settings.foldedSections().contains(id));
+        pane.expandedProperty().subscribe((before, expanded) -> settings.setFolded(id, !expanded));
+        return pane;
     }
 
     /** @param description shown when the mouse is over the label; may be null */
@@ -93,7 +110,15 @@ final class Settings {
         box.setId(id);
         box.getItems().setAll(values);
         box.setMaxWidth(Double.MAX_VALUE);
-        box.setConverter(new StringConverter<>() {
+        box.setConverter(converter(label));
+        model.stateProperty().subscribe(state -> box.setValue(current.get()));
+        box.setOnAction(event -> change.accept(box.getValue()));
+        return box;
+    }
+
+    /** Tells a box how to show its values. */
+    static <T> StringConverter<T> converter(Function<T, String> label) {
+        return new StringConverter<>() {
             @Override
             public String toString(T value) {
                 return value == null ? "" : label.apply(value);
@@ -103,10 +128,7 @@ final class Settings {
             public T fromString(String text) {
                 throw new UnsupportedOperationException("The box is not editable");
             }
-        });
-        model.stateProperty().subscribe(state -> box.setValue(current.get()));
-        box.setOnAction(event -> change.accept(box.getValue()));
-        return box;
+        };
     }
 
     static Row[] quality(String idPrefix, ExplorerModel model, Supplier<Quality> current, Consumer<Quality> change) {

@@ -59,6 +59,7 @@ final class ExplorerModel {
     private final ReadOnlyObjectWrapper<SceneColoring> sceneColoring = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyIntegerWrapper selectedRoot = new ReadOnlyIntegerWrapper(RootList.NONE);
     private final BooleanProperty handlesVisible = new SimpleBooleanProperty(true);
+    private boolean exportFrameShown;
 
     private History<Design> history;
     private final ReadOnlyBooleanWrapper canUndo = new ReadOnlyBooleanWrapper();
@@ -397,6 +398,22 @@ final class ExplorerModel {
         updateRequest();
     }
 
+    /** Shows the frame of the final image, whatever shape the scene has. Not part of the scene. */
+    void showExportFrame(boolean shown) {
+        exportFrameShown = shown;
+        show(state());
+    }
+
+    /** Width divided by height of the view, without the frame of the final image. */
+    double viewRatio() {
+        return state().aspectRatio().orWindow(geometry().width() / geometry().height());
+    }
+
+    private AspectRatio shownAspectRatio(SceneState scene) {
+        return exportFrameShown ? AspectRatio.of(scene.outputSize().width(), scene.outputSize().height())
+                : scene.aspectRatio();
+    }
+
     // Settings that undo does not cover
 
     /** Keeps the center and height of the viewport. */
@@ -445,7 +462,7 @@ final class ExplorerModel {
     private void show(SceneState next) {
         updateKernel(next);
         state.set(next);
-        geometry.set(geometry().withViewport(next.design().viewport()).withAspectRatio(next.aspectRatio()));
+        geometry.set(geometry().withViewport(next.design().viewport()).withAspectRatio(shownAspectRatio(next)));
         SceneColoring newColoring = next.sceneColoring();
         if (sceneColoring() == null || !newColoring.looksLike(sceneColoring())) {
             sceneColoring.set(newColoring);

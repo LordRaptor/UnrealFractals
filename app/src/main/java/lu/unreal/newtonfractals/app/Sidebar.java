@@ -6,35 +6,64 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TitledPane;
 import javafx.scene.control.Tooltip;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
+import javafx.stage.Window;
 import lu.unreal.newtonfractals.engine.Viewport;
 import lu.unreal.newtonfractals.fractal.newton.NewtonParameters;
 import lu.unreal.newtonfractals.scene.FrameShape;
 import lu.unreal.newtonfractals.scene.ImageSize;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 import static lu.unreal.newtonfractals.app.Settings.decimalField;
 import static lu.unreal.newtonfractals.app.Settings.integerField;
 import static lu.unreal.newtonfractals.app.Settings.row;
 import static lu.unreal.newtonfractals.app.Settings.rows;
-import static lu.unreal.newtonfractals.app.Settings.section;
 
-/** The settings next to the preview, one section below the other. */
-final class Sidebar extends ScrollPane {
+/**
+ * The settings next to the preview. The sections can be folded, and the final render is always visible at the bottom, however
+ * far the others are scrolled.
+ */
+final class Sidebar extends BorderPane {
 
     private final ExplorerModel model;
+    private final UserSettings settings;
 
-    Sidebar(ExplorerModel model) {
+    /**
+     * @param window   the main window; can supply null as long as there is none
+     * @param jobPanel shows the final render in progress
+     */
+    Sidebar(ExplorerModel model, UserSettings settings, Supplier<Window> window, Runnable exportImage, Node jobPanel) {
         this.model = model;
+        this.settings = settings;
         getStyleClass().add("sidebar");
-        setFitToWidth(true);
-        setHbarPolicy(ScrollBarPolicy.NEVER);
-        VBox sections = new VBox(new RootsSection(model), new PolynomialSection(model).node(), factorSection(),
-                viewportSection(), previewQualitySection(), finalRenderSection(), new ColoringSection(model).node());
-        sections.getStyleClass().add("sections");
-        setContent(sections);
+        RootsSection roots = new RootsSection(model);
+        TitledPane rootsPane = section("roots", "", roots);
+        rootsPane.textProperty().bind(roots.titleProperty());
+        VBox sections = new VBox(rootsPane, factorSection(), section("coloring", "Coloring", new ColoringSection(model).node()),
+                viewportSection(), previewQualitySection(),
+                section("polynomial", "Polynomial", new PolynomialSection(model).node()));
+        ScrollPane scroller = new ScrollPane(sections);
+        scroller.setId("sections");
+        scroller.setFitToWidth(true);
+        scroller.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        setCenter(scroller);
+
+        Button export = Settings.button("export-image", "Export image...", exportImage);
+        export.setTooltip(new Tooltip("Ctrl+E"));
+        VBox exporting = new VBox(export, jobPanel);
+        exporting.getStyleClass().add("export");
+        VBox bottom = new VBox(finalRenderSection(window), exporting);
+        bottom.getStyleClass().add("final-render");
+        setBottom(bottom);
+    }
+
+    private TitledPane section(String id, String title, Node... content) {
+        return Settings.folding(id, title, settings, content);
     }
 
     private Node factorSection() {
@@ -56,7 +85,7 @@ final class Sidebar extends ScrollPane {
         NumberField epsilon = decimalField("epsilon", model, () -> model.state().epsilon(), model::setEpsilon);
         epsilon.setTooltip(new Tooltip("How close to a root the calculation stops, "
                 + Numbers.exact(NewtonParameters.MIN_EPSILON) + " to " + Numbers.exact(NewtonParameters.MAX_EPSILON)));
-        return section("Factor A", rows(row("Real", re), row("Imaginary", im)), new FactorPad(model), hint,
+        return section("factor", "Factor A", rows(row("Real", re), row("Imaginary", im)), new FactorPad(model), hint,
                 Settings.button("reset-factor", "Reset to 1", () -> model.setFactor(1, 0)),
                 rows(row("Epsilon", epsilon)));
     }
@@ -72,7 +101,7 @@ final class Sidebar extends ScrollPane {
                 Sidebar::label, () -> model.state().frameShape(), model::setFrameShape);
         Button reset = Settings.button("reset-viewport", "Reset view", model::resetViewport);
         reset.setTooltip(new Tooltip("Home"));
-        return section("Viewport",
+        return section("viewport", "Viewport",
                 rows(row("Center re", re), row("Center im", im), row("Height", height), row("Aspect ratio", shape)),
                 reset);
     }
@@ -94,12 +123,12 @@ final class Sidebar extends ScrollPane {
         model.stateProperty().subscribe(state -> atFinalQuality.setSelected(state.previewAtFinalQuality()));
         atFinalQuality.setOnAction(event -> model.setPreviewAtFinalQuality(atFinalQuality.isSelected()));
 
-        Node settings = rows(Settings.quality("", model, () -> model.state().previewQuality(), model::setPreviewQuality));
-        settings.disableProperty().bind(atFinalQuality.selectedProperty());
-        return section("Preview quality", settings, atFinalQuality);
+        Node quality = rows(Settings.quality("", model, () -> model.state().previewQuality(), model::setPreviewQuality));
+        quality.disableProperty().bind(atFinalQuality.selectedProperty());
+        return section("preview-quality", "Preview quality", quality, atFinalQuality);
     }
 
-    private Node finalRenderSection() {
+    private Node finalRenderSection(Supplier<Window> window) {
         NumberField width = integerField("output-width", model, () -> model.state().outputSize().width(),
                 value -> setOutputSize(value, model.state().outputSize().height()));
         NumberField height = integerField("output-height", model, () -> model.state().outputSize().height(),
@@ -107,8 +136,14 @@ final class Sidebar extends ScrollPane {
         for (NumberField field : List.of(width, height)) {
             field.setTooltip(new Tooltip("Pixels, 1 to " + ImageSize.MAX_SIDE));
         }
-        return section("Final render", rows(row("Width", width), row("Height", height)),
+        ResolutionBox resolution = new ResolutionBox("output-screen", model, window, model::setOutputSize);
+        TitledPane section = section("final-render", "",
+                rows(row("Resolution", resolution), row("Width", width), row("Height", height)),
                 rows(Settings.quality("final-", model, () -> model.state().finalQuality(), model::setFinalQuality)));
+        // Also useful while the section is folded.
+        section.textProperty().bind(model.stateProperty().map(
+                state -> "Final render: " + ExportText.size(state.outputSize())));
+        return section;
     }
 
     private boolean setOutputSize(int width, int height) {

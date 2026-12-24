@@ -3,11 +3,25 @@
 [![Build](https://github.com/LordRaptor/newton-fractals/actions/workflows/build.yml/badge.svg)](https://github.com/LordRaptor/newton-fractals/actions/workflows/build.yml)
 
 An interactive fractal explorer, starting with Newton fractals: place and drag the roots of a polynomial, watch the
-fractal change, then export it in high resolution. The render system underneath is meant to work for other fractals too.
+fractal change, then export it in high resolution, for example as a large print.
 
-Work in progress. You can already design Newton fractals: add and drag roots, change the factor A, and save what you find
-as a scene, in several ways of coloring. Exporting works in `core`; the dialog for it comes next. See the [roadmap](docs/roadmap.md) for what is planned and the
-[design](docs/superpowers/specs/2026-12-23-fractal-explorer-design.md) for how it is meant to work.
+![The window of the app, with a Newton fractal of eight roots](docs/explorer.png)
+
+## Starting it
+
+With JDK 25 installed, run `./gradlew :app:run` in this folder (`gradlew.bat :app:run` in cmd). Gradle is downloaded by the
+wrapper.
+
+`./gradlew :app:appImage` makes a Windows app that needs no Java: start `Fractal Explorer.exe` in
+`app/build/app-image/Fractal Explorer`. The whole folder can be moved, but the .exe needs the files next to it. It is not
+signed, so Windows or an antivirus program may warn about it or block it; `./gradlew :app:run` works without it.
+
+## First steps
+
+1. Drag one of the round handles in the picture. Each is a root, and the area around it is what ends up there.
+2. Double-click anywhere to add a root. Click the colored square of a root in the sidebar to change its color.
+3. Zoom with the mouse wheel and drag the background to move around.
+4. Press Ctrl+S to keep the scene, or Ctrl+E to export an image.
 
 ## Controls
 
@@ -23,6 +37,9 @@ as a scene, in several ways of coloring. Exporting works in `core`; the dialog f
 | Reset the view | Home |
 | Undo, redo | Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z |
 | New, open, save, save as | Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S |
+| Export an image | Ctrl+E |
+| Open a stored render | Ctrl+Shift+O |
+| Show this list | F1 |
 
 The sidebar has the exact numbers and the colors of the roots, the expanded polynomial, the factor A with a small pad to
 drag it on, the quality of the preview and of the final render, and the coloring. Undo covers the roots with their colors,
@@ -35,24 +52,42 @@ Four color models can be chosen, each with its own settings: **By root** gives e
 **Classic Smooth** are those of an older project, and **Grayscale** only shows how far away the iteration went. Changing colors does
 not calculate anything again.
 
-To add a color model, write a class that implements `ColorModel` and add it to the list in `NewtonFractal`. The controls in
-the sidebar and the format of the scene files follow from the settings that it describes.
+## Exporting
+
+**Export image** asks for the size, the quality, and a folder. Choose a common resolution, such as that of your screen or 4K, or
+type a size in pixels, centimeters or inches. The picture is never stretched: a wider image shows more at the sides. The frame in
+the preview shows exactly what the image will contain. The render then runs in the background while you go on exploring. It can
+be paused, cancelled and continued at any time, also after closing the app: finished parts stay in the folder.
+
+Every render has a folder of its own, with the image in `images`. The other files are what was calculated. With them,
+**File > Open render** can write the same picture in other colors within seconds, continue where a render stopped, or load its
+scene again. They can take several gigabytes for a large print, so delete them when you no longer need them, and do not store
+renders in a synchronized folder such as OneDrive.
 
 ## Building
 
-Requires JDK 25. Gradle is downloaded by the wrapper. The commands work as written in PowerShell; in cmd, use `gradlew.bat`.
+Requires JDK 25. The commands work as written in PowerShell; in cmd, use `gradlew.bat`.
 
 | Command | Does |
 |---|---|
 | `./gradlew build` | Compiles everything and runs the tests |
 | `./gradlew :app:run` | Opens the explorer |
 | `./gradlew :core:jmh` | Runs the benchmarks (not part of `build`) |
-| `./gradlew :app:previewSpeed` | Measures the preview in the real window, about a minute; see [the results](docs/benchmarks/preview.md) |
+| `./gradlew :app:previewSpeed` | Measures the preview in the real window, about a minute and a half; see [the results](docs/benchmarks/preview.md) |
 | `./gradlew :core:exportSpeed` | Measures calculating and exporting a large print, about a minute and 0.6 GB; see [the results](docs/benchmarks/export.md) |
+| `./gradlew :app:appImage` | Makes `Fractal Explorer.exe` with its own Java runtime, about 90 MB |
+| `./gradlew :app:appIcon` | Draws the icon again from the scenes in `app/src/icon` |
 | `./gradlew :app:windowPictures` | Saves pictures of the window in `app/build/window-pictures` |
 | `./gradlew :app:installDist` | Puts a runnable copy in `app/build/install/app`; needs JDK 25 on the machine, and works only on the operating system it was built on |
 
-On Windows, `scripts/smoke-test-app.ps1` checks that the installed copy starts.
+On Windows, `scripts/smoke-test-app.ps1` checks that the installed copy starts, and with `-Image` the app with its own runtime. It
+does not touch your settings.
+
+To add a color model, write a class that implements `ColorModel` and add it to the list in `NewtonFractal`. The controls in
+the sidebar and the format of the scene files follow from the settings that it describes.
+
+The [design](docs/superpowers/specs/2026-12-23-fractal-explorer-design.md) explains how it all works, and the
+[roadmap](docs/roadmap.md) what was done and what may come later. The render system is meant to work for other fractals too.
 
 ## Projects
 

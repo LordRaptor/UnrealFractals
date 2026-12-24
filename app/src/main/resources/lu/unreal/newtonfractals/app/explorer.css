@@ -43,20 +43,147 @@
 .sidebar {
     -fx-pref-width: 330;
     -fx-min-width: 330;
-    -fx-padding: 0;
-    -fx-background-insets: 0;
     -fx-background-color: -fx-background;
     -fx-border-color: transparent transparent transparent line-color;
 }
 
-.sections {
-    -fx-padding: 4 16 16 16;
+#sections, #export-scroller {
+    -fx-padding: 0;
+    -fx-background-insets: 0;
+    -fx-background-color: transparent;
 }
 
 .section {
     -fx-spacing: 10;
-    -fx-padding: 14 0 18 0;
+    -fx-padding: 0 16 14 16;
+}
+
+/* A section that is made elsewhere and put into one of the others. */
+.section .section {
+    -fx-padding: 0;
+}
+
+/* The sections of the sidebar: plain titles with a line below each section. */
+.titled-pane {
     -fx-border-color: transparent transparent line-color transparent;
+}
+
+.titled-pane > .title {
+    -fx-background-color: transparent;
+    -fx-padding: 11 14 11 12;
+}
+
+.titled-pane > .title:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.05);
+}
+
+.titled-pane:focused > .title {
+    -fx-background-color: rgba(74, 143, 214, 0.2);
+}
+
+.titled-pane > .title > .text {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+
+.titled-pane > .content {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 0;
+}
+
+/* Always visible below the sections. */
+.final-render {
+    -fx-background-color: #282c33;
+    -fx-border-color: line-color transparent transparent transparent;
+    -fx-padding: 0 0 14 0;
+}
+
+.final-render > .titled-pane {
+    -fx-border-width: 0;
+}
+
+#export-image, .button:default {
+    -fx-base: #35608c;
+    -fx-font-weight: bold;
+}
+
+.export {
+    -fx-spacing: 14;
+    -fx-padding: 0 16 0 16;
+}
+
+.job-panel {
+    -fx-spacing: 6;
+}
+
+.job-header, .button-row {
+    -fx-alignment: center-left;
+}
+
+.button-row {
+    -fx-hgap: 8;
+    -fx-vgap: 8;
+}
+
+.notice {
+    -fx-text-fill: #8fc1f2;
+}
+
+.warning {
+    -fx-text-fill: #ffc46b;
+}
+
+/* Dialogs */
+.button:default {
+    -fx-background-color: -fx-shadow-highlight-color, -fx-outer-border, -fx-inner-border, -fx-body-color;
+    -fx-text-fill: white;
+}
+
+#render-list .list-cell:filled:selected {
+    -fx-background: #3b5573;
+    -fx-background-color: #3b5573;
+}
+
+.dialog-pane .section {
+    -fx-padding: 0 0 16 0;
+}
+
+#export-start.checking {
+    -fx-opacity: 1;
+}
+
+#export-dialog {
+    -fx-pref-width: 460;
+}
+
+.render-dialog {
+    -fx-spacing: 12;
+    -fx-pref-width: 760;
+    -fx-pref-height: 470;
+}
+
+.render-chooser {
+    -fx-spacing: 18;
+}
+
+#render-list {
+    -fx-pref-width: 330;
+    -fx-min-width: 220;
+}
+
+.render-details {
+    -fx-spacing: 10;
+    -fx-pref-width: 400;
+}
+
+.controls-table {
+    -fx-hgap: 28;
+    -fx-vgap: 7;
+}
+
+.controls-table .input {
+    -fx-font-weight: bold;
 }
 
 .section-title {
@@ -168,14 +295,14 @@
     -fx-alignment: center-left;
 }
 
-.delete-root {
+.delete-root, .quiet-button {
     -fx-background-color: transparent;
     -fx-text-fill: #a8b0bd;
     -fx-padding: 2 6 2 6;
     -fx-font-size: 15px;
 }
 
-.delete-root:hover, .delete-root:focused {
+.delete-root:hover, .delete-root:focused, .quiet-button:hover, .quiet-button:focused {
     -fx-text-fill: #ff9a92;
 }
 

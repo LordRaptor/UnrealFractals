@@ -27,6 +27,8 @@ import lu.unreal.newtonfractals.storage.StoredRender;
 import lu.unreal.newtonfractals.storage.TestFractal;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -38,6 +40,9 @@ import javax.imageio.stream.ImageInputStream;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -45,6 +50,9 @@ import java.util.List;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -141,6 +149,19 @@ class ImageExportTest {
     }
 
     @Test
+    void canNoteAnotherResolutionForPrinting() throws IOException {
+        StoredRender render = calculated(FRACTAL.settings(20, 10, 1), FRACTAL.coloring());
+        export(render, FRACTAL.coloring());
+        assertEquals(RenderOutcome.COMPLETED, ImageExport.start(render, FRACTAL.coloring(), OptionalInt.of(300), "b.png",
+                false, IGNORE).completion().join());
+        byte[] chunk = {'p', 'H', 'Y', 's', 0, 0, 0x2E, 0x23, 0, 0, 0x2E, 0x23, 1}; // 11811 pixels per meter
+        String wanted = new String(chunk, StandardCharsets.ISO_8859_1);
+        assertFalse(Files.readString(render.imageDirectory().resolve("noise.png"), StandardCharsets.ISO_8859_1)
+                .contains("pHYs"));
+        assertTrue(Files.readString(render.imageDirectory().resolve("b.png"), StandardCharsets.ISO_8859_1).contains(wanted));
+    }
+
+    @Test
     void cancellingLeavesNothing() throws IOException {
         StoredRender render = calculated(FRACTAL.settings(30, 9000, 1), FRACTAL.coloring());
         Files.createDirectory(render.imageDirectory());
@@ -160,6 +181,86 @@ class ImageExportTest {
         assertEquals("old", Files.readString(render.imageDirectory().resolve("stripes.png")));
     }
 
+    /** On Windows, a file that another program has open looks the same as this. */
+    @Test
+    void saysWhichImageCannotBeReplaced() throws IOException {
+        StoredRender render = calculated(FRACTAL.settings(20, 10, 1), FRACTAL.coloring());
+        Files.createDirectories(render.imageDirectory().resolve("noise.png/content"));
+        StorageException failure = failure(ImageExport.start(render, FRACTAL.coloring(), "noise.png", true, IGNORE));
+        assertEquals(Problem.IMAGE_IN_USE, failure.problem());
+        assertTrue(failure.getMessage().contains("noise.png could not be replaced"), failure.getMessage());
+        assertFalse(failure.getMessage().contains(".tmp"), failure.getMessage());
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void anImageThatIsOpenElsewhereIsNotReplaced() throws IOException {
+        StoredRender render = calculated(FRACTAL.settings(20, 10, 1), FRACTAL.coloring());
+        export(render, FRACTAL.coloring());
+        try (RandomAccessFile _ = new RandomAccessFile(render.imageDirectory().resolve("noise.png").toFile(), "r")) {
+            assertEquals(Problem.IMAGE_IN_USE,
+                    failure(ImageExport.start(render, FRACTAL.coloring(), "noise.png", true, IGNORE)).problem());
+        }
+    }
+
+    /** The first report comes after the first look at the directory, and before the image is written. */
+    @Test
+    void neverReplacesAnImageThatAppearsMeanwhile() throws IOException {
+        StoredRender render = calculated(FRACTAL.settings(20, 10, 1), FRACTAL.coloring());
+        Path image = render.imageDirectory().resolve("noise.png");
+        Job job = ImageExport.start(render, FRACTAL.coloring(), "noise.png", false, progress -> {
+            if (progress.done() == 0) {
+                try {
+                    Files.writeString(image, "other");
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            }
+        });
+        assertEquals(Problem.IMAGE_EXISTS, failure(job).problem());
+        assertEquals("other", Files.readString(image));
+        assertEquals(Set.of("noise.png"), images());
+    }
+
+    @Test
+    void canBeCancelledUntilTheImageAppears() throws IOException {
+        StoredRender render = calculated(FRACTAL.settings(20, 10, 1), FRACTAL.coloring());
+        CompletableFuture<Job> job = new CompletableFuture<>();
+        job.complete(ImageExport.start(render, FRACTAL.coloring(), "noise.png", false, progress -> {
+            if (progress.done() == progress.total()) {
+                job.join().cancel();
+            }
+        }));
+        assertEquals(RenderOutcome.CANCELLED, job.join().completion().join());
+        assertEquals(Set.of(), images());
+    }
+
+    /** Otherwise the directory could be deleted, or the app closed, under a thread that still reads. */
+    @Test
+    void endsOnlyAfterItsThreads() throws IOException {
+        CompletableFuture<Job> job = new CompletableFuture<>();
+        CountDownLatch otherStarted = new CountDownLatch(1);
+        AtomicBoolean otherEnded = new AtomicBoolean();
+        ColorModel model = new TestFractal.Model("breaks", List.of(TestFractal.BYTE), (data, argb) -> {
+            try {
+                if (data.bytes(TestFractal.BYTE)[0] == 0) { // the first tile, whose failure ends the export
+                    otherStarted.await(1, TimeUnit.SECONDS); // with a single thread, the other one never starts
+                    throw new IllegalStateException();
+                }
+                otherStarted.countDown();
+                job.join().completion().completeOnTimeout(null, 300, TimeUnit.MILLISECONDS).join();
+                otherEnded.set(true);
+            } catch (InterruptedException e) {
+                throw new AssertionError(e);
+            }
+        });
+        TestFractal fractal = new TestFractal(1, region -> { }, List.of(model));
+        StoredRender render = calculated(fractal.settings(1024, 10, 1), fractal.coloring());
+        job.complete(ImageExport.start(render, fractal.coloring(), "a.png", false, IGNORE));
+        assertInstanceOf(IllegalStateException.class, job.join().completion().join().cause());
+        assertTrue(otherEnded.get() || otherStarted.getCount() == 1);
+    }
+
     @Test
     void reportsProgressInRows() throws IOException {
         StoredRender render = calculated(FRACTAL.settings(30, 9000, 1), FRACTAL.coloring());
@@ -173,7 +274,8 @@ class ImageExportTest {
     @Test
     void acceptsOnlyPlainFileNames() throws IOException {
         StoredRender render = StoredRender.create(directory, FRACTAL.settings(1, 1, 1), FRACTAL.coloring());
-        for (String name : List.of("", ".png", "a.jpg", "../a.png", "a/b.png", "a\\b.png", "c:a.png", "a\n.png", "a?.png")) {
+        for (String name : List.of("", ".png", "a.jpg", "../a.png", "a/b.png", "a\\b.png", "c:a.png", "a\n.png", "a?.png",
+                "nul.png", "CON.png", "com1.png")) {
             assertFalse(ImageExport.isFileName(name), name);
             assertThrows(IllegalArgumentException.class,
                     () -> ImageExport.start(render, FRACTAL.coloring(), name, false, IGNORE));

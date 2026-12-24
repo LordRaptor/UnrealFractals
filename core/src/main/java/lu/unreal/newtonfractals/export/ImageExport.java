@@ -9,8 +9,10 @@ import lu.unreal.newtonfractals.engine.TileColoring;
 import lu.unreal.newtonfractals.engine.TileData;
 import lu.unreal.newtonfractals.engine.TileRegion;
 import lu.unreal.newtonfractals.files.AtomicFiles;
+import lu.unreal.newtonfractals.files.FileNames;
 import lu.unreal.newtonfractals.job.Job;
 import lu.unreal.newtonfractals.job.Progress;
+import lu.unreal.newtonfractals.job.Progress.Step;
 import lu.unreal.newtonfractals.job.ProgressReporter;
 import lu.unreal.newtonfractals.scene.ImageSize;
 import lu.unreal.newtonfractals.storage.StorageException;
@@ -20,11 +22,13 @@ import lu.unreal.newtonfractals.storage.StoredRender;
 import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalInt;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -51,13 +55,14 @@ import java.util.regex.Pattern;
 public final class ImageExport {
 
     private static final String ENDING = ".png";
-    private static final Pattern FILE_NAME = Pattern.compile("[^\\\\/:*?\"<>|\\p{Cntrl}]+\\.png");
+    private static final Pattern FILE_NAME = Pattern.compile(".+\\.png");
     /** About how much is compressed at once. Larger strips would hardly become smaller. */
     private static final int STRIP_BYTES = 1 << 20;
 
     private final StoredRender render;
     private final TileColoring coloring;
     private final List<Channel> channels;
+    private final OptionalInt dpi;
     private final int samplesPerSide;
     private final int width;
     private final int height;
@@ -67,8 +72,9 @@ public final class ImageExport {
     private final int threads;
     private volatile boolean stopped;
 
-    private ImageExport(StoredRender render, Coloring coloring) {
+    private ImageExport(StoredRender render, Coloring coloring, OptionalInt dpi) {
         this.render = render;
+        this.dpi = dpi;
         this.coloring = coloring.createColoring();
         channels = coloring.model().channels();
         samplesPerSide = render.settings().quality().supersampling();
@@ -92,15 +98,17 @@ public final class ImageExport {
 
     /**
      * Starts an export at low priority. The job fails with a {@link StorageException} if the render is not complete, or if a
-     * tile turns out to be damaged; then {@link StoredRender#calculate} repairs it. The image appears only when it is
+     * tile turns out to be damaged; then {@link StoredRender#calculate} repairs it. It also fails if nothing can be written into
+     * the directory of the render, even if that is complete. The image appears only when it is
      * finished: after a failure or cancellation, there is no new file, and an existing one is unchanged.
      *
      * @param coloring what to use. It is not saved, see {@link StoredRender#saveColoring}
+     * @param dpi      the resolution for printing to note in the image, which can be another one than that of the render
      * @param fileName a name for which {@link #isFileName} is true, such as {@link #freeFileName}
      * @param replace  whether to replace an existing image; otherwise, the job fails with {@link Problem#IMAGE_EXISTS}
      * @param listener receives the progress in rows of pixels, on the thread of the job. An exception fails the job
      */
-    public static Job start(StoredRender render, Coloring coloring, String fileName, boolean replace,
+    public static Job start(StoredRender render, Coloring coloring, OptionalInt dpi, String fileName, boolean replace,
                             Consumer<Progress> listener) {
         if (!isFileName(fileName)) {
             throw new IllegalArgumentException("Not a name for a PNG file: " + fileName);
@@ -110,7 +118,7 @@ public final class ImageExport {
         }
         Path target = render.imageDirectory().resolve(fileName);
         return render.startJob("image export", job -> {
-            render.recount();
+            render.recount(job::isCancelled);
             if (!render.isComplete()) {
                 throw new StorageException(Problem.INCOMPLETE, "Only " + render.tilesDone() + " of " + render.tilesTotal()
                         + " tiles of the render are finished");
@@ -118,14 +126,29 @@ public final class ImageExport {
             Files.createDirectories(render.imageDirectory());
             AtomicFiles.deleteLeftovers(render.imageDirectory(), FILE_NAME, Duration.ZERO);
             checkReplace(target, replace);
-            ProgressReporter reporter = new ProgressReporter(listener, 0, render.settings().size().height());
-            ImageExport export = new ImageExport(render, coloring);
-            AtomicFiles.write(target, true, out -> {
-                export.write(out, job, reporter);
-                checkReplace(target, replace); // again, because this took a while
-                job.throwIfCancelled();
-            });
+            ProgressReporter reporter = new ProgressReporter(listener, Step.WORKING, 0, render.settings().size().height());
+            ImageExport export = new ImageExport(render, coloring, dpi);
+            try {
+                AtomicFiles.write(target, true, out -> {
+                    export.write(out, job, reporter);
+                    checkReplace(target, replace); // again, because this took a while
+                    job.throwIfCancelled();
+                });
+            } catch (FileSystemException e) {
+                boolean renaming = e.getOtherFile() != null;
+                if (renaming && Files.exists(target)) {
+                    throw new StorageException(Problem.IMAGE_IN_USE, "The image " + target + " could not be replaced. Close it if "
+                            + "it is open in another program, or choose another name", e);
+                }
+                throw e;
+            }
         });
+    }
+
+    /** Notes the resolution for printing that the render was started with. */
+    public static Job start(StoredRender render, Coloring coloring, String fileName, boolean replace,
+                            Consumer<Progress> listener) {
+        return start(render, coloring, render.settings().dpi(), fileName, replace, listener);
     }
 
     private static void checkReplace(Path target, boolean replace) throws StorageException {
@@ -136,7 +159,7 @@ public final class ImageExport {
 
     /** Whether this is a possible name of an image: a file name without a directory that ends with {@code .png}. */
     public static boolean isFileName(String name) {
-        return FILE_NAME.matcher(name).matches() && !name.startsWith(".") && !name.startsWith(" ");
+        return FileNames.isPortable(name) && FILE_NAME.matcher(name).matches() && !name.startsWith(".");
     }
 
     /** Named after the color model, such as {@code by-root.png}, with a number if there already is such an image. */
@@ -163,7 +186,7 @@ public final class ImageExport {
         });
         try {
             OutputStream buffered = new BufferedOutputStream(out);
-            PngWriter png = new PngWriter(buffered, width, height, render.settings().dpi());
+            PngWriter png = new PngWriter(buffered, width, height, dpi);
             int blocksPerRow = Math.ceilDiv(width, blockPixels);
             int blockRowsPerBand = Math.ceilDiv(2 * threads, blocksPerRow);
             int bandRows = Math.min(height, blockPixels * blockRowsPerBand);

@@ -6,6 +6,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
 import java.util.Set;
@@ -48,6 +49,18 @@ class RenderEngineTest {
         }
         assertEquals(50 * 31, samples);
         assertEquals(GRID.tiles(tileSize).size(), tiles.stream().map(Tile::region).distinct().count());
+    }
+
+    @Test
+    void calculatesOnlyTheGivenTiles() {
+        List<TileRegion> some = GRID.tiles(10).subList(3, 7);
+        List<TileRegion> delivered = new ArrayList<>();
+        try (RenderEngine engine = engine(1)) {
+            assertEquals(RenderOutcome.COMPLETED,
+                    await(engine.submit(new PositionKernel(), some, tile -> delivered.add(tile.region()))));
+            assertThrows(IllegalArgumentException.class, () -> engine.submit(new PositionKernel(), List.of(), IGNORE));
+        }
+        assertEquals(some, delivered);
     }
 
     @Test

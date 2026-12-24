@@ -1,6 +1,7 @@
 package lu.unreal.newtonfractals.app;
 
 import javafx.event.ActionEvent;
+import javafx.geometry.Dimension2D;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
@@ -8,6 +9,7 @@ import javafx.scene.control.ColorPicker;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TitledPane;
 import javafx.scene.image.PixelReader;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseEvent;
@@ -24,6 +26,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -199,6 +202,7 @@ class RootEditingTest extends WindowTest {
     @Test
     void leavingAFieldOrEscapeRestoresItsValueAndTheMessage() throws Exception {
         Fx.run(() -> {
+            unfold("viewport");
             NumberField height = field("height");
             height.requestFocus();
             height.setText("1e300");
@@ -354,6 +358,45 @@ class RootEditingTest extends WindowTest {
             link.fire();
             return Window.getWindows().stream().filter(window -> window instanceof Stage && window != stage)
                     .map(Stage.class::cast).findFirst().orElseThrow();
+        });
+    }
+
+    /** They are also shortcuts in the menu. */
+    @Test
+    void homeAndDeleteBelongToAFieldWithTheFocus() throws Exception {
+        Fx.run(() -> {
+            model.selectRoot(1);
+            model.setViewport(new Viewport(1, 1, 1));
+            NumberField field = field("factor-re");
+            field.requestFocus();
+            field.end();
+            press(field, KeyCode.DELETE);
+            press(field, KeyCode.HOME);
+            assertEquals(3, count());
+            assertEquals(new Viewport(1, 1, 1), model.viewport());
+            assertEquals(0, field.getCaretPosition());
+        });
+    }
+
+    @Test
+    void foldedSectionsAndTheWindowSizeAreRemembered() throws Exception {
+        Fx.run(() -> {
+            assertFalse(find("#section-viewport", TitledPane.class).isExpanded());
+            unfold("viewport");
+            find("#section-roots", TitledPane.class).setExpanded(false);
+            stage.setWidth(900);
+            stage.setHeight(700);
+        });
+        Fx.waitFor("the size is remembered", () -> new Dimension2D(900, 700).equals(settings.window()));
+        assertFalse(settings.maximized());
+        assertEquals(Set.of("roots", "preview-quality", "polynomial", "final-render"), settings.foldedSections());
+        Fx.run(() -> {
+            Stage next = new Stage();
+            try (ExplorerView again = new ExplorerView(new ExplorerModel(), settings, dialogs, files)) {
+                again.attachTo(next);
+                assertEquals(900, next.getWidth());
+                assertEquals(700, next.getHeight());
+            }
         });
     }
 

@@ -4,6 +4,7 @@ module lu.unreal.newtonfractals.core {
     exports lu.unreal.newtonfractals.coloring;
     exports lu.unreal.newtonfractals.engine;
     exports lu.unreal.newtonfractals.export;
+    exports lu.unreal.newtonfractals.files;
     exports lu.unreal.newtonfractals.fractal;
     exports lu.unreal.newtonfractals.fractal.newton;
     exports lu.unreal.newtonfractals.job;

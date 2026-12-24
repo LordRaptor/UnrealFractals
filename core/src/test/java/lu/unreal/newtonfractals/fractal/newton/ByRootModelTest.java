@@ -2,6 +2,7 @@ package lu.unreal.newtonfractals.fractal.newton;
 
 import lu.unreal.newtonfractals.coloring.ChoiceSetting.Option;
 import lu.unreal.newtonfractals.coloring.SettingValues;
+import lu.unreal.newtonfractals.engine.TileData;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
@@ -62,9 +63,15 @@ class ByRootModelTest {
     void tellsVerySlowSamplesApart() {
         SettingValues values = defaults.with(ByRootModel.ROOT_COLORS, List.of(0xFFFFFF)).with(ByRootModel.STRENGTH, 1.0)
                 .with(ByRootModel.HALF_ITERATIONS, 1000.0).with(ByRootModel.CONTRAST, 1.0);
+        TileData everyCount = new TileData(MODEL.channels(), 256, 256);
+        for (int n = 0; n <= 65_535; n++) {
+            everyCount.shorts(NewtonKernel.ITERATIONS)[n] = (short) n;
+        }
+        int[] colors = new int[65_536];
+        MODEL.createColoring(values).color(everyCount, colors);
         int previous = 255;
         for (int n = 0; n <= 65_535; n++) {
-            int brightness = brightness(color(values, 0, n, 1));
+            int brightness = brightness(colors[n]);
             assertEquals(255 / (1 + n / 1000.0), brightness, 1, "at " + n);
             assertTrue(brightness <= previous);
             previous = brightness;

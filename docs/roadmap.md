@@ -16,10 +16,10 @@ Each task ends with a passing build, tests for what it added, and its status upd
 | 6 | Coloring | 4 | Done |
 | 7 | Stored, resumable renders | 2, 3 | Done |
 | 8 | Image export | 6, 7 | Done |
-| 9 | Export in the app | 5, 8 | Not started |
+| 9 | Export in the app | 5, 8 | Done |
 
 Tasks 2 and 3 are independent of each other, as are 5, 6 and 7. **After task 5 the app is already usable for
-exploring.** After task 9 the first version is complete.
+exploring.** With task 9 the first version is complete.
 
 ## 1. Project setup
 **Scope:** `core` and `app` subprojects, the versions in design section 3, committed Gradle wrapper, removal of unused

@@ -1,0 +1,63 @@
+{
+  "format": "fractal-explorer-scene",
+  "version": 1,
+  "fractal": "newton",
+  "parameters": {
+    "roots": [
+      {
+        "re": 1,
+        "im": 0
+      },
+      {
+        "re": -0.5,
+        "im": 0.8660254037844386
+      },
+      {
+        "re": -0.5,
+        "im": -0.8660254037844386
+      }
+    ],
+    "a": {
+      "re": 1,
+      "im": 0
+    },
+    "epsilon": 0.000001
+  },
+  "viewport": {
+    "centerRe": -0.02,
+    "centerIm": 0,
+    "height": 1.8
+  },
+  "frame": "1:1",
+  "previewQuality": {
+    "iterationLimit": 100,
+    "supersampling": 1,
+    "useFinalQuality": false
+  },
+  "finalQuality": {
+    "iterationLimit": 500,
+    "supersampling": 4
+  },
+  "outputSize": {
+    "width": 1024,
+    "height": 1024
+  },
+  "coloring": {
+    "model": "by-root",
+    "settings": {
+      "rootColors": [
+        "#52adff",
+        "#52ff52",
+        "#ff5284"
+      ],
+      "shadeBy": "iterations",
+      "strength": 0.9,
+      "contrast": 2.8,
+      "halfIterations": 11,
+      "halfDistance": 10,
+      "unconverged": "#000000",
+      "undefined": "#000000"
+    },
+    "otherSettings": {}
+  }
+}

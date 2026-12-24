@@ -17,6 +17,7 @@ import lu.unreal.newtonfractals.files.TextFiles;
 import lu.unreal.newtonfractals.fractal.Fractal;
 import lu.unreal.newtonfractals.job.Job;
 import lu.unreal.newtonfractals.job.Progress;
+import lu.unreal.newtonfractals.job.Progress.Step;
 import lu.unreal.newtonfractals.job.ProgressReporter;
 import lu.unreal.newtonfractals.json.FileFormatException;
 import lu.unreal.newtonfractals.json.JsonFields;
@@ -34,7 +35,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
@@ -67,9 +67,8 @@ public final class StoredRender {
     private final TileStore tiles;
     /** All tiles of the render, from the center outwards. */
     private final List<TileRegion> regions;
-    /** Tiles that look finished, but turned out to be damaged. */
-    private final Set<TileRegion> damaged = ConcurrentHashMap.newKeySet();
-    private volatile int tilesDone;
+    /** Guarded by this. */
+    private Set<TileRegion> finished = new HashSet<>();
 
     private StoredRender(Path directory, RenderSettings settings) {
         this.directory = directory;
@@ -138,13 +137,24 @@ public final class StoredRender {
      * @param known the fractals that may appear
      */
     public static StoredRender open(Path directory, List<? extends Fractal<?>> known) throws StorageException {
+        return open(directory, known, Cancellation.NEVER);
+    }
+
+    /**
+     * Counting can take half a minute for the largest renders, so it can be cancelled.
+     *
+     * @throws CancellationException if it was
+     */
+    public static StoredRender open(Path directory, List<? extends Fractal<?>> known, Cancellation cancel)
+            throws StorageException {
         Path absolute = directory.toAbsolutePath().normalize();
         StoredRender render = new StoredRender(absolute, readSettings(absolute, known));
-        render.findFinishedTiles();
+        render.recount(cancel);
         return render;
     }
 
-    private static RenderSettings readSettings(Path directory, List<? extends Fractal<?>> known) throws StorageException {
+    /** Only reads what a render shows, without looking at its tiles. */
+    public static RenderSettings readSettings(Path directory, List<? extends Fractal<?>> known) throws StorageException {
         Path file = directory.resolve(SETTINGS_FILE);
         try {
             return RenderCodec.read(TextFiles.read(file, "a render"), known);
@@ -177,12 +187,20 @@ public final class StoredRender {
     }
 
     /** Finished tiles, up to date also while calculating. Goes down if tiles turn out to be damaged. */
-    public int tilesDone() {
-        return tilesDone;
+    public synchronized int tilesDone() {
+        return finished.size();
     }
 
     public boolean isComplete() {
-        return tilesDone == tilesTotal();
+        return tilesDone() == tilesTotal();
+    }
+
+    /**
+     * Whether jobs can write into the directory. Otherwise they fail with {@link Problem#READ_ONLY}, even an export of a
+     * complete render, because the lock and the images are inside the directory.
+     */
+    public boolean isWritable() {
+        return DirectoryLock.isPossible(directory);
     }
 
     /** What {@code coloring.json} contains, or the default colors if there is no such file. */
@@ -224,52 +242,47 @@ public final class StoredRender {
      * <p>Every worker writes the tile that it calculated before it starts the next one, so there are never more tiles in memory
      * than {@link RenderEngine#exportThreads}.
      *
-     * @param listener receives the progress in tiles, first at the start and then after every tile, on threads of the job but
-     *                 never on two at once. Calculating waits for it, so it should return quickly. An exception fails the job
+     * @param listener receives the progress in tiles, first at the start of a step and then after every tile, on threads of the
+     *                 job but never on two at once. If there are finished tiles, the first step is {@link Step#CHECKING} them.
+     *                 The job waits for the listener, so it should return quickly. An exception fails the job
      */
     public Job calculate(Consumer<Progress> listener) {
         return startJob("render", job -> {
             tiles.createDirectory();
             tiles.deleteLeftovers();
-            Set<TileRegion> stored = findFinishedTiles();
-            ProgressReporter reporter = new ProgressReporter(progress -> {
-                tilesDone = (int) progress.done();
-                listener.accept(progress);
-            }, stored.size(), regions.size());
-            RenderOutcome outcome;
+            recount(job::isCancelled);
             try (RenderEngine engine = RenderEngine.forExport()) {
-                ResumingKernel resuming = new ResumingKernel(stored, reporter);
-                RenderJob calculation = engine.submit(resuming, settings.grid(), TileCodec.TILE_SIZE, tile -> {
-                    if (resuming.reused.remove(tile.region())) {
-                        return;
-                    }
-                    tiles.write(tile);
-                    damaged.remove(tile.region());
-                    reporter.finished(1);
-                });
-                job.onCancel(calculation::cancel);
-                outcome = calculation.completion().join();
-            }
-            switch (outcome.status()) {
-                case COMPLETED -> { }
-                case CANCELLED -> throw new CancellationException();
-                case FAILED -> throw outcome.cause();
+                List<TileRegion> stored = regions(true);
+                if (!stored.isEmpty()) {
+                    ProgressReporter checked = new ProgressReporter(listener, Step.CHECKING, 0, stored.size());
+                    run(job, engine.submit(new CheckingKernel(), stored, tile -> checked.finished(1)));
+                }
+                List<TileRegion> missing = regions(false);
+                ProgressReporter calculated = new ProgressReporter(listener, Step.WORKING, regions.size() - missing.size(),
+                        regions.size());
+                if (!missing.isEmpty()) {
+                    run(job, engine.submit(kernel, missing, tile -> {
+                        tiles.write(tile);
+                        setFinished(tile.region(), true);
+                        calculated.finished(1);
+                    }));
+                }
             }
         });
     }
 
-    /** Takes the values of finished tiles from their files, after checking them, and calculates all others. */
-    private final class ResumingKernel implements TileKernel {
-
-        private final Set<TileRegion> stored;
-        private final ProgressReporter reporter;
-        /** Tiles that are not to be written again. */
-        final Set<TileRegion> reused = ConcurrentHashMap.newKeySet();
-
-        ResumingKernel(Set<TileRegion> stored, ProgressReporter reporter) {
-            this.stored = stored;
-            this.reporter = reporter;
+    private static void run(Job job, RenderJob step) throws Throwable {
+        job.onCancel(step::cancel);
+        RenderOutcome outcome = step.completion().join();
+        switch (outcome.status()) {
+            case COMPLETED -> { }
+            case CANCELLED -> throw new CancellationException();
+            case FAILED -> throw outcome.cause();
         }
+    }
+
+    /** Reads tiles instead of calculating them. Those that turn out to be damaged no longer count as finished. */
+    private final class CheckingKernel implements TileKernel {
 
         @Override
         public List<Channel> channels() {
@@ -278,22 +291,16 @@ public final class StoredRender {
 
         @Override
         public boolean compute(TileRegion region, TileData out, Cancellation cancel) {
-            if (stored.contains(region)) {
-                if (canReuse(region, out)) {
-                    reused.add(region);
-                    return true;
-                }
-                reporter.lost(1);
-            }
-            return kernel.compute(region, out, cancel);
-        }
-
-        private boolean canReuse(TileRegion region, TileData out) {
+            boolean valid;
             try {
-                return tiles.read(region, out);
+                valid = tiles.read(region, out);
             } catch (IOException e) {
-                return false; // if the disk does not work, writing the tile will fail as well
+                valid = false; // if the disk does not work, writing the tile will fail as well
             }
+            if (!valid) {
+                setFinished(region, false);
+            }
+            return true;
         }
     }
 
@@ -314,11 +321,7 @@ public final class StoredRender {
         } catch (IOException e) {
             throw StorageException.reading(tiles.file(region), e);
         }
-        synchronized (damaged) {
-            if (damaged.add(region)) {
-                tilesDone--;
-            }
-        }
+        setFinished(region, false);
         throw new StorageException(Problem.INCOMPLETE, "Tile " + tiles.file(region).getFileName()
                 + " of the render is missing or damaged. Continue the render to calculate it again");
     }
@@ -354,20 +357,37 @@ public final class StoredRender {
         return new TileRegion(grid, x, y, Math.min(size, grid.width() - x), Math.min(size, grid.height() - y));
     }
 
-    /** Looks at the disk again, in case another process has worked on the render or files were deleted. */
-    public void recount() {
-        findFinishedTiles();
-    }
-
-    /** Also updates the number of finished tiles. */
-    private Set<TileRegion> findFinishedTiles() {
-        Set<TileRegion> finished = new HashSet<>();
+    /**
+     * Counts the finished tiles again, in case another process has worked on the render or files were deleted. Damaged data is
+     * not noticed.
+     *
+     * @throws CancellationException if cancelled; then the number stays what it was
+     */
+    public void recount(Cancellation cancel) {
+        Set<TileRegion> found = new HashSet<>();
         for (TileRegion region : regions) {
-            if (!damaged.contains(region) && tiles.looksFinished(region)) {
-                finished.add(region);
+            if (cancel.isCancelled()) {
+                throw new CancellationException();
+            }
+            if (tiles.looksFinished(region)) {
+                found.add(region);
             }
         }
-        tilesDone = finished.size();
-        return finished;
+        synchronized (this) {
+            finished = found;
+        }
+    }
+
+    /** All tiles that are finished, or all that are not, from the center outwards. */
+    private synchronized List<TileRegion> regions(boolean isFinished) {
+        return regions.stream().filter(region -> finished.contains(region) == isFinished).toList();
+    }
+
+    private synchronized void setFinished(TileRegion region, boolean isFinished) {
+        if (isFinished) {
+            finished.add(region);
+        } else {
+            finished.remove(region);
+        }
     }
 }

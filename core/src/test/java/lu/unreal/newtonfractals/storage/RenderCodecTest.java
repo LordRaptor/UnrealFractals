@@ -76,6 +76,13 @@ class RenderCodecTest {
                 new TestFractal(2, region -> { }).settings(300, 200, 2));
         different.forEach(settings -> hashes.add(hash(settings)));
         assertEquals(different.size(), hashes.size());
+        for (RenderSettings one : different) {
+            for (RenderSettings other : different) {
+                assertEquals(one == other, one.calculatesSameAs(other));
+            }
+        }
+        assertTrue(SETTINGS.calculatesSameAs(withDpi(300)));
+        assertTrue(withDpi(300).calculatesSameAs(SETTINGS));
         assertEquals(hash(SETTINGS), hash(withDpi(300)), "the resolution is only noted in the image");
     }
 

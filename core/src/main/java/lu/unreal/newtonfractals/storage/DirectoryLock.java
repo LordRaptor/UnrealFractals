@@ -5,6 +5,8 @@ import lu.unreal.newtonfractals.storage.StorageException.Problem;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.HashSet;
@@ -56,6 +58,10 @@ final class DirectoryLock implements AutoCloseable {
                 throw locked(directory);
             }
             return new DirectoryLock(real, channel);
+        } catch (AccessDeniedException e) {
+            release(real, null);
+            throw new StorageException(Problem.READ_ONLY, "The folder " + directory + " is write-protected, so nothing can be "
+                    + "calculated or exported in it. Copy it to another place first", e);
         } catch (IOException e) {
             release(real, channel);
             throw StorageException.writing(directory, e);
@@ -63,6 +69,12 @@ final class DirectoryLock implements AutoCloseable {
             release(real, channel);
             throw e;
         }
+    }
+
+    /** Whether nothing but the permissions keeps {@link #acquire} from working. */
+    static boolean isPossible(Path directory) {
+        Path file = directory.resolve(FILE_NAME);
+        return Files.isWritable(Files.exists(file) ? file : directory);
     }
 
     private static boolean lock(FileChannel channel) throws IOException {

@@ -36,6 +36,24 @@ class WindowDialogsTest extends WindowTest {
         assertEquals("What went wrong", content);
     }
 
+    @ParameterizedTest
+    @CsvSource({"YES, true", "CANCEL_CLOSE, false"})
+    void asksBeforeStoppingARender(ButtonData button, boolean expected) throws Exception {
+        assertEquals(expected, Fx.call(() -> {
+            Platform.runLater(() -> answer(button));
+            return real.askToStopRender();
+        }));
+        assertTrue(content.contains("all finished tiles are kept"));
+    }
+
+    @Test
+    void listsTheControls() throws Exception {
+        Fx.run(() -> {
+            Platform.runLater(() -> answer(ButtonData.CANCEL_CLOSE));
+            real.showControls();
+        });
+    }
+
     private void answer(ButtonData button) {
         DialogPane dialog = Window.getWindows().stream().map(window -> window.getScene().getRoot())
                 .filter(DialogPane.class::isInstance).map(DialogPane.class::cast).findFirst().orElseThrow();
