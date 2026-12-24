@@ -90,3 +90,14 @@ On 2026-12-24, after the Julia sets were added, at 1200x800 and on a busy comput
 
 Dragging c is as direct as dragging a root, and at full resolution most of the time. On the map only the small picture is calculated, by two threads
 at low priority, and on the Julia side only the large one.
+
+On 2026-12-24, after Nova was added, at 1200x800, with `-Ponly=nova`. The point c went around the largest black disc of the map:
+
+| | Map, picture | Map, c, small picture | Picture, c on the small map | Picture, a root |
+|---|---|---|---|---|
+| New pictures per second | 77 | 77 | 83 | 59 |
+| Resolution while dragging | 1/4 | 1/2 | 1/4 and 1/8 | 1/4, at times 1/8 |
+| Latency, median / 95% below | 23 / 30 ms | 22 / 34 ms | 22 / 34 ms | 29 / 48 ms |
+| Full resolution after the last change, median / longest of 5 | 330 / 374 ms | 224 / 225 ms | 458 / 545 ms | 408 / 534 ms |
+
+All are far above 30 pictures per second. While a root is dragged, the large picture and the small map are both calculated.
