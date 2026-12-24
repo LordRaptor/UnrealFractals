@@ -75,7 +75,7 @@ public final class ImageExport {
     private ImageExport(StoredRender render, Coloring coloring, OptionalInt dpi) {
         this.render = render;
         this.dpi = dpi;
-        this.coloring = coloring.createColoring();
+        this.coloring = coloring.createColoring(render.settings().definition());
         channels = coloring.model().channels();
         samplesPerSide = render.settings().quality().supersampling();
         width = render.settings().size().width();
@@ -113,9 +113,7 @@ public final class ImageExport {
         if (!isFileName(fileName)) {
             throw new IllegalArgumentException("Not a name for a PNG file: " + fileName);
         }
-        if (!coloring.models().equals(render.settings().definition().fractal().colorModels())) {
-            throw new IllegalArgumentException("The coloring belongs to another fractal");
-        }
+        coloring.checkBelongsTo(render.settings().definition());
         Path target = render.imageDirectory().resolve(fileName);
         return render.startJob("image export", job -> {
             render.recount(job::isCancelled);

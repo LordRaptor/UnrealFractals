@@ -262,7 +262,7 @@ class SceneCodecTest {
         }
 
         @Override
-        public TileColoring createColoring(SettingValues values) {
+        public TileColoring createColoring(SettingValues values, FractalDefinition<?> definition) {
             throw new UnsupportedOperationException();
         }
     };

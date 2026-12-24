@@ -7,6 +7,7 @@ import lu.unreal.newtonfractals.coloring.Setting;
 import lu.unreal.newtonfractals.coloring.SettingValues;
 import lu.unreal.newtonfractals.engine.Channel;
 import lu.unreal.newtonfractals.engine.TileColoring;
+import lu.unreal.newtonfractals.fractal.FractalDefinition;
 
 import java.util.List;
 
@@ -52,7 +53,7 @@ public final class PeriodicModel implements ColorModel {
     }
 
     @Override
-    public TileColoring createColoring(SettingValues values) {
+    public TileColoring createColoring(SettingValues values, FractalDefinition<?> definition) {
         return new ClassicColoring(values.get(HUE_SHIFT), values.get(SATURATION_PERIOD),
                 (int) Math.round(values.get(MAX_ITERATIONS)), values.get(WAVE_SPEED), 1, values);
     }

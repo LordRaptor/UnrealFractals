@@ -7,11 +7,26 @@ import lu.unreal.newtonfractals.engine.Channel;
 import lu.unreal.newtonfractals.engine.TileData;
 import lu.unreal.newtonfractals.engine.TileRegion;
 import lu.unreal.newtonfractals.engine.Viewport;
+import lu.unreal.newtonfractals.fractal.FractalDefinition;
+
+import java.util.List;
 
 /** Values to be colored in tests. */
 final class Samples {
 
+    /** The roots of z^3 - 1. */
+    static final List<Root> THREE_ROOTS =
+            List.of(new Root(1, 0), new Root(-0.5, Math.sqrt(0.75)), new Root(-0.5, -Math.sqrt(0.75)));
+
+    /** Simple roots and A = 1, which is what most tests need. */
+    static final FractalDefinition<NewtonFormula> PLAIN = definition(THREE_ROOTS, 1, 0);
+
     private Samples() {
+    }
+
+    static FractalDefinition<NewtonFormula> definition(List<Root> roots, double aRe, double aIm) {
+        return new FractalDefinition<>(NewtonFractal.INSTANCE,
+                new NewtonFormula(roots, aRe, aIm, NewtonParameters.DEFAULT_EPSILON));
     }
 
     /** One sample. The tile has only the channels that the model says it reads. */
@@ -28,7 +43,7 @@ final class Samples {
             }
         }
         int[] argb = new int[1];
-        model.createColoring(values).color(data, argb);
+        model.createColoring(values, PLAIN).color(data, argb);
         return argb[0];
     }
 

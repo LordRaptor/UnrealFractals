@@ -6,6 +6,7 @@ import lu.unreal.newtonfractals.engine.TileColoring;
 import lu.unreal.newtonfractals.engine.TileData;
 import lu.unreal.newtonfractals.engine.TileRegion;
 import lu.unreal.newtonfractals.engine.Viewport;
+import lu.unreal.newtonfractals.fractal.FractalDefinition;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Mode;
@@ -29,6 +30,7 @@ public class ColoringBenchmark {
     @Param({"by-root", "by-root both", "classic-periodic", "classic-smooth", "grayscale"})
     String model;
 
+    private FractalDefinition<?> definition;
     private Coloring settings;
     private TileColoring coloring;
     private TileData data;
@@ -36,7 +38,10 @@ public class ColoringBenchmark {
 
     @Setup
     public void setUp() {
-        NewtonKernel kernel = new NewtonKernel(EvaluationBenchmark.parameters(8, 1, 0));
+        NewtonParameters parameters = EvaluationBenchmark.parameters(8, 1, 0);
+        definition = new FractalDefinition<>(NewtonFractal.INSTANCE, new NewtonFormula(parameters.roots(), parameters.aRe(),
+                parameters.aIm(), parameters.epsilon()));
+        NewtonKernel kernel = new NewtonKernel(parameters);
         data = new TileData(kernel.channels(), SIZE, SIZE);
         kernel.compute(new TileRegion(Viewport.DEFAULT.grid(SIZE, SIZE), 0, 0, SIZE, SIZE), data, Cancellation.NEVER);
         settings = Coloring.defaults(NewtonFractal.INSTANCE.colorModels());
@@ -45,7 +50,7 @@ public class ColoringBenchmark {
         if (model.endsWith("both")) {
             settings = settings.with(ByRootModel.INSTANCE, ByRootModel.SHADE_BY, ByRootModel.BY_BOTH);
         }
-        coloring = settings.createColoring();
+        coloring = settings.createColoring(definition);
     }
 
     @Benchmark
@@ -57,6 +62,6 @@ public class ColoringBenchmark {
     /** What every change of a setting costs in addition: the lookup tables. */
     @Benchmark
     public TileColoring create() {
-        return settings.createColoring();
+        return settings.createColoring(definition);
     }
 }

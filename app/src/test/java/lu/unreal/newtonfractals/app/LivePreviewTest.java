@@ -42,7 +42,7 @@ class LivePreviewTest {
     }
 
     private void show() {
-        preview.show(model.previewRequestProperty().get(), model.roots());
+        preview.show(model.previewRequestProperty().get(), model.state().pictureSource());
     }
 
     /** Takes deliveries until the current request has its final picture. */
@@ -64,7 +64,7 @@ class LivePreviewTest {
 
     /** Everything in one color. */
     private static PictureColoring plain(int argb) {
-        return roots -> (data, colors) -> Arrays.fill(colors, argb);
+        return source -> (data, colors) -> Arrays.fill(colors, argb);
     }
 
     @AfterEach
@@ -145,7 +145,7 @@ class LivePreviewTest {
             PaintedFrame recolored = waitForColoring(model.sceneColoring());
             assertSame(values, preview.calculatedFrame());
             assertTrue(recolored.isFinal());
-            int[] expected = PaintedFrame.paint(values, model.sceneColoring(), model.roots()).argb();
+            int[] expected = PaintedFrame.paint(values, model.sceneColoring(), model.state().pictureSource()).argb();
             assertTrue(Arrays.equals(expected, recolored.argb()), colorModel.id());
         }
     }
@@ -158,14 +158,14 @@ class LivePreviewTest {
         waitForFinalPicture();
         CountDownLatch started = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
-        PictureColoring slow = roots -> {
+        PictureColoring slow = source -> {
             started.countDown();
             await(release);
             return (data, colors) -> Arrays.fill(colors, 0xFF000001);
         };
         preview.recolor(slow);
         started.await();
-        preview.recolor(roots -> {
+        preview.recolor(source -> {
             throw new AssertionError("was replaced before it was used");
         });
         PictureColoring last = plain(0xFF000003);
@@ -272,7 +272,7 @@ class LivePreviewTest {
         }
 
         @Override
-        public TileColoring forRoots(RootList roots) {
+        public TileColoring forPicture(PictureSource source) {
             if (!used.getAndSet(true)) {
                 started.countDown();
                 LivePreviewTest.await(release);
@@ -316,7 +316,7 @@ class LivePreviewTest {
         TileColoring broken = (data, argb) -> {
             throw new IllegalStateException("broken");
         };
-        create(roots -> broken);
+        create(source -> broken);
         show();
         uiActions.take().run();
         Throwable failure = preview.failureProperty().get();
@@ -338,7 +338,7 @@ class LivePreviewTest {
         PreviewRequest request = model.previewRequestProperty().get();
         PreviewRequest failing = new PreviewRequest(new FailingKernel(request.kernel().channels()), request.viewport(), 100,
                 60, 1);
-        preview.show(failing, RootList.of(List.<Root>of()));
+        preview.show(failing, model.state().pictureSource());
         while (preview.failureProperty().get() == null) {
             uiActions.take().run();
         }

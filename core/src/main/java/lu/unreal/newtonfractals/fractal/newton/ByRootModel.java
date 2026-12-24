@@ -2,22 +2,25 @@ package lu.unreal.newtonfractals.fractal.newton;
 
 import lu.unreal.newtonfractals.coloring.ChoiceSetting;
 import lu.unreal.newtonfractals.coloring.ColorModel;
+import lu.unreal.newtonfractals.coloring.FlagSetting;
 import lu.unreal.newtonfractals.coloring.NumberSetting;
 import lu.unreal.newtonfractals.coloring.NumberSetting.Slider;
-import lu.unreal.newtonfractals.coloring.PartColorsSetting;
 import lu.unreal.newtonfractals.coloring.Setting;
 import lu.unreal.newtonfractals.coloring.SettingValues;
 import lu.unreal.newtonfractals.engine.Channel;
 import lu.unreal.newtonfractals.engine.TileColoring;
 import lu.unreal.newtonfractals.engine.TileData;
+import lu.unreal.newtonfractals.fractal.FractalDefinition;
 
 import java.util.List;
+import java.util.stream.IntStream;
 
 /**
  * One color for each root, darker the more iterations it took to get there, or the further the orbit went away.
  *
  * <p>The shade of a value v is {@code x / (1 + x)} with {@code x = (v / half) ^ contrast}. It depends on ratios instead of
  * differences, so 5 and 10 iterations can be told apart as well as 50 and 100, and slow fractals do not become black.
+ * Iterations that only A and multiple roots cause are left out, see {@link EvenedIterations}.
  *
  * <p>Of roots at the same position, only the color of the first one appears, because the kernel reports the lowest index for
  * all of them.
@@ -26,15 +29,15 @@ public final class ByRootModel implements ColorModel {
 
     public static final ByRootModel INSTANCE = new ByRootModel();
 
-    static final PartColorsSetting ROOT_COLORS = new PartColorsSetting("rootColors", "Root colors",
-            "The color of each root");
-
     static final ChoiceSetting.Option BY_ITERATIONS = new ChoiceSetting.Option("iterations", "Iterations");
     static final ChoiceSetting.Option BY_DISTANCE = new ChoiceSetting.Option("distance", "Distance");
     static final ChoiceSetting.Option BY_BOTH = new ChoiceSetting.Option("both", "Both");
     static final ChoiceSetting SHADE_BY = new ChoiceSetting("shadeBy", "Shade by",
             "What makes a color darker: the number of iterations, the largest distance from 0 on the way to the root, or both",
             List.of(BY_ITERATIONS, BY_DISTANCE, BY_BOTH), BY_ITERATIONS);
+    static final FlagSetting EVEN_OUT = new FlagSetting("evenOut", "Even out A",
+            "Does not count the iterations that A and multiple roots only add at the end, so that they change the shape and "
+                    + "hardly the brightness. Not used when shading by distance.", true);
     static final NumberSetting STRENGTH = new NumberSetting("strength", "Shading",
             "How dark the darkest shade is: 0 for plain colors, 1 for black", 0, 1, 0.01, 0.85, Slider.LINEAR);
     static final NumberSetting CONTRAST = new NumberSetting("contrast", "Contrast",
@@ -73,13 +76,13 @@ public final class ByRootModel implements ColorModel {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(ROOT_COLORS, SHADE_BY, STRENGTH, CONTRAST, HALF_ITERATIONS, HALF_DISTANCE,
+        return List.of(NewtonColors.ROOT_COLORS, SHADE_BY, EVEN_OUT, STRENGTH, CONTRAST, HALF_ITERATIONS, HALF_DISTANCE,
                 NewtonColors.UNCONVERGED, NewtonColors.UNDEFINED);
     }
 
     @Override
-    public TileColoring createColoring(SettingValues values) {
-        return new ByRoot(values);
+    public TileColoring createColoring(SettingValues values, FractalDefinition<?> definition) {
+        return new ByRoot(values, (NewtonFormula) definition.parameters());
     }
 
     /** One of {@link NewtonParameters#MAX_ROOTS} distinct colors for new roots, and for all roots without a color. */
@@ -118,16 +121,21 @@ public final class ByRootModel implements ColorModel {
 
         /** The colors at root * LEVELS + level; the last level is the full color. */
         private final int[] shades = new int[NewtonParameters.MAX_ROOTS * LEVELS];
-        /** From 0 for the darkest to 1; null if not used. */
+        /**
+         * From 0 for the darkest to 1; null if not used. There is one table of ITERATION_ENTRIES for each multiplicity of a
+         * root, or for all together.
+         */
         private final float[] lightByIterations;
+        /** Where the table of each root begins. */
+        private final int[] iterationTables = new int[NewtonParameters.MAX_ROOTS];
         private final float[] lightByDistance;
         private final int unconverged;
         private final int undefined;
 
-        ByRoot(SettingValues values) {
+        ByRoot(SettingValues values, NewtonFormula formula) {
             unconverged = NewtonColors.unconverged(values);
             undefined = NewtonColors.undefined(values);
-            List<Integer> colors = values.get(ROOT_COLORS);
+            List<Integer> colors = values.get(NewtonColors.ROOT_COLORS);
             double strength = values.get(STRENGTH);
             for (int root = 0; root < NewtonParameters.MAX_ROOTS; root++) {
                 int rgb = root < colors.size() ? colors.get(root) : defaultColor(root);
@@ -142,11 +150,7 @@ public final class ByRootModel implements ColorModel {
             if (shadeBy.equals(BY_DISTANCE)) {
                 lightByIterations = null;
             } else {
-                lightByIterations = new float[ITERATION_ENTRIES];
-                for (int i = 0; i < ITERATION_ENTRIES; i++) {
-                    int n = i < EXACT_ITERATIONS ? i : EXACT_ITERATIONS + (i - EXACT_ITERATIONS) * ITERATIONS_PER_ENTRY;
-                    lightByIterations[i] = light(n, values.get(HALF_ITERATIONS), contrast);
-                }
+                lightByIterations = createLightByIterations(values, formula, contrast);
             }
             if (shadeBy.equals(BY_ITERATIONS)) {
                 lightByDistance = null;
@@ -157,6 +161,40 @@ public final class ByRootModel implements ColorModel {
                     lightByDistance[i] = light(distance, values.get(HALF_DISTANCE), contrast);
                 }
             }
+        }
+
+        private float[] createLightByIterations(SettingValues values, NewtonFormula formula, double contrast) {
+            double half = values.get(HALF_ITERATIONS);
+            if (!values.get(EVEN_OUT)) {
+                float[] light = new float[ITERATION_ENTRIES];
+                for (int i = 0; i < ITERATION_ENTRIES; i++) {
+                    light[i] = light(iterations(i), half, contrast);
+                }
+                return light;
+            }
+            EvenedIterations evened = new EvenedIterations(formula);
+            int[] multiplicities = IntStream.range(0, NewtonParameters.MAX_ROOTS).map(evened::multiplicity).toArray();
+            int[] different = IntStream.of(multiplicities).distinct().toArray();
+            float[] light = new float[different.length * ITERATION_ENTRIES];
+            for (int table = 0; table < different.length; table++) {
+                int start = table * ITERATION_ENTRIES;
+                EvenedIterations.Correction correction = evened.correction(different[table]);
+                for (int i = 0; i < ITERATION_ENTRIES; i++) {
+                    light[start + i] = light(correction.apply(iterations(i)), half, contrast);
+                }
+                for (int root = 0; root < iterationTables.length; root++) {
+                    if (multiplicities[root] == different[table]) {
+                        iterationTables[root] = start;
+                    }
+                }
+            }
+            return light;
+        }
+
+        /** The first number of iterations that uses this entry of a table. */
+        private static int iterations(int entry) {
+            return entry < EXACT_ITERATIONS ? entry
+                    : EXACT_ITERATIONS + (entry - EXACT_ITERATIONS) * ITERATIONS_PER_ENTRY;
         }
 
         private static int scale(int channel, double brightness) {
@@ -183,10 +221,11 @@ public final class ByRootModel implements ColorModel {
             final short[] iterations = data.shorts(NewtonKernel.ITERATIONS);
             final int[] shades = this.shades;
             final float[] light = lightByIterations;
+            final int[] tables = iterationTables;
             for (int i = 0; i < roots.length; i++) {
                 int root = roots[i];
                 argb[i] = root < 0 ? missing(root)
-                        : shades[root * LEVELS + level(light[iterationIndex(iterations[i] & 0xFFFF)])];
+                        : shades[root * LEVELS + level(light[tables[root] + iterationIndex(iterations[i] & 0xFFFF)])];
             }
         }
 
@@ -207,11 +246,13 @@ public final class ByRootModel implements ColorModel {
             final float[] maxAbs = data.floats(NewtonKernel.MAX_ABS);
             final int[] shades = this.shades;
             final float[] light1 = lightByIterations;
+            final int[] tables = iterationTables;
             final float[] light2 = lightByDistance;
             for (int i = 0; i < roots.length; i++) {
                 int root = roots[i];
                 argb[i] = root < 0 ? missing(root) : shades[root * LEVELS
-                        + level(light1[iterationIndex(iterations[i] & 0xFFFF)] * light2[distanceIndex(maxAbs[i])])];
+                        + level(light1[tables[root] + iterationIndex(iterations[i] & 0xFFFF)]
+                        * light2[distanceIndex(maxAbs[i])])];
             }
         }
 

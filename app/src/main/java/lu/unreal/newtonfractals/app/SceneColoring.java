@@ -14,13 +14,14 @@ record SceneColoring(Coloring coloring, RootList roots) implements PictureColori
 
     /**
      * Finds the color of each root by its identity, because roots may have been added, removed or reordered since the
-     * picture was calculated. Roots that no longer exist keep their last color.
+     * picture was calculated. Roots that no longer exist keep their last color. The positions, A and the rest are those of
+     * the picture, not those of the scene now.
      */
     @Override
-    public TileColoring forRoots(RootList calculated) {
-        List<Integer> colors = calculated.entries().stream()
+    public TileColoring forPicture(PictureSource source) {
+        List<Integer> colors = source.roots().entries().stream()
                 .map(entry -> roots.find(entry.id()).orElse(entry).rgb()).toList();
-        return coloring.withPartColors(colors).createColoring();
+        return coloring.withPartColors(colors).createColoring(source.definition());
     }
 
     /** Whether all pictures look the same with both. Moving a root does not change any color. */

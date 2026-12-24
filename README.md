@@ -52,6 +52,9 @@ Four color models can be chosen, each with its own settings: **By root** gives e
 **Classic Smooth** are those of an older project, and **Grayscale** only shows how far away the iteration went. Changing colors does
 not calculate anything again.
 
+By root is darker where a root is reached slowly. Other values of A make everything slower, which is left out, so that the picture
+keeps its brightness while you change A. Turn off **Even out A** to see the plain number of iterations.
+
 ## Exporting
 
 **Export image** asks for the size, the quality, and a folder. Choose a common resolution, such as that of your screen or 4K, or

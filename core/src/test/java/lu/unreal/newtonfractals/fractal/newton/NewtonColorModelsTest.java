@@ -58,10 +58,11 @@ class NewtonColorModelsTest {
     @ParameterizedTest
     @MethodSource("models")
     void readsOnlyItsChannelsAndHasAnOpaqueColorForExtremeValues(ColorModel model) {
+        var definition = Samples.PLAIN;
         TileData data = extremes(model.channels());
         for (SettingValues values : List.of(SettingValues.defaults(model), limits(model, false), limits(model, true))) {
             int[] argb = new int[data.width() * data.height()];
-            model.createColoring(values).color(data, argb);
+            model.createColoring(values, definition).color(data, argb);
             for (int color : argb) {
                 assertEquals(0xFF, color >>> 24);
             }
@@ -121,12 +122,13 @@ class NewtonColorModelsTest {
     @MethodSource("models")
     void convergedSamplesDoNotDependOnTheIterationLimit(ColorModel model) {
         SettingValues values = SettingValues.defaults(model).with(ofModel(model, "unconverged"), 0x123456);
-        List<Root> roots = List.of(new Root(1, 0), new Root(-0.5, 0.8660254), new Root(-0.5, -0.8660254));
+        var definition = Samples.definition(Samples.THREE_ROOTS, 0.9, 0.1);
+        NewtonFormula formula = definition.parameters();
         int[] low = new int[64 * 64];
         int[] high = new int[64 * 64];
-        TileData data = Samples.calculate(new NewtonParameters(roots, 1, 0, 12, 1e-6), 64);
-        model.createColoring(values).color(data, low);
-        model.createColoring(values).color(Samples.calculate(new NewtonParameters(roots, 1, 0, 500, 1e-6), 64), high);
+        TileData data = Samples.calculate(formula.withIterationLimit(12), 64);
+        model.createColoring(values, definition).color(data, low);
+        model.createColoring(values, definition).color(Samples.calculate(formula.withIterationLimit(500), 64), high);
         int converged = 0;
         for (int i = 0; i < low.length; i++) {
             if (data.bytes(NewtonKernel.ROOT)[i] >= 0) {

@@ -152,7 +152,7 @@ public record TestFractal(int kernelVersion, Consumer<TileRegion> beforeTile, Li
         }
 
         @Override
-        public TileColoring createColoring(SettingValues values) {
+        public TileColoring createColoring(SettingValues values, FractalDefinition<?> definition) {
             return coloring;
         }
     }

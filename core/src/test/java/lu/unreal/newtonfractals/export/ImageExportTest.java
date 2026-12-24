@@ -45,6 +45,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
@@ -93,8 +94,8 @@ class ImageExportTest {
 
     @Test
     void exportsANewtonFractalWithEveryColorModel() throws IOException {
-        NewtonFormula formula = new NewtonFormula(List.of(new Root(1, 0), new Root(-0.5, 0.8), new Root(-0.5, -0.8)), 1, 0,
-                1e-6);
+        NewtonFormula formula = new NewtonFormula(List.of(new Root(1, 0), new Root(-0.5, 0.8), new Root(-0.5, -0.8)), 0.7,
+                0, 1e-6);
         RenderSettings settings = new RenderSettings(new FractalDefinition<>(NewtonFractal.INSTANCE, formula),
                 Viewport.DEFAULT, new Quality(100, 3), new ImageSize(200, 180), OptionalInt.of(300));
         Coloring coloring = Coloring.defaults(NewtonFractal.INSTANCE.colorModels());
@@ -103,6 +104,10 @@ class ImageExportTest {
             assertArrayEquals(expected(settings, coloring.withModel(model)), export(render, coloring.withModel(model)));
         }
         assertEquals(4, images().size());
+        FractalDefinition<?> other = new FractalDefinition<>(NewtonFractal.INSTANCE, new NewtonFormula(formula.roots(), 1, 0, 1e-6));
+        TileRegion whole = new TileRegion(settings.grid(), 0, 0, settings.grid().width(), settings.grid().height());
+        assertFalse(Arrays.equals(expected(settings, coloring), expected(settings, coloring, other, whole)),
+                "the colors depend on A, so the export used that of the render");
     }
 
     @Test
@@ -356,11 +361,16 @@ class ImageExportTest {
     }
 
     private static int[] expected(RenderSettings settings, Coloring coloring, TileRegion region) {
+        return expected(settings, coloring, settings.definition(), region);
+    }
+
+    /** @param colored with the parameters that the coloring believes were calculated */
+    private static int[] expected(RenderSettings settings, Coloring coloring, FractalDefinition<?> colored, TileRegion region) {
         TileKernel kernel = settings.definition().createKernel(settings.quality().iterationLimit());
         TileData data = new TileData(kernel.channels(), region.width(), region.height());
         assertTrue(kernel.compute(region, data, Cancellation.NEVER));
         int[] samples = new int[region.width() * region.height()];
-        coloring.createColoring().color(data, samples);
+        coloring.createColoring(colored).color(data, samples);
         int perSide = settings.quality().supersampling();
         int width = region.width() / perSide;
         int height = region.height() / perSide;

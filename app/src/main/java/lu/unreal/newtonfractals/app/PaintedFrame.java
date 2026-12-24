@@ -30,11 +30,11 @@ record PaintedFrame(PreviewRequest request, PictureColoring coloring, SampleGrid
     /**
      * Colors all samples and averages them per pixel, on several processors.
      *
-     * @param roots those that the values were calculated with
+     * @param source what the values were calculated with
      */
-    static PaintedFrame paint(PreviewFrame frame, PictureColoring pictureColoring, RootList roots) {
+    static PaintedFrame paint(PreviewFrame frame, PictureColoring pictureColoring, PictureSource source) {
         long start = System.nanoTime();
-        TileColoring coloring = pictureColoring.forRoots(roots);
+        TileColoring coloring = pictureColoring.forPicture(source);
         int samples = frame.supersampling();
         int width = frame.grid().width() / samples;
         int height = frame.grid().height() / samples;

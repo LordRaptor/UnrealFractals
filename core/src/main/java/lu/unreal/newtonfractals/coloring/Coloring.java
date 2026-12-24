@@ -2,6 +2,7 @@ package lu.unreal.newtonfractals.coloring;
 
 import com.google.gson.JsonObject;
 import lu.unreal.newtonfractals.engine.TileColoring;
+import lu.unreal.newtonfractals.fractal.FractalDefinition;
 import lu.unreal.newtonfractals.json.FileFormatException;
 import lu.unreal.newtonfractals.json.JsonFields;
 
@@ -110,9 +111,22 @@ public final class Coloring {
         return result;
     }
 
-    /** Turns values into colors with the model in use. The result does not depend on this object. */
-    public TileColoring createColoring() {
-        return model().createColoring(values());
+    /**
+     * Turns values into colors with the model in use. The result does not depend on this object.
+     *
+     * @param definition what the values were calculated with, which can be something else than what the user sees now
+     * @throws IllegalArgumentException if that is a fractal with other models
+     */
+    public TileColoring createColoring(FractalDefinition<?> definition) {
+        checkBelongsTo(definition);
+        return model().createColoring(values(), definition);
+    }
+
+    /** Throws an {@link IllegalArgumentException} if the fractal has other models. */
+    public void checkBelongsTo(FractalDefinition<?> definition) {
+        if (!models.equals(definition.fractal().colorModels())) {
+            throw new IllegalArgumentException("The coloring belongs to another fractal");
+        }
     }
 
     public JsonObject toJson() {

@@ -8,6 +8,7 @@ import lu.unreal.newtonfractals.coloring.SettingValues;
 import lu.unreal.newtonfractals.engine.Channel;
 import lu.unreal.newtonfractals.engine.TileColoring;
 import lu.unreal.newtonfractals.engine.TileData;
+import lu.unreal.newtonfractals.fractal.FractalDefinition;
 
 import java.util.List;
 
@@ -43,7 +44,7 @@ public final class GrayscaleModel implements ColorModel {
     }
 
     @Override
-    public TileColoring createColoring(SettingValues values) {
+    public TileColoring createColoring(SettingValues values, FractalDefinition<?> definition) {
         return new Grayscale(values);
     }
 

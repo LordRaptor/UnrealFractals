@@ -7,6 +7,7 @@ import lu.unreal.newtonfractals.coloring.Setting;
 import lu.unreal.newtonfractals.coloring.SettingValues;
 import lu.unreal.newtonfractals.engine.Channel;
 import lu.unreal.newtonfractals.engine.TileColoring;
+import lu.unreal.newtonfractals.fractal.FractalDefinition;
 
 import java.util.List;
 
@@ -51,7 +52,7 @@ public final class SmoothModel implements ColorModel {
     }
 
     @Override
-    public TileColoring createColoring(SettingValues values) {
+    public TileColoring createColoring(SettingValues values, FractalDefinition<?> definition) {
         return new ClassicColoring(values.get(HUE_SHIFT), values.get(SATURATION_PERIOD), ALL_ITERATIONS, 1,
                 values.get(BRIGHTNESS), values);
     }
