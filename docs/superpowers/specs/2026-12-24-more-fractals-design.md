@@ -79,7 +79,7 @@ If fewer than that number fit into the limit of 64, the rest is left out and the
   that side, for example center −0.6 and height 2.7 for Mandelbrot.
 - While the app is open, every fractal remembers everything when another one is chosen: roots, c, coloring and view. A scene file contains only the current
   fractal, with both sides **(call)**. The question about unsaved changes also appears if only another fractal was changed.
-- Undo also covers changing the fractal, the side, c and epsilon **(call)**. Epsilon is new there.
+- Undo also covers changing the fractal, the side, c and epsilon **(call)**. Epsilon is new there, since step 1.
 - *New scene* keeps the current fractal and resets it.
 - The small picture can be folded away. It is calculated after the large one and never delays it. In a map it shows the picture of the
   marked point, in a picture the map.
@@ -126,17 +126,32 @@ inner loop, so there is no cost inside it.
 3. **A separate window or model per fractal.** Quick to start, but undo, quality, export and scenes would be written several times.
 
 ### Core
-`Fractal` already covers calculation, files and color models. It gains a display name, default parameters and the start viewport. A list of 2 to 8 colors
-becomes a new kind of color setting. New ids:
+`Fractal` already covers calculation, files and color models. It gains the start viewport, and with the chooser a display name. What a new scene starts with is
+decided in the app, because it includes colors. A list of 2 to 8 colors becomes a new kind of color setting. New ids:
 `mandelbrot`, `julia`, `nova`, `nova-map`, `newton-map`. A pair shares its kernel. `newton` keeps its id, kernel version and file format.
 
 ### App
-Today `SceneState`, `Design`, `ExplorerModel` and `Sidebar` contain roots, A and epsilon. They are split:
+`SceneState`, `Design`, `ExplorerModel` and `Sidebar` used to contain roots, A and epsilon. Since step 1 they are split:
 
 - **Shared:** viewport, frame, quality, output size, coloring, undo, gestures. They hold the content of the fractal without looking into it.
 - **Per fractal**, behind one interface: the immutable content (such as roots with identity and color, A, epsilon, c), how it becomes a `FractalDefinition` and
   back, its sidebar sections, its handles and mouse actions in the picture, its status texts, and its other side.
 - Newton and Nova share the parts for roots and A.
+
+As built in step 1:
+
+| Interface | Is | For Newton |
+|---|---|---|
+| `FractalModule` | One kind of fractal: its core `Fractal`s (one for each side), the content of a new scene, reading a content from a file, making the controls | `NewtonModule` |
+| `FractalContent` | The immutable content: its `FractalDefinition`, its parts, a summary, why it may be empty | `NewtonContent` |
+| `ColoredPart` | A part with an identity and a color. The shared classes use it for the colors of older pictures, for scenes and for the selection | `RootEntry` |
+| `FractalControls` | What it adds to a window: sections, handles, mouse actions, hint, menu items, Delete, help | `NewtonControls` |
+
+- `FractalModules.OF_THE_APP` lists the modules. The rules for changing a content are in a class of the fractal, such as `NewtonModel`, which changes the
+  scene only with `ExplorerModel.changeContent` and explains a refusal with `ExplorerModel.refuse`.
+- All classes stay in one package, because otherwise most shared ones would have to be public. `SharedClassesTest` checks that they do not use anything of Newton.
+- A window has the controls and color models of the fractal it was opened with. With the chooser, step 2 has to exchange them when another
+  fractal is shown, also by opening a scene. **Until then only one module may be in the list.**
 - The small picture uses the existing `PreviewRenderer` in a second, low-priority instance with few threads.
 
 ### Files

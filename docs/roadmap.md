@@ -81,7 +81,7 @@ continuing later.
 See the [design](superpowers/specs/2026-12-24-more-fractals-design.md), which also says when each step is done.
 
 10. Random roots. Done.
-11. Preparation: a shared app, and a module for each fractal
+11. Preparation: a shared app, and a module for each fractal. Done.
 12. Mandelbrot, the fractal chooser and the Palette color model
 13. Julia sets, linked to a map
 14. Nova, both sides

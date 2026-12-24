@@ -49,7 +49,7 @@ signed, so Windows or an antivirus program may warn about it or block it; `./gra
 
 The sidebar has the exact numbers and the colors of the roots, the expanded polynomial, the factor A with a small pad to
 drag it on, the quality of the preview and of the final render, and the coloring. Undo covers the roots with their colors,
-A, the view and the coloring. A scene is a JSON file with everything needed to get the same picture again.
+A, epsilon, the view and the coloring. A scene is a JSON file with everything needed to get the same picture again.
 
 The view can also be typed as numbers in the sidebar. While you move, the preview is calculated at a reduced resolution;
 it becomes sharp once you pause.
@@ -100,6 +100,10 @@ does not touch your settings.
 
 To add a color model, write a class that implements `ColorModel` and add it to the list in `NewtonFractal`. The controls in
 the sidebar and the format of the scene files follow from the settings that it describes.
+
+To add a fractal, write a `Fractal` in `core`, with its kernel, parameters and color models, and a `FractalModule` in `app`, with
+what the user edits and the controls for it. `NewtonModule` is the example, and `DiscModule` in the tests a very small one. The module
+then belongs into the list in `FractalModules`; choosing between several is [not possible yet](docs/roadmap.md).
 
 The [design](docs/superpowers/specs/2026-12-23-fractal-explorer-design.md) explains how it all works, and the
 [roadmap](docs/roadmap.md) what was done and what may come later. The render system is meant to work for other fractals too.
