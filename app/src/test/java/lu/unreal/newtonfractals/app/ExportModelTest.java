@@ -17,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -107,8 +108,25 @@ class ExportModelTest {
         exports.dismiss();
 
         exports.start(StoredRender.open(base.resolve("a"), List.of(fractal)), fractal.coloring());
+        awaitTiles(2);
+        assertTrue(history.stream().anyMatch(status -> status.phase() == Phase.CHECKING));
+        assertEquals(Optional.empty(), exports.status().remaining(), "checking says nothing about the speed");
         fractal.permits.release(4); // exactly the missing ones
         await(Phase.FINISHED);
+    }
+
+    /** Counting the tiles of a large render takes long. */
+    @Test
+    void lookingForTilesCanBeCancelled() throws Exception {
+        StoredRender.create(base.resolve("a"), fractal.settings(), fractal.coloring());
+        List<Runnable> waiting = new ArrayList<>();
+        ExportModel slow = new ExportModel(new Background(waiting::add, Runnable::run), List.of(fractal));
+        slow.start(request("a", fractal.coloring().withModel(fractal.colorModels().get(1))));
+        slow.cancel();
+        assertEquals(Phase.STOPPING, slow.status().phase());
+        waiting.removeFirst().run();
+        assertEquals(Phase.CANCELLED, slow.status().phase());
+        assertEquals(fractal.coloring(), StoredRender.open(base.resolve("a"), List.of(fractal)).coloring(), "it gave up at once");
     }
 
     @Test

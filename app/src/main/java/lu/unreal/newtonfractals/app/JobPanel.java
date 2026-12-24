@@ -92,7 +92,7 @@ final class JobPanel extends VBox {
         List<Node> useful = switch (phase) {
             case NONE, STOPPING -> List.of();
             case PREPARING, WRITING_IMAGE -> List.of(cancel);
-            case CALCULATING -> List.of(pause, cancel);
+            case CHECKING, CALCULATING -> List.of(pause, cancel);
             case PAUSED -> List.of(resume, cancel, showInFolder);
             case FINISHED -> List.of(openImage, showInFolder);
             case CANCELLED -> List.of(resume, showInFolder);
@@ -110,6 +110,7 @@ final class JobPanel extends VBox {
         return switch (phase) {
             case NONE -> "";
             case PREPARING -> "Preparing the render";
+            case CHECKING -> "Checking stored tiles";
             case CALCULATING -> "Rendering";
             case STOPPING -> "Stopping";
             case PAUSED -> "Render paused";
@@ -125,7 +126,7 @@ final class JobPanel extends VBox {
         String remaining = ExportText.remaining(status.remaining());
         return switch (status.phase()) {
             case NONE, PREPARING -> "";
-            case CALCULATING -> tiles + (remaining.isEmpty() ? "" : ", " + remaining);
+            case CHECKING, CALCULATING -> status.total() == 0 ? "" : tiles + (remaining.isEmpty() ? "" : ", " + remaining);
             case STOPPING -> "Finishing the current tiles...";
             case PAUSED -> tiles + " finished";
             case WRITING_IMAGE -> status.total() == 0 ? "" : status.done() * 100 / status.total() + "%"

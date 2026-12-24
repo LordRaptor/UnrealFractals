@@ -4,11 +4,13 @@ import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import lu.unreal.newtonfractals.app.JobStatus.Phase;
 import lu.unreal.newtonfractals.coloring.Coloring;
+import lu.unreal.newtonfractals.engine.Cancellation;
 import lu.unreal.newtonfractals.engine.RenderOutcome;
 import lu.unreal.newtonfractals.export.ImageExport;
 import lu.unreal.newtonfractals.fractal.Fractal;
 import lu.unreal.newtonfractals.job.Job;
 import lu.unreal.newtonfractals.job.Progress;
+import lu.unreal.newtonfractals.job.Progress.Step;
 import lu.unreal.newtonfractals.storage.RenderSettings;
 import lu.unreal.newtonfractals.storage.StorageException;
 import lu.unreal.newtonfractals.storage.StorageException.Problem;
@@ -19,7 +21,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
-import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -40,6 +42,13 @@ final class ExportModel {
     record Request(RenderFolders.Choice folder, RenderSettings settings, Coloring coloring) {
     }
 
+    /** Finds or creates the folder of a render. */
+    @FunctionalInterface
+    private interface Preparation {
+        /** @throws CancellationException if cancelled */
+        StoredRender run(Cancellation cancel) throws IOException;
+    }
+
     /** What was asked for while a step was still running. */
     private enum Stop {
         NO, PAUSE, CANCEL
@@ -48,17 +57,18 @@ final class ExportModel {
     /** One render from its start until it is finished or replaced by another one. */
     private static final class Run {
         /** Repeated by "Try again" if it fails. */
-        final Callable<StoredRender> prepare;
+        final Preparation preparation;
         final Coloring coloring;
         final OptionalInt dpi;
         /** Null until it is prepared. */
         StoredRender render;
         /** The step in progress; null if there is none, or if it is only about to start. */
         Job job;
-        Stop stop = Stop.NO;
+        /** Also read by the threads that prepare it. */
+        volatile Stop stop = Stop.NO;
 
-        Run(Callable<StoredRender> prepare, Coloring coloring, OptionalInt dpi) {
-            this.prepare = prepare;
+        Run(Preparation preparation, Coloring coloring, OptionalInt dpi) {
+            this.preparation = preparation;
             this.coloring = coloring;
             this.dpi = dpi;
         }
@@ -96,12 +106,12 @@ final class ExportModel {
      * @return false if another one is running
      */
     boolean start(Request request) {
-        return start(new Run(() -> prepare(request), request.coloring(), request.settings().dpi()));
+        return start(new Run(cancel -> prepare(request, cancel), request.coloring(), request.settings().dpi()));
     }
 
     /** Continues an existing render, or only writes its image if it is complete. The colors are not saved with it. */
     boolean start(StoredRender render, Coloring coloring) {
-        return start(new Run(() -> render, coloring, render.settings().dpi()));
+        return start(new Run(cancel -> render, coloring, render.settings().dpi()));
     }
 
     private boolean start(Run newRun) {
@@ -113,8 +123,8 @@ final class ExportModel {
         return true;
     }
 
-    private StoredRender prepare(Request request) throws IOException {
-        RenderFolders.Found found = RenderFolders.find(request.folder(), request.settings(), known);
+    private StoredRender prepare(Request request, Cancellation cancel) throws IOException {
+        RenderFolders.Found found = RenderFolders.find(request.folder(), request.settings(), known, cancel);
         return switch (found.use()) {
             case NEW -> StoredRender.create(found.folder(), request.settings(), request.coloring());
             case CONTINUE, COMPLETE -> {
@@ -127,7 +137,7 @@ final class ExportModel {
 
     /** Stops calculating until {@link #resume}. Writing an image cannot be paused. */
     void pause() {
-        if (status().phase() == Phase.CALCULATING) {
+        if (status().phase() == Phase.CHECKING || status().phase() == Phase.CALCULATING) {
             stop(Stop.PAUSE);
         }
     }
@@ -187,7 +197,7 @@ final class ExportModel {
     private void prepare() {
         Run current = run;
         status.set(new JobStatus(Phase.PREPARING, null, 0, 0, Optional.empty(), null, null));
-        background.run(current.prepare, render -> {
+        background.run(() -> current.preparation.run(() -> current.stop != Stop.NO), render -> {
             current.render = render;
             calculateOrWrite();
         }, this::fail);
@@ -204,8 +214,10 @@ final class ExportModel {
     }
 
     private void calculate() {
-        show(Phase.CALCULATING);
-        follow(run.render.calculate(progressTo(Phase.CALCULATING)), () -> {
+        // The first report can take a moment, because it comes after looking for the tiles.
+        set(new JobStatus(run.render.tilesDone() > 0 ? Phase.CHECKING : Phase.CALCULATING, run.render.directory(), 0, 0,
+                Optional.empty(), null, null));
+        follow(run.render.calculate(progressTo(Phase.CHECKING, Phase.CALCULATING)), () -> {
             if (run.stop == Stop.PAUSE) {
                 run.stop = Stop.NO; // too late, there is nothing left to pause
             }
@@ -222,7 +234,7 @@ final class ExportModel {
                 return;
             }
             Job job = ImageExport.start(current.render, current.coloring, current.dpi, name, false,
-                    progressTo(Phase.WRITING_IMAGE));
+                    progressTo(null, Phase.WRITING_IMAGE));
             follow(job, () -> {
                 JobStatus last = status();
                 set(new JobStatus(Phase.FINISHED, last.folder(), last.total(), last.total(), Optional.empty(),
@@ -248,22 +260,26 @@ final class ExportModel {
     }
 
     private void fail(Throwable cause) {
+        if (cause instanceof CancellationException && run.stop == Stop.CANCEL) {
+            show(Phase.CANCELLED);
+            return;
+        }
         JobStatus tiles = tiles(Phase.FAILED);
         set(new JobStatus(Phase.FAILED, tiles.folder(), tiles.done(), tiles.total(), Optional.empty(), null, cause));
     }
 
     /**
-     * Reports only the newest progress to the JavaFX thread, however fast the tiles are finished. What arrives after the
-     * phase has changed is ignored.
+     * Reports only the newest progress to the JavaFX thread, however fast the tiles are finished. What arrives when neither
+     * of the phases is shown any more is ignored.
      */
-    private Consumer<Progress> progressTo(Phase phase) {
+    private Consumer<Progress> progressTo(Phase checking, Phase working) {
         AtomicReference<Progress> newest = new AtomicReference<>();
         return progress -> {
             if (newest.getAndSet(progress) == null) {
                 background.uiThread().execute(() -> {
                     Progress shown = newest.getAndSet(null);
-                    if (status().phase() == phase) {
-                        set(new JobStatus(phase, run.render.directory(), shown.done(), shown.total(),
+                    if (status().phase() == checking || status().phase() == working) {
+                        set(new JobStatus(shown.step() == Step.CHECKING ? checking : working, run.render.directory(), shown.done(), shown.total(),
                                 shown.estimatedRemaining(), null, null));
                     }
                 });

@@ -1,5 +1,6 @@
 package lu.unreal.newtonfractals.app;
 
+import lu.unreal.newtonfractals.engine.Cancellation;
 import lu.unreal.newtonfractals.fractal.Fractal;
 import lu.unreal.newtonfractals.storage.RenderSettings;
 import lu.unreal.newtonfractals.storage.StorageException;
@@ -9,6 +10,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.CancellationException;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -21,8 +23,6 @@ final class RenderFolders {
     private static final String RENDER_FILE = "render.json";
     /** All that is left if the app ended while creating a render. */
     private static final Pattern LEFTOVERS = Pattern.compile("render\\.lock|render\\.json\\..+\\.tmp");
-    private static final Pattern FORBIDDEN = Pattern.compile("[\\\\/:*?\"<>|\\p{Cntrl}]");
-    private static final Pattern RESERVED = Pattern.compile("(?i)(con|prn|aux|nul|com[0-9]|lpt[0-9])(\\..*)?");
 
     /** What a folder can be used for, given what is to be calculated. */
     enum Use {
@@ -58,27 +58,23 @@ final class RenderFolders {
     private RenderFolders() {
     }
 
-    /** Whether this can be the name of a folder. */
-    static boolean isName(String name) {
-        return !name.isBlank() && !FORBIDDEN.matcher(name).find() && !RESERVED.matcher(name).matches()
-                && !name.endsWith(".") && name.equals(name.strip());
-    }
-
     /**
      * Finds the folder for a render. Without a name, that is the first one that is free or that already contains exactly
      * this render.
+     *
+     * @throws CancellationException if cancelled while counting the tiles of an existing render
      */
-    static Found find(Choice choice, RenderSettings settings, List<? extends Fractal<?>> known) {
+    static Found find(Choice choice, RenderSettings settings, List<? extends Fractal<?>> known, Cancellation cancel) {
         if (choice.name() != null) {
-            return look(choice.base().resolve(choice.name()), settings, known);
+            return look(choice.base().resolve(choice.name()), settings, known, cancel);
         }
         if (choice.preferred() != null && contains(choice.preferred(), settings, known)) {
-            return look(choice.preferred(), settings, known);
+            return look(choice.preferred(), settings, known, cancel);
         }
         for (int i = 1; ; i++) {
             Path folder = choice.base().resolve(i == 1 ? choice.stem() : choice.stem() + "-" + i);
             if (!Files.exists(folder) || contains(folder, settings, known)) {
-                return look(folder, settings, known);
+                return look(folder, settings, known, cancel);
             }
         }
     }
@@ -92,7 +88,7 @@ final class RenderFolders {
         }
     }
 
-    static Found look(Path folder, RenderSettings settings, List<? extends Fractal<?>> known) {
+    private static Found look(Path folder, RenderSettings settings, List<? extends Fractal<?>> known, Cancellation cancel) {
         if (!Files.exists(folder)) {
             return new Found(folder, Use.NEW, null, null);
         }
@@ -109,7 +105,10 @@ final class RenderFolders {
                 return refused(folder, "This folder already contains another render, which will not be changed. Choose another "
                         + "name.");
             }
-            StoredRender render = StoredRender.open(folder, known);
+            StoredRender render = StoredRender.open(folder, known, cancel);
+            if (!render.isWritable()) {
+                return refused(folder, "This folder already contains this render, but it is write-protected. Choose another name.");
+            }
             return new Found(folder, render.isComplete() ? Use.COMPLETE : Use.CONTINUE, render, null);
         } catch (StorageException e) {
             return refused(folder, ExportText.sentence(e.getMessage()) + " Choose another name.");

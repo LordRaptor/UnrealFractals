@@ -335,7 +335,10 @@ A render is a directory:
 - Opening a render only looks at headers and file lengths. The checksums are verified when a tile is used: when continuing,
   and when exporting. A damaged tile then no longer counts as finished, and continuing calculates it again.
 - A new render is only started where none of its names are taken; other files in the directory are left alone.
+- Continuing first checks the stored tiles as a step of its own, whose time does not count for the estimate of the rest.
 - One job at a time works in a directory, across processes.
+- The lock and the images are inside the directory, so a render in a write-protected one can be opened and its scene loaded,
+  but not continued or exported. The app says so and suggests to copy it.
 - Color settings are not in the hash.
 - Pause, cancel, closing the app or a crash lose only unfinished tiles. Reopening the directory offers to continue.
 

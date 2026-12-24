@@ -8,6 +8,7 @@ import lu.unreal.newtonfractals.engine.TileData;
 import lu.unreal.newtonfractals.engine.TileRegion;
 import lu.unreal.newtonfractals.job.Job;
 import lu.unreal.newtonfractals.job.Progress;
+import lu.unreal.newtonfractals.job.Progress.Step;
 import lu.unreal.newtonfractals.storage.StorageException.Problem;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.file.FileVisitResult;
@@ -30,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
@@ -100,8 +103,16 @@ class StoredRenderTest {
         assertTrue(before >= 3);
         List<Progress> reports = new ArrayList<>();
         assertEquals(RenderOutcome.COMPLETED, await(render.calculate(reports::add)));
-        assertEquals(before, reports.getFirst().done());
-        assertEquals(15 - before, reports.size() - 1, "finished tiles are not calculated again");
+        List<Progress> checking = reports.stream().filter(progress -> progress.step() == Step.CHECKING).toList();
+        assertEquals(checking, reports.subList(0, before + 1), "first");
+        assertEquals(0, checking.getFirst().done());
+        assertEquals(before, checking.getLast().done());
+        assertEquals(before, checking.getLast().total());
+        List<Progress> working = working(reports);
+        assertEquals(before, working.getFirst().done());
+        assertEquals(before, working.getFirst().doneBefore());
+        assertTrue(working.getFirst().elapsed().compareTo(checking.getLast().elapsed()) < 0, "the time of checking does not count");
+        assertEquals(15 - before, working.size() - 1, "finished tiles are not calculated again");
         assertSameTilesAsUninterrupted(directory, SETTINGS);
     }
 
@@ -151,7 +162,7 @@ class StoredRenderTest {
         assertTrue(before >= 3 && before < 15, "tiles: " + before);
         List<Progress> reports = new ArrayList<>();
         assertEquals(RenderOutcome.COMPLETED, await(render.calculate(reports::add)));
-        assertEquals(15 - before, reports.size() - 1, "finished tiles are not calculated again");
+        assertEquals(15 - before, working(reports).size() - 1, "finished tiles are not calculated again");
         assertFalse(Files.exists(tiles.resolve("4-2.tile.0123456789abcdef.tmp")));
         Files.delete(tiles.resolve("notes.txt")); // fails if it was touched
         assertSameTilesAsUninterrupted(directory, SETTINGS);
@@ -239,6 +250,66 @@ class StoredRenderTest {
         assertEquals(0, open(two.directory()).tilesDone());
         assertEquals(RenderOutcome.COMPLETED, await(two.calculate(IGNORE)));
         assertSameTilesAsUninterrupted(two.directory(), two.settings());
+    }
+
+    @Test
+    void lookingForTilesCanBeCancelled() throws IOException {
+        StoredRender render = create(temporary);
+        await(render.calculate(IGNORE));
+        AtomicInteger questions = new AtomicInteger();
+        assertThrows(CancellationException.class,
+                () -> StoredRender.open(temporary, List.of(FRACTAL), () -> questions.incrementAndGet() == 3));
+        assertEquals(3, questions.get());
+        Files.delete(temporary.resolve("tiles/0-0.tile"));
+        assertThrows(CancellationException.class, () -> render.recount(() -> true));
+        assertEquals(15, render.tilesDone(), "unchanged");
+        render.recount(Cancellation.NEVER);
+        assertEquals(14, render.tilesDone());
+    }
+
+    @Test
+    void theCountStaysRightWhenOthersWorkOnTheRender() throws IOException {
+        StoredRender render = create(temporary);
+        for (int i = 0; i < 2; i++) {
+            assertEquals(Problem.INCOMPLETE,
+                    problem(() -> render.readTile(render.region(0, 0), List.of(TestFractal.BYTE))));
+        }
+        assertEquals(0, render.tilesDone(), "a tile that never counted");
+        await(render.calculate(IGNORE));
+        Path file = temporary.resolve("tiles/1-1.tile");
+        byte[] content = Files.readAllBytes(file);
+        content[content.length - 1]++;
+        Files.write(file, content);
+        assertEquals(Problem.INCOMPLETE, problem(() -> render.readTile(render.region(1, 1), List.of(TestFractal.BYTE))));
+        assertEquals(14, render.tilesDone());
+        await(open(temporary).calculate(IGNORE));
+        render.recount(Cancellation.NEVER);
+        assertTrue(render.isComplete(), "another instance has repaired it");
+    }
+
+    @Test
+    void noticesThatTheSettingsWereReplaced() throws IOException {
+        StoredRender render = create(temporary.resolve("one"));
+        StoredRender other = StoredRender.create(temporary.resolve("other"), FRACTAL.settings(1100, 701, 2), FRACTAL.coloring());
+        Files.copy(other.directory().resolve("render.json"), render.directory().resolve("render.json"),
+                StandardCopyOption.REPLACE_EXISTING);
+        assertEquals(Problem.SETTINGS_CHANGED, failure(render.calculate(IGNORE)).problem());
+        assertFalse(Files.exists(render.directory().resolve("tiles")));
+    }
+
+    @Test
+    void saysThatADirectoryIsWriteProtected() throws IOException {
+        StoredRender render = create(temporary);
+        assertTrue(render.isWritable());
+        File lock = temporary.resolve("render.lock").toFile();
+        assertTrue(lock.setWritable(false));
+        try {
+            assertFalse(render.isWritable());
+            assertEquals(Problem.READ_ONLY, failure(render.calculate(IGNORE)).problem());
+        } finally {
+            assertTrue(lock.setWritable(true)); // or it could not be deleted
+        }
+        assertEquals(RenderOutcome.COMPLETED, await(render.calculate(IGNORE)));
     }
 
     @Test
@@ -359,6 +430,10 @@ class StoredRenderTest {
         assertTrue(estimate.maxTileBytes() < 2200 * 1400 * 19 * 1.1);
         assertTrue(estimate.freeBytes() > 0);
         assertTrue(estimate.surelyFits());
+    }
+
+    private static List<Progress> working(List<Progress> reports) {
+        return reports.stream().filter(progress -> progress.step() == Step.WORKING).toList();
     }
 
     private static StoredRender create(Path directory) throws StorageException {

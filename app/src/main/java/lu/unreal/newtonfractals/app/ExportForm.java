@@ -5,6 +5,7 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import lu.unreal.newtonfractals.app.RenderFolders.Found;
 import lu.unreal.newtonfractals.app.RenderFolders.Use;
 import lu.unreal.newtonfractals.export.ImageExport;
+import lu.unreal.newtonfractals.files.FileNames;
 import lu.unreal.newtonfractals.scene.ImageSize;
 import lu.unreal.newtonfractals.storage.DiskEstimate;
 import lu.unreal.newtonfractals.storage.RenderSettings;
@@ -14,6 +15,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.OptionalInt;
+import java.util.concurrent.CancellationException;
 import java.util.function.Supplier;
 
 /**
@@ -81,6 +83,8 @@ final class ExportForm {
     /** The folder of the last render or of the one that was opened. */
     private Path preferred;
     private Answer answer;
+    /** The newest question; null if there is none. A search for another one gives up. */
+    private volatile Question wanted;
     private boolean asking;
 
     ExportForm(ExplorerModel model, ExportModel exports, UserSettings settings, Background background,
@@ -116,6 +120,7 @@ final class ExportForm {
 
     void close() {
         open = false;
+        wanted = null;
         model.showExportFrame(false);
     }
 
@@ -258,7 +263,7 @@ final class ExportForm {
 
     private String stem() {
         String name = sceneName.get().replaceFirst("(?i)\\.json$", "").strip();
-        return (RenderFolders.isName(name) ? name : DEFAULT_STEM) + "-" + today.get();
+        return (FileNames.isPortable(name) ? name : DEFAULT_STEM) + "-" + today.get();
     }
 
     // Questions and answers
@@ -301,12 +306,15 @@ final class ExportForm {
                 refusal = ExportText.sentence(e.getMessage()) + " Zoom out, or choose a smaller size or fewer samples.";
             }
         }
-        if (typedName != null && !RenderFolders.isName(typedName)) {
+        if (typedName != null && !FileNames.isPortable(typedName)) {
             refusal = "This cannot be the name of a folder.";
             question = null;
         }
+        if (question != null && !question.equals(wanted)) {
+            wanted = question; // which ends the search for an older one
+        }
         if (question != null && (answer == null || !answer.question().equals(question))) {
-            ask(question);
+            ask(wanted);
         }
         show(refusal, question != null);
     }
@@ -322,6 +330,10 @@ final class ExportForm {
             update();
         }, failure -> {
             asking = false;
+            if (failure instanceof CancellationException) {
+                update();
+                return;
+            }
             answer = new Answer(question, new Found(settings.renderFolder(), Use.REFUSED, null, ExportText.describe(failure)),
                     null, "");
             update();
@@ -329,7 +341,8 @@ final class ExportForm {
     }
 
     private Answer find(Question question) {
-        Found found = RenderFolders.find(question.choice(), question.settings(), List.of(question.settings().definition().fractal()));
+        Found found = RenderFolders.find(question.choice(), question.settings(),
+                List.of(question.settings().definition().fractal()), () -> question != wanted);
         try {
             return new Answer(question, found, DiskEstimate.of(question.settings(), found.folder()), "");
         } catch (IOException e) {

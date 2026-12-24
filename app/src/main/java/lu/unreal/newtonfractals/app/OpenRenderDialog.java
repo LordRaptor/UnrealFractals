@@ -165,7 +165,7 @@ final class OpenRenderDialog {
                 : colors.getItems().isEmpty() ? null : colors.getItems().getFirst());
         colors.setDisable(!usable);
         start.setText(usable && !entry.render().isComplete() ? "Continue rendering" : "Write image");
-        start.setDisable(!usable || exports.isBusy());
+        start.setDisable(!usable || !entry.writable() || exports.isBusy());
         load.setDisable(!usable);
         Settings.show(busy, usable && exports.isBusy());
     }

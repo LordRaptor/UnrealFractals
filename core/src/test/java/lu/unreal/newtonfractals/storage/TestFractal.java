@@ -28,9 +28,10 @@ import java.util.function.Consumer;
  * A quick fractal with a channel of every type, which shows that storage and export do not depend on Newton. Its parameter
  * changes the values.
  *
- * @param beforeTile can hold up, observe or break single tiles
+ * @param beforeTile  can hold up, observe or break single tiles
+ * @param colorModels by default {@link #NOISE} and {@link #STRIPES}
  */
-public record TestFractal(int kernelVersion, Consumer<TileRegion> beforeTile) implements Fractal<Integer> {
+public record TestFractal(int kernelVersion, Consumer<TileRegion> beforeTile, List<ColorModel> colorModels) implements Fractal<Integer> {
 
     public static final Channel BYTE = new Channel("b", ChannelType.BYTE);
     public static final Channel SHORT = new Channel("s", ChannelType.SHORT);
@@ -64,6 +65,10 @@ public record TestFractal(int kernelVersion, Consumer<TileRegion> beforeTile) im
         this(1, region -> { });
     }
 
+    public TestFractal(int kernelVersion, Consumer<TileRegion> beforeTile) {
+        this(kernelVersion, beforeTile, List.of(NOISE, STRIPES));
+    }
+
     public RenderSettings settings(int width, int height, int supersampling) {
         return new RenderSettings(new FractalDefinition<>(this, 7), new Viewport(0.3, -0.2, 4), new Quality(50, supersampling),
                 new ImageSize(width, height), OptionalInt.empty());
@@ -93,11 +98,6 @@ public record TestFractal(int kernelVersion, Consumer<TileRegion> beforeTile) im
     @Override
     public TileKernel createKernel(Integer seed, int iterationLimit) {
         return new Kernel(seed != PLAIN, seed * 1000 + iterationLimit, beforeTile);
-    }
-
-    @Override
-    public List<ColorModel> colorModels() {
-        return List.of(NOISE, STRIPES);
     }
 
     private record Kernel(boolean noisy, int seed, Consumer<TileRegion> beforeTile) implements TileKernel {
@@ -139,7 +139,7 @@ public record TestFractal(int kernelVersion, Consumer<TileRegion> beforeTile) im
         }
     }
 
-    private record Model(String id, List<Channel> channels, TileColoring coloring) implements ColorModel {
+    public record Model(String id, List<Channel> channels, TileColoring coloring) implements ColorModel {
 
         @Override
         public String displayName() {

@@ -8,6 +8,7 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import lu.unreal.newtonfractals.coloring.ColorModel;
 import lu.unreal.newtonfractals.coloring.Coloring;
+import lu.unreal.newtonfractals.engine.Cancellation;
 import lu.unreal.newtonfractals.fractal.Fractal;
 import lu.unreal.newtonfractals.fractal.newton.NewtonFormula;
 import lu.unreal.newtonfractals.storage.RenderSettings;
@@ -31,9 +32,11 @@ final class StoredRenders {
      * @param render   null if it cannot be used
      * @param coloring the colors saved with it, or the default ones if those cannot be read; null without a render
      * @param images   names of the images that were already written
-     * @param problem  why it cannot be used, or that the colors are not the saved ones; otherwise an empty text
+     * @param writable whether it can be continued or exported
+     * @param problem  why it cannot be used, or what is special about it; otherwise an empty text
      */
-    record Entry(Path folder, StoredRender render, Coloring coloring, List<String> images, String problem) {
+    record Entry(Path folder, StoredRender render, Coloring coloring, List<String> images, boolean writable,
+                 String problem) {
 
         String name() {
             return folder.getFileName().toString();
@@ -57,7 +60,7 @@ final class StoredRenders {
     private final ReadOnlyObjectWrapper<Path> folder = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyStringWrapper message = new ReadOnlyStringWrapper("");
     /** Identifies the newest search, so that the results of older ones are ignored. */
-    private Object search;
+    private volatile Object search;
 
     StoredRenders(Background background, List<? extends Fractal<?>> known) {
         this.background = background;
@@ -121,21 +124,21 @@ final class StoredRenders {
             return;
         }
         Path next = remaining.next();
-        background.run(() -> load(next), entry -> {
+        background.run(() -> load(next, () -> search != current), entry -> {
             if (search == current) {
                 entries.add(entry);
                 loadNext(remaining, current);
             }
         }, failure -> {
             if (search == current) {
-                entries.add(new Entry(next, null, null, List.of(), ExportText.describe(failure)));
+                entries.add(new Entry(next, null, null, List.of(), false, ExportText.describe(failure)));
                 loadNext(remaining, current);
             }
         });
     }
 
-    private Entry load(Path folder) throws IOException {
-        StoredRender render = StoredRender.open(folder, known);
+    private Entry load(Path folder, Cancellation cancel) throws IOException {
+        StoredRender render = StoredRender.open(folder, known, cancel);
         Coloring coloring;
         String problem = "";
         try {
@@ -144,7 +147,12 @@ final class StoredRenders {
             coloring = Coloring.defaults(render.settings().definition().fractal().colorModels());
             problem = ExportText.sentence(e.getMessage()) + " The default colors are used instead.";
         }
-        return new Entry(folder, render, coloring, images(render.imageDirectory()), problem);
+        boolean writable = render.isWritable();
+        if (!writable) {
+            problem = (problem + " This folder is write-protected, so the render cannot be continued or exported here. Copy it "
+                    + "to another place first.").strip();
+        }
+        return new Entry(folder, render, coloring, images(render.imageDirectory()), writable, problem);
     }
 
     private static List<String> images(Path folder) throws IOException {

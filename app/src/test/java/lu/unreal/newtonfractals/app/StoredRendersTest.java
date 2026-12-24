@@ -10,6 +10,7 @@ import lu.unreal.newtonfractals.storage.StoredRender;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.OptionalInt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -77,6 +79,19 @@ class StoredRendersTest {
         assertEquals("0% calculated", colorless.state());
         assertTrue(colorless.problem().contains("default colors"));
         assertEquals(NewtonFractal.INSTANCE.colorModels().getFirst(), colorless.coloring().model());
+    }
+
+    @Test
+    void saysThatARenderIsWriteProtected() throws Exception {
+        File lock = create("a", 1, 0).resolve("render.lock").toFile();
+        assertTrue(lock.setWritable(false));
+        renders.search(base);
+        assertTrue(lock.setWritable(true)); // or it could not be deleted
+        Entry entry = renders.entries().getFirst();
+        assertFalse(entry.writable());
+        assertTrue(StoredRenders.describe(entry).contains("write-protected"));
+        renders.search(base);
+        assertTrue(renders.entries().getFirst().writable());
     }
 
     @Test

@@ -1,6 +1,7 @@
 package lu.unreal.newtonfractals.job;
 
 import lu.unreal.newtonfractals.engine.RenderOutcome;
+import lu.unreal.newtonfractals.job.Progress.Step;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -55,15 +56,15 @@ class JobTest {
     @Test
     void estimatesTheRemainingTime() {
         List<Progress> reports = new ArrayList<>();
-        ProgressReporter reporter = new ProgressReporter(reports::add, 40, 100);
+        ProgressReporter reporter = new ProgressReporter(reports::add, Step.WORKING, 40, 100);
         reporter.finished(10);
-        reporter.lost(5);
-        assertEquals(List.of(40L, 50L, 45L), reports.stream().map(Progress::done).toList());
-        assertEquals(List.of(40L, 40L, 35L), reports.stream().map(Progress::doneBefore).toList());
+        reporter.finished(5);
+        assertEquals(List.of(40L, 50L, 55L), reports.stream().map(Progress::done).toList());
+        assertEquals(List.of(40L, 40L, 40L), reports.stream().map(Progress::doneBefore).toList());
         assertEquals(Optional.empty(), reports.getFirst().estimatedRemaining());
         assertEquals(Optional.of(Duration.ofSeconds(50)),
-                new Progress(50, 100, 40, Duration.ofSeconds(10)).estimatedRemaining());
-        assertEquals(0.5, new Progress(50, 100, 40, Duration.ZERO).fraction());
+                new Progress(Step.WORKING, 50, 100, 40, Duration.ofSeconds(10)).estimatedRemaining());
+        assertEquals(0.5, new Progress(Step.WORKING, 50, 100, 40, Duration.ZERO).fraction());
     }
 
     private static void await(CountDownLatch latch) {

@@ -53,16 +53,27 @@ public final class RenderEngine implements AutoCloseable {
 
     /** Starts calculating the grid, from the center outwards, and passes every finished tile to the sink. */
     public RenderJob submit(TileKernel kernel, SampleGrid grid, int tileSize, TileSink sink) {
-        return submit(kernel, grid, tileSize, sink, outcome -> { });
+        return submit(kernel, grid.tiles(tileSize), sink);
+    }
+
+    /** Starts calculating only these tiles, in this order. */
+    public RenderJob submit(TileKernel kernel, List<TileRegion> regions, TileSink sink) {
+        return submit(kernel, regions, sink, outcome -> { });
     }
 
     /** Also reports the end of the job, on a worker thread or on the one that cancels it, but never during this call. */
-    synchronized RenderJob submit(TileKernel kernel, SampleGrid grid, int tileSize, TileSink sink,
-                                  Consumer<RenderOutcome> onEnd) {
+    RenderJob submit(TileKernel kernel, SampleGrid grid, int tileSize, TileSink sink, Consumer<RenderOutcome> onEnd) {
+        return submit(kernel, grid.tiles(tileSize), sink, onEnd);
+    }
+
+    private synchronized RenderJob submit(TileKernel kernel, List<TileRegion> regions, TileSink sink,
+                                          Consumer<RenderOutcome> onEnd) {
         if (closed) {
             throw new IllegalStateException("The render engine is closed");
         }
-        List<TileRegion> regions = grid.tiles(tileSize);
+        if (regions.isEmpty()) {
+            throw new IllegalArgumentException("There is nothing to calculate");
+        }
         RenderJob job = new RenderJob(kernel, regions, sink);
         jobs.add(job);
         job.completion().thenAccept(outcome -> {
