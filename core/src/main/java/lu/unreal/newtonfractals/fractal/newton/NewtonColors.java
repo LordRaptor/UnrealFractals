@@ -4,6 +4,8 @@ import lu.unreal.newtonfractals.coloring.ColorSetting;
 import lu.unreal.newtonfractals.coloring.PartColorsSetting;
 import lu.unreal.newtonfractals.coloring.SettingValues;
 
+import java.util.List;
+
 /** What all color models have in common: samples that did not reach a root have a fixed color. */
 final class NewtonColors {
 
@@ -17,6 +19,12 @@ final class NewtonColors {
             "Where the calculation cannot continue, because the derivative is 0", 0x000000);
 
     private NewtonColors() {
+    }
+
+    /** Every root has a color, whether one was chosen or not. */
+    static int root(SettingValues values, int root) {
+        List<Integer> colors = values.get(ROOT_COLORS);
+        return root < colors.size() ? colors.get(root) : ByRootModel.defaultColor(root);
     }
 
     static int unconverged(SettingValues values) {

@@ -1,6 +1,7 @@
 package lu.unreal.newtonfractals.app;
 
 import lu.unreal.newtonfractals.app.ExplorerModel.Limit;
+import lu.unreal.newtonfractals.coloring.ChoiceSetting;
 import lu.unreal.newtonfractals.coloring.ColorModel;
 import lu.unreal.newtonfractals.coloring.ColorSetting;
 import lu.unreal.newtonfractals.coloring.NumberSetting;
@@ -384,6 +385,21 @@ class ExplorerModelTest {
         assertEquals(0xFF000000 | original.get(0), argb[0], "a root that is gone keeps its color");
         assertEquals(0xFF000000 | original.get(1), argb[1]);
         assertEquals(0xFF333333, argb[2]);
+    }
+
+    @Test
+    void theClassicModelsCanUseTheColorsOfTheRoots() {
+        model.setColorModel(smooth());
+        ChoiceSetting source = (ChoiceSetting) setting(smooth(), "colorsFrom");
+        assertTrue(model.setColorSetting(smooth(), source, source.options().getLast()));
+        PreviewRequest request = model.previewRequestProperty().get();
+        model.setRootColor(1, 0x123456);
+        assertEquals(request, model.previewRequestProperty().get());
+        TileData data = new TileData(smooth().channels(), 1, 1);
+        data.floats(NewtonKernel.MAX_ABS)[0] = (float) Math.PI; // the brightest ring
+        int[] argb = new int[1];
+        model.sceneColoring().forPicture(model.state().pictureSource()).color(data, argb);
+        assertEquals(0xFF123456, argb[0]);
     }
 
     /** The number of iterations that is normal depends on A, so a late picture needs the A that it was calculated with. */

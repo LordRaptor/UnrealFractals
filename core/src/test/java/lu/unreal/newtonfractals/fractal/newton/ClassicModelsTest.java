@@ -1,14 +1,17 @@
 package lu.unreal.newtonfractals.fractal.newton;
 
+import lu.unreal.newtonfractals.coloring.ColorModel;
 import lu.unreal.newtonfractals.coloring.SettingValues;
 import lu.unreal.newtonfractals.engine.TileData;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
 import static lu.unreal.newtonfractals.fractal.newton.Samples.brightness;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Compares the fast models with the formulas of the old project, written down as they were there. */
@@ -164,6 +167,82 @@ class ClassicModelsTest {
         assertEquals(0xFFFFFFFF, Samples.color(PERIODIC, values, 0, 20, 1, 0, white));
         assertEquals(0xFF0000FF, Samples.color(PERIODIC, periodic.with(PeriodicModel.HUE_SHIFT, 240.0), 0, 0, 1, 0, white));
         assertEquals(0xFFFF0000, Samples.color(PERIODIC, periodic.with(PeriodicModel.HUE_SHIFT, 360.0), 0, 0, 1, 0, white));
+    }
+
+    /** Without any step and in the brightest ring, saturation and brightness of the formula are 1. */
+    @Test
+    void theColorsOfTheRootsAppearUnchangedWhereTheFormulaIsBrightest() {
+        Random random = new Random(3);
+        List<Integer> colors = new ArrayList<>(List.of(0x000000, 0xFFFFFF, 0x808080, 0xFF0000, 0x010203, 0x7A1F1F, 0xE8D8B0));
+        while (colors.size() < NewtonParameters.MAX_ROOTS) {
+            colors.add(random.nextInt(0x1000000));
+        }
+        for (ColorModel model : List.of(PERIODIC, SMOOTH)) {
+            SettingValues values = fromRoots(model, colors);
+            for (int root = 0; root < colors.size(); root++) {
+                assertEquals(0xFF000000 | colors.get(root), Samples.color(model, values, root, 0, 1, 1, Math.PI));
+            }
+        }
+    }
+
+    private static SettingValues fromRoots(ColorModel model, List<Integer> colors) {
+        return SettingValues.defaults(model).with(ClassicColoring.COLORS_FROM, ClassicColoring.FROM_ROOTS)
+                .with(NewtonColors.ROOT_COLORS, colors);
+    }
+
+    /** The hue is that of the root; its saturation and value are multiplied by those of the formula. */
+    @Test
+    void theFormulaScalesSaturationAndBrightnessOfTheRoots() {
+        Random random = new Random(4);
+        for (int i = 0; i < 5_000; i++) {
+            int rgb = random.nextInt(0x1000000);
+            int count = random.nextInt(150);
+            float maxAbs = random.nextFloat(20);
+            String sample = Integer.toHexString(rgb) + " " + count + " " + maxAbs;
+            float saturation = (float) ((Math.cos(Math.min(count, 100) / 64.0 * Math.PI) + 1) / 2);
+            float brightness = (float) ((1 - Math.cos(maxAbs)) / 2);
+            assertClose(scaled(rgb, saturation, brightness),
+                    Samples.color(PERIODIC, fromRoots(PERIODIC, List.of(0, rgb)), 1, count, 1, 2, maxAbs), sample);
+            if (i % 10 == 0) {
+                SettingValues bright = fromRoots(SMOOTH, List.of(0, rgb)).with(SmoothModel.SATURATION_PERIOD, 64.0)
+                        .with(SmoothModel.BRIGHTNESS, 2.5);
+                saturation = (float) ((Math.cos(count / 64.0 * Math.PI) + 1) / 2);
+                assertClose(scaled(rgb, saturation, Math.min(1, 2.5f * brightness)),
+                        Samples.color(SMOOTH, bright, 1, count, 1, 2, maxAbs), sample);
+            }
+        }
+    }
+
+    private static int scaled(int rgb, float saturation, float brightness) {
+        int red = rgb >> 16 & 0xFF;
+        int green = rgb >> 8 & 0xFF;
+        int blue = rgb & 0xFF;
+        float max = Math.max(red, Math.max(green, blue));
+        float range = max - Math.min(red, Math.min(green, blue));
+        float hue = range == 0 ? 0 : max == red ? (green - blue) / range : max == green ? 2 + (blue - red) / range
+                : 4 + (red - green) / range;
+        return Old.hsbToRgb(hue / 6, max == 0 ? 0 : range / max * saturation, max / 255 * brightness);
+    }
+
+    @Test
+    void onlyOneSourceOfColorsCounts() {
+        for (ColorModel model : List.of(PERIODIC, SMOOTH)) {
+            SettingValues angle = SettingValues.defaults(model);
+            assertEquals(Samples.color(model, angle, 1, 5, 1, 2, 3),
+                    Samples.color(model, angle.with(NewtonColors.ROOT_COLORS, List.of(1, 2, 3)), 1, 5, 1, 2, 3));
+            SettingValues roots = fromRoots(model, List.of(0x123456, 0xE8D8B0));
+            int color = Samples.color(model, roots, 1, 5, 1, 2, 3);
+            assertEquals(color, Samples.color(model, roots.with(PeriodicModel.HUE_SHIFT, 90.0), 1, 5, -4, 0, 3));
+            assertNotEquals(color, Samples.color(model, roots, 0, 5, 1, 2, 3));
+        }
+    }
+
+    @Test
+    void rootsWithoutAColorHaveTheSameDefaultAsInByRoot() {
+        SettingValues values = fromRoots(PERIODIC, List.of());
+        for (int root = 0; root < NewtonParameters.MAX_ROOTS; root++) {
+            assertEquals(0xFF000000 | ByRootModel.defaultColor(root), Samples.color(PERIODIC, values, root, 0, 1, 1, Math.PI));
+        }
     }
 
     @Test

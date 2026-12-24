@@ -17,7 +17,7 @@ public final class PeriodicModel implements ColorModel {
     public static final PeriodicModel INSTANCE = new PeriodicModel();
 
     static final NumberSetting HUE_SHIFT = new NumberSetting("hueShift", "Hue shift",
-            "Turns all colors around the color circle, in degrees", 0, 360, 1, 0.0, Slider.LINEAR);
+            "Turns all colors around the color circle, in degrees. Not used with the colors of the roots.", 0, 360, 1, 0.0, Slider.LINEAR);
     static final NumberSetting SATURATION_PERIOD = new NumberSetting("saturationPeriod", "Gray after",
             "The number of iterations after which a color has turned gray. It then returns, until the last iteration that counts.",
             1, 1000, 1, 64.0, Slider.LOGARITHMIC);
@@ -48,7 +48,7 @@ public final class PeriodicModel implements ColorModel {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(HUE_SHIFT, SATURATION_PERIOD, MAX_ITERATIONS, WAVE_SPEED, NewtonColors.UNCONVERGED,
+        return List.of(NewtonColors.ROOT_COLORS, ClassicColoring.COLORS_FROM, HUE_SHIFT, SATURATION_PERIOD, MAX_ITERATIONS, WAVE_SPEED, NewtonColors.UNCONVERGED,
                 NewtonColors.UNDEFINED);
     }
 

@@ -160,7 +160,8 @@ public final class Coloring {
                 }
             }
         }
-        return coloring;
+        // A model that did not use the colors of the parts yet when this was written gets those of the others.
+        return coloring.withPartColors(coloring.partColors());
     }
 
     private Coloring withSettings(ColorModel model, JsonFields json, int parts) throws FileFormatException {

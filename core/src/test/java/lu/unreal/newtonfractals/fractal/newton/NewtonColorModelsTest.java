@@ -1,5 +1,6 @@
 package lu.unreal.newtonfractals.fractal.newton;
 
+import lu.unreal.newtonfractals.coloring.ChoiceSetting;
 import lu.unreal.newtonfractals.coloring.ColorModel;
 import lu.unreal.newtonfractals.coloring.Coloring;
 import lu.unreal.newtonfractals.coloring.NumberSetting;
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 
@@ -61,12 +63,24 @@ class NewtonColorModelsTest {
         var definition = Samples.PLAIN;
         TileData data = extremes(model.channels());
         for (SettingValues values : List.of(SettingValues.defaults(model), limits(model, false), limits(model, true))) {
-            int[] argb = new int[data.width() * data.height()];
-            model.createColoring(values, definition).color(data, argb);
-            for (int color : argb) {
-                assertEquals(0xFF, color >>> 24);
+            for (SettingValues variant : withEveryOption(model, values)) {
+                int[] argb = new int[data.width() * data.height()];
+                model.createColoring(variant, definition).color(data, argb);
+                for (int color : argb) {
+                    assertEquals(0xFF, color >>> 24);
+                }
             }
         }
+    }
+
+    private static List<SettingValues> withEveryOption(ColorModel model, SettingValues values) {
+        List<SettingValues> variants = new ArrayList<>(List.of(values));
+        for (Setting<?> setting : model.settings()) {
+            if (setting instanceof ChoiceSetting choice) {
+                choice.options().forEach(option -> variants.add(values.with(choice, option)));
+            }
+        }
+        return variants;
     }
 
     /** All numbers as small or as large as possible. */

@@ -246,7 +246,10 @@ The first version ships at least these three; more can follow at any time.
   it work for scenes of any size. For A far below 1, what is left is also scaled by sqrt(2|A|/m), because the way to
   the root takes more steps too. The result changes continuously with A, and nothing changes for simple roots with A = 1.
 - **Classic Periodic** and **Classic Smooth:** hue from the angle of the final z, with the old formulas for saturation
-  and brightness, including their adjustable constants. Both also have a hue shift. Angles just below a full circle, and
+  and brightness, including their adjustable constants. The hue is only one way to get colors, so "Colors from" can be set to
+  the roots instead: then the hue is that of the root's color, and its saturation and value (as in HSV) are multiplied by those
+  of the formula. Where the formula gives 1 and 1, the color of the root itself appears. With the angle, both also have a
+  hue shift. Angles just below a full circle, and
   those of a z within 1e-4 of 0, count as 0; otherwise a root at 0 or on the positive real axis would flicker.
   This has two limits: different roots closer to 0 than 1e-4 have the same hue, and with a large epsilon the final z can be
   further than that from a root at 0, which then still flickers.

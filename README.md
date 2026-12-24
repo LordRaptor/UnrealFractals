@@ -52,6 +52,8 @@ Four color models can be chosen, each with its own settings: **By root** gives e
 **Classic Smooth** are those of an older project, and **Grayscale** only shows how far away the iteration went. Changing colors does
 not calculate anything again.
 
+With the classic models, set **Colors from** to **Roots** to use your own colors for the roots instead of fixed hues.
+
 By root is darker where a root is reached slowly. Other values of A make everything slower, which is left out, so that the picture
 keeps its brightness while you change A. Turn off **Even out A** to see the plain number of iterations.
 

@@ -48,7 +48,7 @@ public final class SmoothModel implements ColorModel {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(HUE_SHIFT, SATURATION_PERIOD, BRIGHTNESS, NewtonColors.UNCONVERGED, NewtonColors.UNDEFINED);
+        return List.of(NewtonColors.ROOT_COLORS, ClassicColoring.COLORS_FROM, HUE_SHIFT, SATURATION_PERIOD, BRIGHTNESS, NewtonColors.UNCONVERGED, NewtonColors.UNDEFINED);
     }
 
     @Override

@@ -127,6 +127,20 @@ class EvenedIterationsTest {
         assertEquals(look(roots(8), 1, 0, EVEN).mean, look(definition, data, EVEN).mean, 0.03);
     }
 
+    /** With all roots at one place, each step multiplies the distance by exactly q, so the kernel must agree. */
+    @ParameterizedTest
+    @CsvSource({"2, 1", "8, 1", "8, 3", "20, 1", "1, 0.3"})
+    void countsTheIterationsOfTheKernel(int multiplicity, double a) {
+        List<Root> roots = Collections.nCopies(multiplicity, new Root(0, 0));
+        NewtonFormula formula = new NewtonFormula(roots, a, 0, 1e-6);
+        NewtonKernel kernel = new NewtonKernel(formula.withIterationLimit(5000));
+        TileData data = new TileData(kernel.channels(), 1, 1);
+        kernel.compute(new TileRegion(new Viewport(0.25, 0, 1).grid(1, 1), 0, 0, 1, 1), data, Cancellation.NEVER);
+        double simple = Math.log(Math.log(1e-6) / Math.log(0.25)) / Math.log(2); // squaring 0.25 until 1e-6
+        double extra = new EvenedIterations(formula).correction(multiplicity).extra();
+        assertEquals(data.shorts(NewtonKernel.ITERATIONS)[0], simple + extra, 1);
+    }
+
     private static double extra(double aRe, double aIm, int multiplicity) {
         return new EvenedIterations(Samples.definition(Samples.THREE_ROOTS, aRe, aIm).parameters()).correction(multiplicity).extra();
     }

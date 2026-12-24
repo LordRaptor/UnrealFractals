@@ -140,6 +140,16 @@ class ColoringTest {
                 {"model":"first","settings":{"later":1},"otherSettings":{"third":{"size":-1}}}""", 3));
     }
 
+    /** A model may have begun to use the colors of the parts after the file was written. */
+    @Test
+    void theColorsOfThePartsInAFileReachEveryModel() throws Exception {
+        Model third = new Model("third", PARTS);
+        Coloring read = Coloring.read(JsonFields.parse("""
+                {"model":"third","settings":{},"otherSettings":{"first":{"parts":["#000001","#000002"]}}}"""),
+                List.of(FIRST, SECOND, third), 2);
+        assertEquals(List.of(1, 2), read.values().get(PARTS));
+    }
+
     @Test
     void saysWhatIsWrong() {
         assertProblem("does not know the color model \"third\"", "{\"model\":\"third\",\"settings\":{}}");

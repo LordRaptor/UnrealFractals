@@ -135,10 +135,9 @@ public final class ByRootModel implements ColorModel {
         ByRoot(SettingValues values, NewtonFormula formula) {
             unconverged = NewtonColors.unconverged(values);
             undefined = NewtonColors.undefined(values);
-            List<Integer> colors = values.get(NewtonColors.ROOT_COLORS);
             double strength = values.get(STRENGTH);
             for (int root = 0; root < NewtonParameters.MAX_ROOTS; root++) {
-                int rgb = root < colors.size() ? colors.get(root) : defaultColor(root);
+                int rgb = NewtonColors.root(values, root);
                 for (int level = 0; level < LEVELS; level++) {
                     double brightness = 1 - strength * (1 - level / (LEVELS - 1.0));
                     shades[root * LEVELS + level] = NewtonColors.OPAQUE | scale(rgb >> 16, brightness) << 16

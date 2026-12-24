@@ -27,7 +27,8 @@ public class ColoringBenchmark {
     private static final int SIZE = 512;
 
     /** By root with both kinds of shading reads the most channels, so it has a case of its own. */
-    @Param({"by-root", "by-root both", "classic-periodic", "classic-smooth", "grayscale"})
+    @Param({"by-root", "by-root both", "classic-periodic", "classic-periodic roots", "classic-smooth",
+            "classic-smooth roots", "grayscale"})
     String model;
 
     private FractalDefinition<?> definition;
@@ -49,6 +50,9 @@ public class ColoringBenchmark {
         settings = settings.withModel(settings.models().stream().filter(m -> m.id().equals(id)).findFirst().orElseThrow());
         if (model.endsWith("both")) {
             settings = settings.with(ByRootModel.INSTANCE, ByRootModel.SHADE_BY, ByRootModel.BY_BOTH);
+        }
+        if (model.endsWith("roots")) {
+            settings = settings.with(settings.model(), ClassicColoring.COLORS_FROM, ClassicColoring.FROM_ROOTS);
         }
         coloring = settings.createColoring(definition);
     }
