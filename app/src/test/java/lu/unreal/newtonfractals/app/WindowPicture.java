@@ -77,8 +77,34 @@ final class WindowPicture {
             }
             model.selectRoot(40);
         }, (model, view) -> ((ScrollPane) view.scene().lookup("#sections")).setVvalue(1));
+        saveColorPopup(new File(directory, "color-popup.png"), 0x2A9D8F);
+        saveColorPopup(new File(directory, "color-popup-palette.png"), 0xFF8000);
         saveExport(directory);
         System.exit(0);
+    }
+
+    private static void saveColorPopup(File file, int rgb) throws Exception {
+        ExplorerModel model = new ExplorerModel();
+        ExplorerView view = Fx.call(() -> WindowTest.createView(model));
+        Stage stage = Fx.call(() -> {
+            Stage created = new Stage();
+            created.setScene(view.scene());
+            created.show();
+            model.setRootColor(1, rgb);
+            return created;
+        });
+        waitForPicture(model, view);
+        Scene popup = Fx.call(() -> {
+            ColorButton button = (ColorButton) view.scene().lookup("#root-1-color");
+            button.fire();
+            return button.popup().getScene();
+        });
+        write(new File(file.getParentFile(), "with-" + file.getName()), view.scene());
+        write(file, popup);
+        Fx.run(() -> {
+            stage.close();
+            view.close();
+        });
     }
 
     /** The dialogs for the final render, and the panel that shows its progress. */

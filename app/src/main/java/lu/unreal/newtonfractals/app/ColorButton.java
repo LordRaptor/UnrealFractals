@@ -1,56 +1,60 @@
 package lu.unreal.newtonfractals.app;
 
-import javafx.application.Platform;
-import javafx.collections.ListChangeListener;
-import javafx.scene.control.ColorPicker;
+import javafx.scene.control.Button;
 import javafx.scene.control.Tooltip;
-import javafx.stage.Stage;
-import javafx.stage.Window;
+import javafx.scene.layout.Region;
 
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
+import java.util.function.Supplier;
 
-/** A button with a color that lives in the model. It opens a palette to choose another one. */
-final class ColorButton extends ColorPicker {
+/** A button with a color that lives in the model. It opens a {@link ColorPopup} to choose another one. */
+final class ColorButton extends Button {
 
+    private final String description;
     private final IntSupplier current;
+    private final Supplier<ColorPopup> create;
+    /** Made when it is first needed, because it has many parts and there can be many buttons. */
+    private ColorPopup popup;
+    private final Region swatch = new Region();
 
     /**
      * @param current the color in the model, as 0xRRGGBB
      * @param change  changes the model
      */
-    ColorButton(String id, String description, IntSupplier current, IntConsumer change) {
+    ColorButton(String id, ExplorerModel model, String description, IntSupplier current, IntConsumer change) {
+        this.description = description;
         this.current = current;
+        create = () -> new ColorPopup(model, current, change);
         setId(id);
-        getStyleClass().addAll("button", "color-button");
-        setTooltip(new Tooltip(description));
-        refresh();
-        setOnAction(event -> change.accept(RootHandles.toRgb(getValue())));
-        // The window for custom colors shows its color here before it is chosen, and leaves it when it is just closed.
-        ListChangeListener<Window> windowClosed = changes -> {
-            while (changes.next()) {
-                if (changes.getRemoved().stream().anyMatch(window -> window instanceof Stage)) {
-                    refreshLater();
-                }
-            }
-        };
-        showingProperty().subscribe((before, showing) -> {
-            if (showing) {
-                Window.getWindows().addListener(windowClosed);
-            } else {
-                Window.getWindows().removeListener(windowClosed);
-                refreshLater();
+        getStyleClass().add("color-button");
+        swatch.getStyleClass().add("chosen-color");
+        setGraphic(swatch);
+        setTooltip(new Tooltip());
+        setOnAction(event -> popup().showBelow(this));
+        sceneProperty().subscribe(scene -> {
+            if (scene == null && popup != null) {
+                popup.hide(); // what has the color was deleted
             }
         });
+        refresh();
+    }
+
+    ColorPopup popup() {
+        if (popup == null) {
+            popup = create.get();
+        }
+        return popup;
     }
 
     /** Shows the color in the model. Call this whenever it has changed. */
     void refresh() {
-        setValue(RootHandles.toColor(current.getAsInt()));
-    }
-
-    /** A chosen color reaches the model only after everything was closed. */
-    private void refreshLater() {
-        Platform.runLater(this::refresh);
+        int rgb = current.getAsInt();
+        swatch.setStyle("swatch-color: " + ColorCodes.hex(rgb) + ";");
+        getTooltip().setText(description + "\n" + ColorCodes.describe(rgb));
+        setAccessibleText(ColorCodes.describe(rgb));
+        if (popup != null && popup.isShowing()) {
+            popup.refresh();
+        }
     }
 }

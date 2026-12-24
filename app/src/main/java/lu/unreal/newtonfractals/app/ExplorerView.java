@@ -4,12 +4,9 @@ import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.geometry.Dimension2D;
 import javafx.geometry.Rectangle2D;
-import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.input.KeyCode;
-import javafx.scene.input.KeyCodeCombination;
-import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
@@ -24,11 +21,6 @@ import java.util.List;
 
 /** Puts the parts of the window together. Close it to stop calculating. */
 final class ExplorerView implements AutoCloseable {
-
-    private static final KeyCombination UNDO = new KeyCodeCombination(KeyCode.Z, KeyCombination.CONTROL_DOWN);
-    private static final KeyCombination REDO = new KeyCodeCombination(KeyCode.Y, KeyCombination.CONTROL_DOWN);
-    private static final KeyCombination OTHER_REDO =
-            new KeyCodeCombination(KeyCode.Z, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN);
 
     private final LivePreview preview;
     private final ExplorerModel model;
@@ -203,11 +195,11 @@ final class ExplorerView implements AutoCloseable {
 
     private void keyPressed(KeyEvent event) {
         boolean typing = event.getTarget() instanceof TextInputControl;
-        if (UNDO.match(event)) {
-            undo();
-        } else if (REDO.match(event) || OTHER_REDO.match(event)) {
-            redo();
-        } else if (event.getCode() == KeyCode.HOME && !typing) {
+        if (UndoKeys.handle(event, scene, model)) {
+            event.consume();
+            return;
+        }
+        if (event.getCode() == KeyCode.HOME && !typing) {
             model.resetViewport();
         } else if (event.getCode() == KeyCode.DELETE && !typing) {
             model.removeRoot(model.selectedRoot());
@@ -217,19 +209,12 @@ final class ExplorerView implements AutoCloseable {
         event.consume();
     }
 
-    /** While something is being typed, that is undone first. */
     private void undo() {
-        Node focused = scene.getFocusOwner();
-        if (!(focused instanceof NumberField field && field.undoTyping())) {
-            model.undo();
-        }
+        UndoKeys.undo(scene, model);
     }
 
     private void redo() {
-        Node focused = scene.getFocusOwner();
-        if (!(focused instanceof NumberField field && field.redoTyping())) {
-            model.redo();
-        }
+        UndoKeys.redo(scene, model);
     }
 
     /** Does the same as the button in the title bar of the window. */

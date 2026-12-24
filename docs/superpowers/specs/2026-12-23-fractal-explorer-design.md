@@ -381,6 +381,11 @@ A render is a directory:
 - Folders, window size, folded sections and export settings are kept in `Fractal Explorer/settings.json` in the folder for
   application data of the user (`%APPDATA%`, or `fractal-explorer` in `$XDG_CONFIG_HOME` or `~/.config`). Whatever cannot be read there has its default.
 
+### Choosing colors
+A popup of our own replaces the `ColorPicker` of JavaFX, whose window for custom colors has no hue circle. It has a palette,
+a hue ring around a square of shades, and fields for the hex, RGB and HSB values, because not everybody can tell colors
+apart by eye. Changes take effect at once; a drag is one step for undo.
+
 ### Windows app
 `gradlew :app:appImage` makes a folder with `Fractal Explorer.exe` and its own Java runtime, using `jpackage`. There is no
 installer, and the file is not signed. The icon is drawn by the kernel and coloring of the app from two scenes in

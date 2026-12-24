@@ -122,8 +122,8 @@ final class RootsSection extends VBox {
             this.entry = entry;
             int id = entry.id();
             getStyleClass().add("root-row");
-            color = new ColorButton("root-" + id + "-color", "Change the color of this root", () -> this.entry.rgb(),
-                    rgb -> model.setRootColor(id, rgb));
+            color = new ColorButton("root-" + id + "-color", model, "Change the color of this root",
+                    () -> this.entry.rgb(), rgb -> model.setRootColor(id, rgb));
             re = coordinate("re", Root::re, value -> new Root(value, this.entry.position().im()));
             im = coordinate("im", Root::im, value -> new Root(this.entry.position().re(), value));
             Button delete = new Button("×");

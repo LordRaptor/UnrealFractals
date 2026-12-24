@@ -1,6 +1,5 @@
 package lu.unreal.newtonfractals.app;
 
-import javafx.event.ActionEvent;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
@@ -76,7 +75,7 @@ class ColoringSectionTest extends WindowTest {
                         case NumberSetting number -> NumberField.class;
                         case ChoiceSetting choice -> ComboBox.class;
                         case FlagSetting flag -> CheckBox.class;
-                        case ColorSetting color -> ColorPicker.class;
+                        case ColorSetting color -> ColorButton.class;
                         case PartColorsSetting parts -> null;
                     };
                     if (type == null) {
@@ -174,9 +173,7 @@ class ColoringSectionTest extends WindowTest {
             find("#by-root-shadeBy", ComboBox.class).getSelectionModel().select(2);
             assertEquals("both", ((ChoiceSetting.Option) value("shadeBy")).id());
 
-            ColorPicker unconverged = find("#by-root-unconverged", ColorPicker.class);
-            unconverged.setValue(Color.web("#123456"));
-            unconverged.fireEvent(new ActionEvent()); // as after choosing one
+            chooseColor("#by-root-unconverged", "#123456");
             assertEquals(0x123456, value("unconverged"));
 
             choose("grayscale");
@@ -186,7 +183,7 @@ class ColoringSectionTest extends WindowTest {
 
             choose("by-root");
             assertEquals("0.333", text("#by-root-strength"));
-            assertEquals(Color.web("#123456"), find("#by-root-unconverged", ColorPicker.class).getValue());
+            assertTrue(find("#by-root-unconverged", ColorButton.class).getTooltip().getText().contains("#123456"));
             find("#reset-coloring", Button.class).fire();
             assertEquals("0.85", text("#by-root-strength"));
             assertEquals("iterations", ((ChoiceSetting.Option) value("shadeBy")).id());
