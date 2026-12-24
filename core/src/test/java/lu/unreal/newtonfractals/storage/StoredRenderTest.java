@@ -6,6 +6,8 @@ import lu.unreal.newtonfractals.engine.RenderOutcome;
 import lu.unreal.newtonfractals.engine.RenderOutcome.Status;
 import lu.unreal.newtonfractals.engine.TileData;
 import lu.unreal.newtonfractals.engine.TileRegion;
+import lu.unreal.newtonfractals.fractal.Fractal;
+import lu.unreal.newtonfractals.fractal.FractalDefinition;
 import lu.unreal.newtonfractals.job.Job;
 import lu.unreal.newtonfractals.job.Progress;
 import lu.unreal.newtonfractals.job.Progress.Step;
@@ -18,6 +20,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Proxy;
 import java.nio.ByteBuffer;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
@@ -33,8 +36,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
@@ -265,6 +270,29 @@ class StoredRenderTest {
         assertEquals(15, render.tilesDone(), "unchanged");
         render.recount(Cancellation.NEVER);
         assertEquals(14, render.tilesDone());
+    }
+
+    /** The settings are read just before the tiles are looked for, so the job is cancelled exactly in between. */
+    @Test
+    void lookingForTilesBeforeCalculatingCanBeCancelled() throws IOException {
+        AtomicReference<Runnable> whenReading = new AtomicReference<>(() -> { });
+        @SuppressWarnings("unchecked")
+        Fractal<Integer> observed = (Fractal<Integer>) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{Fractal.class}, (proxy, method, arguments) -> {
+                    if (method.getName().equals("readParameters")) {
+                        whenReading.get().run();
+                    }
+                    return method.invoke(FRACTAL, arguments);
+                });
+        StoredRender render = StoredRender.create(temporary, new RenderSettings(new FractalDefinition<>(observed, 7),
+                SETTINGS.viewport(), SETTINGS.quality(), SETTINGS.size(), SETTINGS.dpi()), FRACTAL.coloring());
+        await(render.calculate(IGNORE));
+        CompletableFuture<Job> job = new CompletableFuture<>();
+        whenReading.set(() -> job.join().cancel());
+        List<Progress> reports = Collections.synchronizedList(new ArrayList<>());
+        job.complete(render.calculate(reports::add));
+        assertEquals(RenderOutcome.CANCELLED, await(job.join()));
+        assertEquals(List.of(), reports, "it gave up before checking the tiles");
     }
 
     @Test

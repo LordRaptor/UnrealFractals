@@ -115,6 +115,35 @@ class ExportModelTest {
         await(Phase.FINISHED);
     }
 
+    /** The progress of a tile is on its way to the JavaFX thread when the user pauses. */
+    @Test
+    void lateProgressDoesNotHideThatItIsStopping() throws Exception {
+        start("a");
+        fractal.permits.release(1);
+        awaitTiles(1);
+        fractal.permits.release(1);
+        ui.waitForAction();
+        exports.pause();
+        await(Phase.PAUSED);
+        List<Phase> phases = history.stream().map(JobStatus::phase).toList();
+        assertEquals(List.of(Phase.STOPPING, Phase.PAUSED), phases.subList(phases.indexOf(Phase.STOPPING), phases.size()));
+    }
+
+    /** The name of the image was free when it was chosen, but is not any more when the image is written. */
+    @Test
+    void neverReplacesAnImageThatAppearsMeanwhile() throws Exception {
+        fractal.openForever();
+        ExportModel direct = new ExportModel(new Background(Runnable::run, ui), List.of(fractal));
+        direct.start(request("a", fractal.coloring()));
+        ui.runUntil("the name is chosen", () -> direct.status().phase() == Phase.WRITING_IMAGE);
+        Path image = base.resolve("a").resolve("images").resolve("first.png");
+        Files.createDirectories(image.getParent());
+        Files.writeString(image, "mine");
+        ui.runUntil("it has ended", () -> !direct.isBusy());
+        assertEquals(Problem.IMAGE_EXISTS, assertInstanceOf(StorageException.class, direct.status().failure()).problem());
+        assertEquals("mine", Files.readString(image));
+    }
+
     /** Counting the tiles of a large render takes long. */
     @Test
     void lookingForTilesCanBeCancelled() throws Exception {

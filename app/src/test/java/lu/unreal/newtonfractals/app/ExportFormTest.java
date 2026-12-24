@@ -4,9 +4,11 @@ import lu.unreal.newtonfractals.app.ExportForm.Action;
 import lu.unreal.newtonfractals.app.JobStatus.Phase;
 import lu.unreal.newtonfractals.app.PrintSize.Unit;
 import lu.unreal.newtonfractals.engine.Viewport;
+import lu.unreal.newtonfractals.export.ImageExport;
 import lu.unreal.newtonfractals.fractal.newton.NewtonFractal;
 import lu.unreal.newtonfractals.scene.ImageSize;
 import lu.unreal.newtonfractals.scene.Quality;
+import lu.unreal.newtonfractals.storage.DiskEstimate;
 import lu.unreal.newtonfractals.storage.StoredRender;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,10 +16,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
+import java.util.OptionalInt;
 import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -215,6 +221,71 @@ class ExportFormTest {
         model.setFinalQuality(new Quality(500, 4));
         model.setOutputSize(new ImageSize(100_000, 100_000)); // 2.4 TB
         assertTrue(form.summary().spaceIsShort(), form.summary().space());
+    }
+
+    @Test
+    void continuingNeedsLessSpace() throws Exception {
+        model.setFinalQuality(new Quality(50, 1));
+        model.setOutputSize(new ImageSize(1536, 1024)); // 6 tiles
+        String all = form.summary().space();
+        render();
+        Path folder = form.summary().folder();
+        long image = ImageExport.maxImageBytes(model.state().outputSize());
+        long tiles = DiskEstimate.of(model.state().renderSettings(OptionalInt.empty()), folder).maxTileBytes();
+        assertTrue(all.contains("at most " + ExportText.bytes(tiles + image)), all);
+        Files.delete(folder.resolve("tiles").resolve("0-0.tile"));
+        Files.delete(folder.resolve("tiles").resolve("1-1.tile"));
+        form.open();
+        assertEquals(Action.CONTINUE, form.summary().action());
+        String missing = form.summary().space();
+        assertTrue(missing.contains("at most " + ExportText.bytes(tiles / 3 + image)), missing);
+    }
+
+    @Test
+    void refusesToContinueInAWriteProtectedFolder() throws Exception {
+        render();
+        File lock = form.summary().folder().resolve("render.lock").toFile();
+        assertTrue(lock.setWritable(false));
+        try {
+            form.open();
+            assertNull(form.summary().action());
+            assertTrue(form.summary().refusal().contains("write-protected"), form.summary().refusal());
+        } finally {
+            assertTrue(lock.setWritable(true)); // or it could not be deleted
+        }
+    }
+
+    /** What is known about a small image says nothing about a huge one. */
+    @Test
+    void offersNothingUntilTheAnswerFits() {
+        Deque<Runnable> waiting = new ArrayDeque<>();
+        ExportForm slow = new ExportForm(model, exports, settings, new Background(waiting::add, Runnable::run), () -> "",
+                () -> LocalDate.parse(TODAY));
+        slow.open();
+        assertTrue(slow.summary().checking());
+        assertFalse(slow.start());
+        waiting.remove().run();
+        assertFalse(slow.summary().checking());
+        assertEquals(Action.START, slow.summary().action());
+        String before = slow.summary().space();
+
+        model.setFinalQuality(new Quality(500, 4));
+        model.setOutputSize(new ImageSize(100_000, 100_000));
+        assertTrue(slow.summary().checking());
+        assertNull(slow.summary().action());
+        assertFalse(slow.start());
+        assertFalse(exports.isBusy());
+        assertEquals(before, slow.summary().space(), "stays for the moment, so that nothing flickers");
+        while (!waiting.isEmpty()) {
+            waiting.remove().run(); // the first answer is already outdated again
+        }
+        assertFalse(slow.summary().checking());
+        assertEquals(Action.START, slow.summary().action());
+        assertTrue(slow.summary().spaceIsShort());
+
+        model.setOutputSize(new ImageSize(30, 20));
+        model.load(SceneState.startingWith(List.of()));
+        assertFalse(slow.summary().checking(), "there is no question any more");
     }
 
     @Test

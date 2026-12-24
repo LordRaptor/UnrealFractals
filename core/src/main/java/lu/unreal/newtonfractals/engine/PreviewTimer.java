@@ -1,6 +1,8 @@
 package lu.unreal.newtonfractals.engine;
 
 import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
@@ -16,8 +18,12 @@ interface PreviewTimer {
 
     /** Uses the system clock and a daemon thread, which has ended when close() returns. */
     static PreviewTimer system() {
-        ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(1,
-                Thread.ofPlatform().name("preview-timer").daemon().factory());
+        List<Thread> threads = new CopyOnWriteArrayList<>(); // more than one only if an action fails
+        ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(1, task -> {
+            Thread thread = Thread.ofPlatform().name("preview-timer").daemon().unstarted(task);
+            threads.add(thread);
+            return thread;
+        });
         executor.setRemoveOnCancelPolicy(true);
         return new PreviewTimer() {
             @Override
@@ -33,7 +39,14 @@ interface PreviewTimer {
 
             @Override
             public void close() {
-                executor.close();
+                executor.close(); // waits for the actions, but not for the last moment of the thread
+                try {
+                    for (Thread thread : threads) {
+                        thread.join();
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
             }
         };
     }

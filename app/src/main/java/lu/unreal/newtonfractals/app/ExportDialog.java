@@ -1,6 +1,10 @@
 package lu.unreal.newtonfractals.app;
 
+import javafx.animation.Animation;
+import javafx.animation.PauseTransition;
 import javafx.event.ActionEvent;
+import javafx.geometry.Orientation;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar.ButtonData;
@@ -10,14 +14,17 @@ import javafx.scene.control.Dialog;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.control.OverrunStyle;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.stage.Window;
+import javafx.util.Duration;
 import lu.unreal.newtonfractals.coloring.ColorModel;
 import lu.unreal.newtonfractals.storage.RenderSettings;
 
@@ -36,6 +43,10 @@ import static lu.unreal.newtonfractals.app.Settings.row;
  */
 final class ExportDialog {
 
+    /** Usually the disk has answered long before. Saying at once that it is being asked would only flicker. */
+    private static final Duration PATIENCE = Duration.millis(400);
+    /** The style of a button that cannot be used for a moment, but does not look different yet. */
+    private static final String CHECKING = "checking";
     private static final ButtonType START = new ButtonType("Start rendering", ButtonData.OK_DONE);
 
     private final ExplorerModel model;
@@ -57,6 +68,9 @@ final class ExportDialog {
     private final Label folderNote = note("export-folder-note", "notice");
     private final Label space = note("export-space", "hint");
     private final Label refusal = note("export-refusal", "warning");
+    private final FittingScrollPane scroller;
+    private final PauseTransition patience = new PauseTransition(PATIENCE);
+    private boolean patienceIsOver;
     /** While true, controls change because of the form and not because of the user. */
     private boolean showing;
 
@@ -98,9 +112,19 @@ final class ExportDialog {
                 Settings.section("Folder", folderRows(), folderNote, space));
         sections.getStyleClass().add("dialog-sections");
 
-        DialogPane pane = dialog.getDialogPane();
+        DialogPane pane = new DialogPane() {
+            /** Without this, the height of the window is measured as if no text was wrapped. */
+            @Override
+            public Orientation getContentBias() {
+                return Orientation.HORIZONTAL;
+            }
+        };
+        dialog.setDialogPane(pane);
         pane.setId("export-dialog");
-        pane.setContent(new VBox(sections, refusal));
+        scroller = new FittingScrollPane(sections);
+        scroller.setId("export-scroller");
+        VBox.setVgrow(scroller, Priority.ALWAYS);
+        pane.setContent(new VBox(scroller, refusal));
         pane.getButtonTypes().addAll(START, ButtonType.CLOSE);
         Button start = startButton();
         start.setId("export-start");
@@ -112,7 +136,16 @@ final class ExportDialog {
         });
         dialog.setTitle("Export image");
         dialog.initModality(Modality.NONE);
-        dialog.setOnHidden(event -> form.close());
+        dialog.setOnHidden(event -> {
+            patience.stop();
+            patienceIsOver = false;
+            form.close();
+        });
+        patience.setOnFinished(event -> {
+            patienceIsOver = true;
+            showThatItIsChecking();
+            fitToScreen();
+        });
         form.summaryProperty().subscribe(this::show);
     }
 
@@ -132,6 +165,7 @@ final class ExportDialog {
         Window main = owner.get();
         dialog.setX(main.getX() + Math.max(0, main.getWidth() - dialog.getWidth() - 24));
         dialog.setY(main.getY() + 48);
+        fitToScreen();
         width.requestFocus();
         width.selectAll();
     }
@@ -210,11 +244,82 @@ final class ExportDialog {
         space.getStyleClass().setAll("label", summary.spaceIsShort() ? "warning" : "hint");
         Button start = startButton();
         start.setDisable(summary.action() == null);
+        start.getStyleClass().remove(CHECKING);
         if (summary.action() != null) {
             start.setText(summary.action().label());
         }
-        if (dialog.isShowing()) {
-            dialog.getDialogPane().getScene().getWindow().sizeToScene();
+        if (!summary.checking()) {
+            patience.stop();
+            patienceIsOver = false;
+        } else if (patienceIsOver) {
+            showThatItIsChecking();
+        } else {
+            start.getStyleClass().add(CHECKING);
+            if (patience.getStatus() != Animation.Status.RUNNING) {
+                patience.playFromStart();
+            }
+        }
+        fitToScreen();
+    }
+
+    /** Replaces what was known about the folder before. */
+    private void showThatItIsChecking() {
+        space.setText("Checking the folder...");
+        space.getStyleClass().setAll("label", "hint");
+        Settings.show(space, true);
+        Settings.show(folderNote, false);
+        Settings.show(refusal, false);
+        startButton().getStyleClass().remove(CHECKING);
+    }
+
+    /** Makes the dialog as high as its content, but keeps all of it on the screen. The buttons are always visible. */
+    private void fitToScreen() {
+        if (!dialog.isShowing()) {
+            return;
+        }
+        DialogPane pane = dialog.getDialogPane();
+        Window window = pane.getScene().getWindow();
+        Rectangle2D screen = Screens.of(window).getVisualBounds();
+        pane.applyCss(); // the size of the letters depends on the style
+        scroller.limit(Double.MAX_VALUE);
+        double wanted = scroller.prefHeight(scroller.getWidth());
+        double others = window.getHeight() - pane.getScene().getHeight() + pane.prefHeight(pane.getWidth()) - wanted;
+        double available = screen.getHeight() - others;
+        scroller.limit(available);
+        // By itself, the bar could stay without need: it leaves less width, so that a text needs one more line.
+        scroller.setVbarPolicy(wanted > available ? ScrollPane.ScrollBarPolicy.ALWAYS : ScrollPane.ScrollBarPolicy.NEVER);
+        window.setX(Math.max(screen.getMinX(), Math.min(window.getX(), screen.getMaxX() - window.getWidth())));
+        window.setY(Math.max(screen.getMinY(),
+                Math.min(window.getY(), screen.getMaxY() - others - Math.min(wanted, available))));
+        window.sizeToScene();
+    }
+
+    /** Is as high as its content, up to a limit. */
+    private static final class FittingScrollPane extends ScrollPane {
+
+        private double limit = Double.MAX_VALUE;
+
+        FittingScrollPane(Region content) {
+            super(content);
+            setFitToWidth(true);
+            setHbarPolicy(ScrollBarPolicy.NEVER);
+        }
+
+        void limit(double height) {
+            limit = height;
+            requestLayout(); // forgets the preferred height
+        }
+
+        /** The height depends on the width, because long texts are wrapped. */
+        @Override
+        public Orientation getContentBias() {
+            return Orientation.HORIZONTAL;
+        }
+
+        @Override
+        protected double computePrefHeight(double width) {
+            double inside = width < 0 ? width : width - snappedLeftInset() - snappedRightInset();
+            return Math.min(limit, snappedTopInset() + getContent().prefHeight(inside) + snappedBottomInset());
         }
     }
 }

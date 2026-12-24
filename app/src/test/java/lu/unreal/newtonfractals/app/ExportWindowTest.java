@@ -1,6 +1,8 @@
 package lu.unreal.newtonfractals.app;
 
 import javafx.event.ActionEvent;
+import javafx.geometry.Bounds;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ColorPicker;
@@ -8,9 +10,11 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ListView;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.paint.Color;
+import javafx.stage.Screen;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
 import lu.unreal.newtonfractals.app.JobStatus.Phase;
@@ -26,6 +30,9 @@ import org.junit.jupiter.api.Test;
 import javax.imageio.ImageIO;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -86,7 +93,7 @@ class ExportWindowTest extends WindowTest {
         waitForAnswer();
     }
 
-    private static void waitForAnswer() throws Exception {
+    private void waitForAnswer() throws Exception {
         Fx.waitFor("the folder was checked", () -> !button(EXPORT, "export-start").isDisabled());
     }
 
@@ -197,6 +204,82 @@ class ExportWindowTest extends WindowTest {
             find(EXPORT, "export-height", TextField.class).setText("-3");
             assertTrue(has(find(EXPORT, "export-height", Node.class), "invalid"));
         });
+    }
+
+    /** With letters of this size, it does not fit on any usual screen. */
+    @Test
+    void theDialogStaysOnTheScreen() throws Exception {
+        Rectangle2D screen = Screen.getPrimary().getVisualBounds();
+        Fx.run(() -> stage.setY(screen.getMaxY() - 200));
+        openExportDialog();
+        Window window = dialog(EXPORT).orElseThrow().getScene().getWindow();
+        Fx.waitFor("it is above the lower edge", () -> isInside(window, screen));
+        double before = window.getHeight();
+        ScrollPane scroller = find(EXPORT, "export-scroller", ScrollPane.class);
+        if (before < screen.getHeight() - 1) {
+            assertEquals(scroller.getContent().getLayoutBounds().getHeight(), scroller.getViewportBounds().getHeight(), 0.5,
+                    "nothing to scroll if there is enough space");
+        }
+        Fx.run(() -> {
+            dialog(EXPORT).orElseThrow().setStyle("-fx-font-size: 40px");
+            model.setOutputSize(new ImageSize(120, 90));
+        });
+        Fx.waitFor("it has grown", () -> window.getHeight() > before || before >= screen.getHeight() - 1);
+        Fx.waitFor("it is as high as the screen", () -> isInside(window, screen));
+        Fx.run(() -> {
+            assertTrue(scroller.getViewportBounds().getHeight() < scroller.getContent().getLayoutBounds().getHeight());
+            Button start = button(EXPORT, "export-start");
+            Bounds place = start.localToScene(start.getLayoutBounds());
+            assertTrue(place.getMaxY() <= start.getScene().getHeight(), "Start is still visible");
+            assertTrue(place.getHeight() >= start.prefHeight(-1) - 1);
+        });
+    }
+
+    private static boolean isInside(Window window, Rectangle2D screen) {
+        return window.getX() >= screen.getMinX() - 1 && window.getX() + window.getWidth() <= screen.getMaxX() + 1
+                && window.getY() >= screen.getMinY() - 1 && window.getY() + window.getHeight() <= screen.getMaxY() + 1;
+    }
+
+    /** The disk answers so slowly that the user would wonder what is going on. */
+    @Test
+    void theDialogSaysThatItIsChecking() throws Exception {
+        Deque<Runnable> waiting = new ArrayDeque<>();
+        Fx.run(() -> {
+            ExportForm slow = new ExportForm(model, view.exports(), settings, new Background(waiting::add, Runnable::run),
+                    () -> "", LocalDate::now);
+            new ExportDialog(model, slow, dialogs, () -> stage).open();
+            assertTrue(button(EXPORT, "export-start").isDisabled());
+        });
+        Fx.waitFor("it says so", () -> space().equals("Checking the folder..."));
+        Fx.run(() -> {
+            waiting.remove().run();
+            assertTrue(space().startsWith("Needs about"));
+            assertFalse(button(EXPORT, "export-start").isDisabled());
+
+            String before = space();
+            find(EXPORT, "export-width", TextField.class).setText("120");
+            assertEquals(before, space(), "nothing flickers while typing");
+            assertTrue(button(EXPORT, "export-start").isDisabled());
+            dialog(EXPORT).orElseThrow().applyCss();
+            assertEquals(1, button(EXPORT, "export-start").getOpacity(), "it does not even look different yet");
+        });
+        Fx.waitFor("it says so again", () -> space().equals("Checking the folder..."));
+        Fx.run(() -> {
+            find(EXPORT, "export-width", TextField.class).setText("130");
+            assertEquals("Checking the folder...", space(), "until there is an answer");
+            dialog(EXPORT).orElseThrow().applyCss();
+            assertTrue(button(EXPORT, "export-start").getOpacity() < 1);
+            waiting.remove().run(); // which is for 120 pixels
+            assertTrue(button(EXPORT, "export-start").isDisabled());
+            waiting.remove().run();
+            button(EXPORT, "export-start").fire();
+            assertTrue(dialog(EXPORT).isEmpty());
+        });
+        waitFor(Phase.FINISHED);
+    }
+
+    private static String space() {
+        return find(EXPORT, "export-space", Labeled.class).getText();
     }
 
     @Test

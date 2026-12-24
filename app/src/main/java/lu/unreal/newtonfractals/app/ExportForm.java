@@ -50,11 +50,12 @@ final class ExportForm {
      * @param folderNote   what is already in the folder, or an empty text
      * @param space        the space on the disk, or an empty text
      * @param spaceIsShort whether the render may not fit
+     * @param checking     whether the disk is still being asked. Until then, the texts about it are those from before
      * @param action       what can be started, or null if nothing can
      * @param refusal      why nothing can be started, or an empty text
      */
     record Summary(String sizeNote, String content, Path folder, String folderNote, String space, boolean spaceIsShort,
-                   Action action, String refusal) {
+                   boolean checking, Action action, String refusal) {
     }
 
     private record Question(RenderFolders.Choice choice, RenderSettings settings) {
@@ -95,7 +96,7 @@ final class ExportForm {
         this.background = background;
         this.sceneName = sceneName;
         this.today = today;
-        summary = new ReadOnlyObjectWrapper<>(new Summary("", "", null, "", "", false, null, ""));
+        summary = new ReadOnlyObjectWrapper<>(new Summary("", "", null, "", "", false, false, null, ""));
         model.stateProperty().subscribe(state -> update());
         model.geometryProperty().subscribe(geometry -> update());
         exports.statusProperty().subscribe(this::statusChanged);
@@ -316,7 +317,7 @@ final class ExportForm {
         if (question != null && (answer == null || !answer.question().equals(question))) {
             ask(wanted);
         }
-        show(refusal, question != null);
+        show(refusal, question);
     }
 
     private void ask(Question question) {
@@ -350,14 +351,16 @@ final class ExportForm {
         }
     }
 
-    private void show(String refusal, boolean canAsk) {
+    /** @param question what the disk has to answer; null if there already is a reason to refuse */
+    private void show(String refusal, Question question) {
         ImageSize size = model.state().outputSize();
         String sizeNote = (unit().isLength() ? ExportText.size(size) + " pixels" : ExportText.print(size, dpi()))
                 + ", " + ExportText.samples(size, model.state().finalQuality());
         String content = ExportText.content((double) size.width() / size.height(), model.viewRatio());
-        if (answer == null || !canAsk) {
+        boolean checking = question != null && (answer == null || !answer.question().equals(question));
+        if (answer == null || question == null) {
             Path folder = answer == null ? summary().folder() : answer.found().folder();
-            summary.set(new Summary(sizeNote, content, folder, "", "", false, null, refusal));
+            summary.set(new Summary(sizeNote, content, folder, "", "", false, checking, null, refusal));
             return;
         }
         Found found = answer.found();
@@ -379,9 +382,12 @@ final class ExportForm {
         }
         String space = "";
         boolean isShort = false;
-        if (answer.estimate() != null) {
+        if (checking) { // the size of the image is new, but the rest is not known yet
+            space = summary().space();
+            isShort = summary().spaceIsShort();
+        } else if (answer.estimate() != null) {
             long image = ImageExport.maxImageBytes(size);
-            long needed = found.use() == Use.COMPLETE ? image : answer.estimate().maxTileBytes() + image;
+            long needed = (long) Math.ceil(answer.estimate().maxTileBytes() * missingShare(found)) + image;
             long expected = needed / 4; // see DiskEstimate and docs/benchmarks/export.md
             long free = answer.estimate().freeBytes();
             isShort = needed > free;
@@ -389,7 +395,12 @@ final class ExportForm {
                     + ExportText.bytes(free) + " are free." + (expected > free ? " That is not enough."
                     : isShort ? " That may not be enough." : "");
         }
-        summary.set(new Summary(sizeNote, content, found.folder(), folderNote, space, isShort,
-                problem.isEmpty() ? action : null, problem));
+        summary.set(new Summary(sizeNote, content, found.folder(), folderNote, space, isShort, checking,
+                problem.isEmpty() && !checking ? action : null, problem));
+    }
+
+    /** How much of the render is still to be calculated, from 0 to 1. */
+    private static double missingShare(Found found) {
+        return found.render() == null ? 1 : 1 - (double) found.render().tilesDone() / found.render().tilesTotal();
     }
 }

@@ -60,7 +60,8 @@ cancelled and continued at any time, also after closing the app: finished parts 
 
 Every render has a folder of its own, with the image in `images`. The other files are what was calculated. With them,
 **File > Open render** can write the same picture in other colors within seconds, continue where a render stopped, or load its
-scene again. They can take several gigabytes for a large print; delete the folder when you no longer need that.
+scene again. They can take several gigabytes for a large print, so delete them when you no longer need them, and do not store
+renders in a synchronized folder such as OneDrive.
 
 ## Building
 

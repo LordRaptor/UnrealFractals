@@ -11,6 +11,7 @@ import java.lang.ref.WeakReference;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.Semaphore;
@@ -607,6 +608,19 @@ class PreviewRendererTest {
             assertTrue(nextFrame().isFinal());
         }
         assertTrue(Thread.getAllStackTraces().keySet().stream().noneMatch(t -> t.getName().equals("preview-timer")));
+    }
+
+    /** Without waiting for it, about one thread in a hundred was still there. */
+    @Test
+    void theTimerEndsWithItsThread() {
+        for (int i = 0; i < 2000; i++) {
+            PreviewTimer system = PreviewTimer.system();
+            CompletableFuture<Thread> thread = new CompletableFuture<>();
+            system.schedule(() -> thread.complete(Thread.currentThread()), Duration.ZERO);
+            thread.join();
+            system.close();
+            assertFalse(thread.join().isAlive());
+        }
     }
 
     @ParameterizedTest

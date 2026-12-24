@@ -47,7 +47,7 @@
     -fx-border-color: transparent transparent transparent line-color;
 }
 
-#sections {
+#sections, #export-scroller {
     -fx-padding: 0;
     -fx-background-insets: 0;
     -fx-background-color: transparent;
@@ -147,6 +147,10 @@
 
 .dialog-pane .section {
     -fx-padding: 0 0 16 0;
+}
+
+#export-start.checking {
+    -fx-opacity: 1;
 }
 
 #export-dialog {

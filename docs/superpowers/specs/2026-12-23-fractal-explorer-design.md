@@ -350,6 +350,8 @@ A render is a directory:
 - **The export dialog edits the scene's own size, final quality and colors.** They are the values in the sidebar, so closing the
   dialog keeps them, and undo treats them as anywhere else. While it is open, the preview shows the frame of the image. It
   does not block the window, so the view can still be changed.
+- Start is offered only when the disk has answered for the current input. The dialog never leaves the screen; its content scrolls
+  if necessary, but not its buttons.
 - Every render gets a folder of its own below a chosen one, which is `Newton Fractals` in the pictures of the user at first. Its
   name is suggested from the name of the scene and the date. If the render to be made already exists there, or was the last one
   made or opened, its folder is suggested instead, and the button says "Continue rendering" or "Write image".
