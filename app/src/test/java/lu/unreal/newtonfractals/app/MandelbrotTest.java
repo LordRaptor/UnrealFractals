@@ -111,6 +111,7 @@ class MandelbrotTest extends WindowTest {
             List<Integer> five = colors();
             fire("#palette-colors-add");
             assertEquals(five, colors().subList(0, 5));
+            assertEquals(0x8CFF9A, colors().getLast(), "light between dark neighbors, with a hue that was missing");
             fire("#palette-colors-add");
             fire("#palette-colors-add");
             assertEquals(8, shownButtons());

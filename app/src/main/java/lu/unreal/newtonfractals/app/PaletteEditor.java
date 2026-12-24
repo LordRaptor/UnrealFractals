@@ -62,7 +62,7 @@ final class PaletteEditor {
         for (int i = 0; i < setting.maxSize(); i++) {
             buttons.add(createButton(id + "-" + (i + 1), model, i));
         }
-        add = button(id + "-add", "+", "Add a color between the last and the first", () -> insert(current.get().size()));
+        add = button(id + "-add", "+", "Add a color at the end", this::append);
         remove = button(id + "-remove", "\u2212", "Remove the last color", () -> removeAt(current.get().size() - 1));
         model.stateProperty().subscribe(state -> refresh());
     }
@@ -105,6 +105,40 @@ final class PaletteEditor {
         button.setTooltip(new Tooltip(description));
         button.setOnAction(event -> action.run());
         return button;
+    }
+
+    /** The new color should be easy to see: with the hue that is missing most, and light if its neighbors are dark. */
+    private void append() {
+        List<Integer> changed = new ArrayList<>(current.get());
+        if (changed.size() < setting.maxSize()) {
+            boolean dark = lightness(changed.getLast()) + lightness(changed.getFirst()) < 1;
+            changed.add(new Hsb(missingHue(changed), dark ? 0.45 : 0.9, dark ? 1 : 0.4).rgb());
+            change.accept(changed);
+        }
+    }
+
+    /** The middle of the widest gap on the hue circle. Grays have no hue. */
+    private static double missingHue(List<Integer> colors) {
+        double[] hues = colors.stream().map(Hsb::of).filter(color -> color.saturation() > 0.1).mapToDouble(Hsb::hue)
+                .sorted().toArray();
+        if (hues.length == 0) {
+            return 0;
+        }
+        double widest = 0;
+        double middle = 0;
+        for (int i = 0; i < hues.length; i++) {
+            double next = i + 1 < hues.length ? hues[i + 1] : hues[0] + 360;
+            if (next - hues[i] > widest) {
+                widest = next - hues[i];
+                middle = (hues[i] + next) / 2;
+            }
+        }
+        return middle % 360;
+    }
+
+    /** Roughly how light a color looks, from 0 to 1. */
+    private static double lightness(int rgb) {
+        return (0.299 * (rgb >> 16 & 0xFF) + 0.587 * (rgb >> 8 & 0xFF) + 0.114 * (rgb & 0xFF)) / 255;
     }
 
     /** The new color is what was already visible in the middle between its neighbors. */
