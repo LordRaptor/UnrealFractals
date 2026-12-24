@@ -13,7 +13,9 @@ import lu.unreal.fractals.engine.TileData;
 import lu.unreal.fractals.fractal.FractalDefinition;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * One color for each root, darker the more iterations it took to get there, or the further the orbit went away.
@@ -26,8 +28,6 @@ import java.util.stream.IntStream;
  * all of them.
  */
 public final class ByRootModel implements ColorModel {
-
-    public static final ByRootModel INSTANCE = new ByRootModel();
 
     static final ChoiceSetting.Option BY_ITERATIONS = new ChoiceSetting.Option("iterations", "Iterations");
     static final ChoiceSetting.Option BY_DISTANCE = new ChoiceSetting.Option("distance", "Distance");
@@ -56,7 +56,29 @@ public final class ByRootModel implements ColorModel {
     private static final double HUE_STEP = 0.381966;
     private static final double[] SATURATIONS = {0.68, 0.9, 0.42};
 
-    private ByRootModel() {
+    public static final ByRootModel INSTANCE = new ByRootModel(true, STRENGTH, HALF_ITERATIONS);
+
+    /**
+     * For Nova fractals and their map. Has no {@link #EVEN_OUT}, because there the speed does not depend on A alone. It is brighter,
+     * because z settles more slowly as soon as c is not 0. The darkest shade stays far from black, which is the color of what never
+     * settles, so that the two differ in brightness and not only in hue.
+     */
+    public static final ByRootModel FOR_NOVA = new ByRootModel(false, withDefault(STRENGTH, 0.6),
+            withDefault(HALF_ITERATIONS, 50));
+
+    private final boolean canEvenOut;
+    private final NumberSetting strength;
+    private final NumberSetting halfIterations;
+
+    private ByRootModel(boolean canEvenOut, NumberSetting strength, NumberSetting halfIterations) {
+        this.canEvenOut = canEvenOut;
+        this.strength = strength;
+        this.halfIterations = halfIterations;
+    }
+
+    private static NumberSetting withDefault(NumberSetting setting, double value) {
+        return new NumberSetting(setting.id(), setting.label(), setting.description(), setting.min(), setting.max(),
+                setting.step(), value, setting.slider());
     }
 
     @Override
@@ -76,13 +98,15 @@ public final class ByRootModel implements ColorModel {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(NewtonColors.ROOT_COLORS, SHADE_BY, EVEN_OUT, STRENGTH, CONTRAST, HALF_ITERATIONS, HALF_DISTANCE,
-                NewtonColors.UNCONVERGED, NewtonColors.UNDEFINED);
+        return Stream.<Setting<?>>of(NewtonColors.ROOT_COLORS, SHADE_BY, canEvenOut ? EVEN_OUT : null, strength, CONTRAST,
+                halfIterations, HALF_DISTANCE, NewtonColors.UNCONVERGED, NewtonColors.UNDEFINED).filter(Objects::nonNull).toList();
     }
 
     @Override
     public TileColoring createColoring(SettingValues values, FractalDefinition<?> definition) {
-        return new ByRoot(values, (NewtonFormula) definition.parameters());
+        EvenedIterations evened = canEvenOut && values.get(EVEN_OUT)
+                ? new EvenedIterations((NewtonFormula) definition.parameters()) : null;
+        return new ByRoot(values, values.get(strength), values.get(halfIterations), evened);
     }
 
     /** One of {@link NewtonParameters#MAX_ROOTS} distinct colors for new roots, and for all roots without a color. */
@@ -132,10 +156,10 @@ public final class ByRootModel implements ColorModel {
         private final int unconverged;
         private final int undefined;
 
-        ByRoot(SettingValues values, NewtonFormula formula) {
+        /** @param evened null to use the plain number of iterations */
+        ByRoot(SettingValues values, double strength, double halfIterations, EvenedIterations evened) {
             unconverged = NewtonColors.unconverged(values);
             undefined = NewtonColors.undefined(values);
-            double strength = values.get(STRENGTH);
             for (int root = 0; root < NewtonParameters.MAX_ROOTS; root++) {
                 int rgb = NewtonColors.root(values, root);
                 for (int level = 0; level < LEVELS; level++) {
@@ -149,7 +173,7 @@ public final class ByRootModel implements ColorModel {
             if (shadeBy.equals(BY_DISTANCE)) {
                 lightByIterations = null;
             } else {
-                lightByIterations = createLightByIterations(values, formula, contrast);
+                lightByIterations = createLightByIterations(halfIterations, evened, contrast);
             }
             if (shadeBy.equals(BY_ITERATIONS)) {
                 lightByDistance = null;
@@ -162,16 +186,14 @@ public final class ByRootModel implements ColorModel {
             }
         }
 
-        private float[] createLightByIterations(SettingValues values, NewtonFormula formula, double contrast) {
-            double half = values.get(HALF_ITERATIONS);
-            if (!values.get(EVEN_OUT)) {
+        private float[] createLightByIterations(double half, EvenedIterations evened, double contrast) {
+            if (evened == null) {
                 float[] light = new float[ITERATION_ENTRIES];
                 for (int i = 0; i < ITERATION_ENTRIES; i++) {
                     light[i] = light(iterations(i), half, contrast);
                 }
                 return light;
             }
-            EvenedIterations evened = new EvenedIterations(formula);
             int[] multiplicities = IntStream.range(0, NewtonParameters.MAX_ROOTS).map(evened::multiplicity).toArray();
             int[] different = IntStream.of(multiplicities).distinct().toArray();
             float[] light = new float[different.length * ITERATION_ENTRIES];
