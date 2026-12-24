@@ -78,3 +78,15 @@ Exploring is about as fluid during a render as without one, far above the target
 up to 0.2 seconds. The low priority of the render works so well that it hardly advances while something is dragged: it finished
 18 and 20 tiles in 4 seconds. The priorities and the number of threads
 stay as they are.
+
+On 2026-12-24, after the Julia sets were added, at 1200x800 and on a busy computer. The point c went around the disc left of the heart shape, from spirals to large areas inside:
+
+| | Mandelbrot, picture | Mandelbrot, c, small picture | Julia, c on the small map | Degree 3, root |
+|---|---|---|---|---|
+| New pictures per second | 61 | 75 | 64 | 82 |
+| Resolution while dragging | 1 | mostly 1 | 1, at times 1/2 | 1/2 |
+| Latency, median / 95% below | 29 / 39 ms | 8 / 22 ms | 27 / 45 ms | 17 / 26 ms |
+| Full resolution after the last change, median | 30 ms | 13 ms | 29 ms | 185 ms |
+
+Dragging c is as direct as dragging a root, and at full resolution most of the time. On the map only the small picture is calculated, by two threads
+at low priority, and on the Julia side only the large one.
