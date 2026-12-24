@@ -1,13 +1,13 @@
 package lu.unreal.fractals.app;
 
-import lu.unreal.fractals.engine.Viewport;
 import lu.unreal.fractals.fractal.Fractal;
 import lu.unreal.fractals.fractal.FractalDefinition;
+import lu.unreal.fractals.fractal.mandelbrot.JuliaFractal;
 import lu.unreal.fractals.fractal.mandelbrot.MandelbrotFractal;
 
 import java.util.List;
 
-/** The Mandelbrot set in the app. */
+/** The Mandelbrot set and the Julia sets in the app: every point of the one stands for one of the others. */
 final class MandelbrotModule implements FractalModule {
 
     static final MandelbrotModule INSTANCE = new MandelbrotModule();
@@ -17,52 +17,46 @@ final class MandelbrotModule implements FractalModule {
     private MandelbrotModule() {
     }
 
-    /** Nothing can be changed: there is only one Mandelbrot set, to be explored by zooming. */
-    record Content() implements FractalContent {
-
-        @Override
-        public FractalDefinition<?> definition() {
-            return MandelbrotFractal.DEFINITION;
-        }
-
-        @Override
-        public String summary() {
-            return "Mandelbrot set";
-        }
-    }
-
     @Override
     public String displayName() {
-        return "Mandelbrot";
+        return "Mandelbrot / Julia";
     }
 
     @Override
     public List<Fractal<?>> fractals() {
-        return List.of(MandelbrotFractal.INSTANCE);
+        return List.of(MandelbrotFractal.INSTANCE, JuliaFractal.INSTANCE);
+    }
+
+    @Override
+    public List<String> sideNames() {
+        return List.of("Mandelbrot", "Julia");
     }
 
     @Override
     public FractalContent start() {
-        return new Content();
+        return MandelbrotContent.START;
     }
 
     @Override
     public FractalContent read(FractalDefinition<?> definition, List<Integer> partColors) {
-        return new Content();
+        return MandelbrotContent.of(definition);
     }
 
-    /** Finding a place is all the work there is, but a first look around is not worth a question. */
+    /** Finding a place is work, on either side, but a first look around is not worth a question. */
     @Override
     public boolean isViewWorthKeeping(SceneState before, SceneState now) {
-        Viewport view = now.design().viewport();
-        boolean foundAPlace = !view.equals(before.design().viewport())
-                && view.height() * WORTH_KEEPING_ZOOM <= MandelbrotFractal.INSTANCE.startViewport().height();
+        return fractals().stream().anyMatch(side -> isWorthKeeping(side, before.side(side), now.side(side)));
+    }
+
+    private static boolean isWorthKeeping(Fractal<?> fractal, SceneState.Side before, SceneState.Side now) {
+        boolean foundAPlace = !now.viewport().equals(before.viewport())
+                && now.viewport().height() * WORTH_KEEPING_ZOOM <= fractal.startViewport().height();
         return foundAPlace || now.previewQuality().iterationLimit() != before.previewQuality().iterationLimit()
                 || now.finalQuality().iterationLimit() != before.finalQuality().iterationLimit();
     }
 
     @Override
     public FractalControls createControls(ExplorerModel model, UserSettings settings) {
-        return new MandelbrotControls();
+        return new MandelbrotControls(new MandelbrotModel(model), settings);
     }
 }

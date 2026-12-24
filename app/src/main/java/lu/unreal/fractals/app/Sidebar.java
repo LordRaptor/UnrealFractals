@@ -73,7 +73,7 @@ final class Sidebar extends BorderPane {
         ComboBox<FractalModule> chooser = Settings.choice("fractal", model, model.modules().all(), FractalModule::displayName,
                 model::module, module -> model.chooseFractal(module, settings.newScene(module.start())));
         chooser.setTooltip(new Tooltip("Every fractal stays as you leave it while the app is open"));
-        return section("fractal", "Fractal", chooser);
+        return section("fractal", "Fractal", chooser, new SideSwitch(model));
     }
 
     private TitledPane section(String id, String title, Node... content) {

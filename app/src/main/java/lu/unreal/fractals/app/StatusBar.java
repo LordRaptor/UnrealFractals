@@ -19,7 +19,12 @@ final class StatusBar extends HBox {
         message.setMaxWidth(Double.MAX_VALUE);
         message.setMinWidth(0);
         HBox.setHgrow(message, Priority.ALWAYS);
-        getChildren().addAll(cursor, zoom, render, message);
+        Label ofFractal = label("fractal-state");
+        getChildren().addAll(cursor, ofFractal, zoom, render, message);
+        model.stateProperty().subscribe(state -> {
+            ofFractal.setText(state.design().content().status());
+            Settings.show(ofFractal, !ofFractal.getText().isEmpty());
+        });
 
         Runnable updateCursor = () -> cursor.setText(cursorText(model.geometry(), pane.pointerProperty().get()));
         pane.pointerProperty().subscribe(updateCursor);

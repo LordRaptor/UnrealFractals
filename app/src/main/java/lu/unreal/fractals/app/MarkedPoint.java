@@ -1,0 +1,35 @@
+package lu.unreal.fractals.app;
+
+/**
+ * The point that links the two sides of a fractal: it can be moved on the map, and the other side is the picture that belongs
+ * to it. Whatever reacts to the mouse uses this, so that it works for any such pair.
+ */
+interface MarkedPoint {
+
+    ExplorerModel explorer();
+
+    FractalModule module();
+
+    /** Whether the map is the side being shown, and not the picture. */
+    boolean isMapShown();
+
+    double re();
+
+    double im();
+
+    /** @return whether the point may be there; {@link ExplorerModel#limitProperty} says why not */
+    boolean moveTo(double re, double im);
+
+    /** Shows the picture for this point instead of the map. Together with moving there, this is one step for undo. */
+    boolean open(double re, double im);
+
+    /** The side that is not shown. */
+    default FractalContent.OtherSide otherSide() {
+        return explorer().stateOf(module()).design().content().otherSide();
+    }
+
+    /** Does nothing while another fractal is shown. */
+    default void showOtherSide() {
+        explorer().showOtherSide(explorer().stateOf(module()).design().content());
+    }
+}

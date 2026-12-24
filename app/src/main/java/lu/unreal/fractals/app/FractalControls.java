@@ -55,4 +55,8 @@ interface FractalControls {
     default List<InputHelp> help() {
         return List.of();
     }
+
+    /** The window is gone. Has to stop everything in the background. */
+    default void close() {
+    }
 }

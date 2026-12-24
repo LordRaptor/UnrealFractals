@@ -55,9 +55,14 @@ final class NavigationHandler {
         // With Shift held down, JavaFX reports the wheel as horizontal scrolling.
         double distance = event.getDeltaY() != 0 ? event.getDeltaY() : event.getDeltaX();
         if (distance != 0 && drag != Drag.RECTANGLE) {
-            model.zoomAt(event.getX(), event.getY(), Math.pow(ZOOM_PER_STEP, distance / WHEEL_STEP));
+            model.zoomAt(event.getX(), event.getY(), magnification(distance));
         }
         event.consume();
+    }
+
+    /** @param distance that JavaFX reports for the wheel */
+    static double magnification(double distance) {
+        return Math.pow(ZOOM_PER_STEP, distance / WHEEL_STEP);
     }
 
     private void pressed(MouseEvent event) {

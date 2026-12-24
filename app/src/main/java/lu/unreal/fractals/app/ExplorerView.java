@@ -210,6 +210,7 @@ final class ExplorerView implements AutoCloseable {
         exportDialog.close();
         openRenderDialog.close();
         exports.shutDown();
+        controlsOfAll.values().forEach(FractalControls::close);
         preview.close();
     }
 
