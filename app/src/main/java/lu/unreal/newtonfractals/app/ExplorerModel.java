@@ -8,6 +8,7 @@ import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
+import javafx.geometry.Rectangle2D;
 import lu.unreal.newtonfractals.coloring.ColorModel;
 import lu.unreal.newtonfractals.coloring.Coloring;
 import lu.unreal.newtonfractals.coloring.Setting;
@@ -27,6 +28,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
+import java.util.random.RandomGenerator;
 
 /**
  * Everything the user can change, and the rules for changing it. The views show these properties and call these methods;
@@ -45,6 +47,8 @@ final class ExplorerModel {
 
     /** Distance between a new root and the others, on the canvas. */
     private static final double FREE_SPACE = 40;
+    /** After this many random places without enough distance to the others, there is probably no space. */
+    private static final int MAX_TRIES = 200;
 
     /** Why something could not be changed as asked, or is shown less precisely than it should be. */
     enum Limit {
@@ -276,7 +280,7 @@ final class ExplorerModel {
         CanvasGeometry now = geometry();
         double x = now.width() / 2;
         double y = now.height() / 2;
-        for (int i = 1; i < 1000 && !isFree(x, y); i++) { // along a spiral
+        for (int i = 1; i < 1000 && !isFree(x, y, roots()); i++) { // along a spiral
             double distance = 0.5 * FREE_SPACE * Math.sqrt(i);
             x = now.width() / 2 + distance * Math.cos(i * 2.4);
             y = now.height() / 2 + distance * Math.sin(i * 2.4);
@@ -284,8 +288,43 @@ final class ExplorerModel {
         return addRoot(now.point(x, y));
     }
 
-    private boolean isFree(double x, double y) {
-        return roots().positions().stream()
+    /**
+     * Adds roots at random places in the frame, not close to others as long as there is space. This is one step for undo.
+     *
+     * @return whether any could be added; the {@link #limitProperty} says why not all
+     */
+    boolean addRandomRoots(int count, RandomGenerator random) {
+        Rectangle2D frame = geometry().frame();
+        RootList longer = roots();
+        for (int i = 0; i < count && !longer.isFull(); i++) {
+            Root position = randomPosition(frame, random);
+            for (int tries = 1; tries < MAX_TRIES && !isFree(position, longer); tries++) {
+                position = randomPosition(frame, random);
+            }
+            if (!NewtonFormula.isAllowed(position.re(), position.im())) {
+                return refuse(Limit.RANGE);
+            }
+            longer = longer.add(position);
+        }
+        int added = longer.entries().size() - roots().entries().size();
+        changeDesign(state().design().withRoots(longer));
+        if (added < count) {
+            refuse(Limit.ROOTS);
+        }
+        return added > 0;
+    }
+
+    private Root randomPosition(Rectangle2D frame, RandomGenerator random) {
+        return geometry().point(frame.getMinX() + random.nextDouble() * frame.getWidth(),
+                frame.getMinY() + random.nextDouble() * frame.getHeight());
+    }
+
+    private boolean isFree(Root position, RootList others) {
+        return isFree(geometry().x(position.re()), geometry().y(position.im()), others);
+    }
+
+    private boolean isFree(double x, double y, RootList others) {
+        return others.positions().stream()
                 .allMatch(root -> Math.hypot(geometry().x(root.re()) - x, geometry().y(root.im()) - y) >= FREE_SPACE);
     }
 

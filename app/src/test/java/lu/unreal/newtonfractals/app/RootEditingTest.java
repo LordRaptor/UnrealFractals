@@ -166,6 +166,23 @@ class RootEditingTest extends WindowTest {
     }
 
     @Test
+    void addsRandomRoots() throws Exception {
+        Fx.run(() -> {
+            assertEquals("5", field("random-count").getText());
+            find("#add-random", Button.class).fire();
+            assertEquals(8, count());
+            field("random-count").setText("65");
+            assertTrue(has(field("random-count"), "invalid"));
+            field("random-count").setText("2");
+            find("#add-random", Button.class).fire();
+            assertEquals(10, count());
+            model.undo();
+            assertEquals(8, count());
+            assertEquals("2", field("random-count").getText());
+        });
+    }
+
+    @Test
     void aFieldUndoesItsOwnInputFirst() throws Exception {
         Fx.run(() -> {
             NumberField field = field("root-1-re");

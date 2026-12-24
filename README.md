@@ -33,6 +33,7 @@ signed, so Windows or an antivirus program may warn about it or block it; `./gra
 | Action | Input |
 |---|---|
 | Add a root | Double-click an empty place, or **Add root** in the sidebar |
+| Add several roots at random places | **Add random roots** in the sidebar |
 | Move a root | Drag its handle |
 | Select a root | Click its handle or its row in the sidebar |
 | Delete the selected root | Delete |
