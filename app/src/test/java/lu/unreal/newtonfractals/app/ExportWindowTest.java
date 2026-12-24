@@ -1,6 +1,5 @@
 package lu.unreal.newtonfractals.app;
 
-import javafx.event.ActionEvent;
 import javafx.geometry.Bounds;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
@@ -14,7 +13,6 @@ import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
-import javafx.scene.paint.Color;
 import javafx.stage.Screen;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
@@ -162,9 +160,7 @@ class ExportWindowTest extends WindowTest {
             assertEquals(model.geometry().re(260), model.roots().positions().getLast().re(), 0.001);
             scroll(400, 300, 0, 40);
             assertTrue(model.viewport().height() < 4);
-            ColorPicker color = find("#root-4-color", ColorPicker.class);
-            color.setValue(Color.web("#123456"));
-            color.fireEvent(new ActionEvent());
+            chooseColor("#root-4-color", "#123456");
             assertEquals(0x123456, model.roots().colors().getLast());
         });
         waitForFinalPicture();

@@ -76,8 +76,8 @@ final class ColoringSection {
                     () -> current(colorModel, choice), value -> model.setColorSetting(colorModel, choice, value));
             case FlagSetting flag -> flag(id, colorModel, flag);
             case ColorSetting color -> {
-                ColorButton button = new ColorButton(id, color.description(), () -> current(colorModel, color),
-                        rgb -> model.setColorSetting(colorModel, color, rgb));
+                ColorButton button = new ColorButton(id, model, color.description(),
+                        () -> current(colorModel, color), rgb -> model.setColorSetting(colorModel, color, rgb));
                 model.stateProperty().subscribe(state -> button.refresh());
                 yield button;
             }

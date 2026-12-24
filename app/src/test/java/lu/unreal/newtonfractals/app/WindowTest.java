@@ -158,6 +158,14 @@ abstract class WindowTest {
         Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", key, shift, control, false, false));
     }
 
+    /** Opens the popup of a color button, types a code and closes it. */
+    void chooseColor(String button, String hex) {
+        ColorButton color = find(button, ColorButton.class);
+        color.fire();
+        ((NumberField) color.popup().getScene().getRoot().lookup("#color-hex")).setText(hex);
+        color.popup().hide();
+    }
+
     /** Types into a field at the cursor, replacing the selection. */
     void type(TextInputControl field, String characters) {
         for (char character : characters.toCharArray()) {

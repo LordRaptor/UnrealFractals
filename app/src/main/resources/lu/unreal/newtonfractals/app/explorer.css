@@ -282,12 +282,60 @@
 }
 
 .color-button {
-    -fx-color-label-visible: false;
-    -fx-padding: 2 0 2 0;
+    -fx-padding: 4;
 }
 
-.color-button > .arrow-button {
-    -fx-padding: 0 4 0 0;
+.chosen-color {
+    -fx-pref-width: 26;
+    -fx-pref-height: 16;
+}
+
+.chosen-color, .color-swatch {
+    swatch-color: black;
+    -fx-background-color: #101114, swatch-color;
+    -fx-background-insets: 0, 1;
+}
+
+.color-popup {
+    -fx-spacing: 12;
+    -fx-padding: 12;
+    -fx-alignment: top-center;
+    -fx-background-color: line-color, -fx-background;
+    -fx-background-insets: 0, 1;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.6), 12, 0, 0, 3);
+}
+
+.color-swatches {
+    -fx-hgap: 1;
+    -fx-vgap: 1;
+}
+
+.color-swatch {
+    -fx-pref-width: 18;
+    -fx-pref-height: 18;
+    -fx-cursor: hand;
+}
+
+.color-swatch:hover, .color-swatch:selected {
+    -fx-background-color: white, #101114, swatch-color;
+    -fx-background-insets: 0, 2, 3;
+}
+
+.color-codes {
+    -fx-hgap: 6;
+    -fx-vgap: 6;
+    -fx-alignment: center-left;
+}
+
+.hue-circle {
+    -fx-cursor: crosshair;
+}
+
+/* White with a dark edge, like the handles of the roots. */
+.hue-circle .marker {
+    -fx-stroke: white;
+    -fx-stroke-width: 2.5;
+    -fx-effect: dropshadow(gaussian, black, 4, 0.7, 0, 0);
 }
 
 .slider-row {

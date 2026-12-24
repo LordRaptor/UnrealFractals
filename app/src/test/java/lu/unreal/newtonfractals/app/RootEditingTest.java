@@ -1,21 +1,16 @@
 package lu.unreal.newtonfractals.app;
 
-import javafx.event.ActionEvent;
 import javafx.geometry.Dimension2D;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
-import javafx.scene.control.ColorPicker;
-import javafx.scene.control.Hyperlink;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.TextField;
 import javafx.scene.control.TitledPane;
 import javafx.scene.image.PixelReader;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
-import javafx.stage.Window;
 import javafx.stage.WindowEvent;
 import lu.unreal.newtonfractals.engine.Viewport;
 import lu.unreal.newtonfractals.fractal.newton.Root;
@@ -25,7 +20,6 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -166,9 +160,7 @@ class RootEditingTest extends WindowTest {
             assertTrue(has(pane.rootHandles().getChildren().getFirst(), "selected"));
             find("#root-1-delete", Button.class).fire();
             assertEquals(2, count());
-            ColorPicker color = find("#root-2-color", ColorPicker.class);
-            color.setValue(Color.web("#123456"));
-            color.fireEvent(new ActionEvent()); // as after choosing one
+            chooseColor("#root-2-color", "#123456");
             assertEquals(0x123456, model.roots().find(2).orElseThrow().rgb());
         });
     }
@@ -306,58 +298,6 @@ class RootEditingTest extends WindowTest {
             dialogs.answer = Dialogs.UnsavedChanges.DISCARD;
             stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST));
             assertFalse(stage.isShowing());
-        });
-    }
-
-    /** With the title bar of the window for custom colors, which has shown its color in the button until then. */
-    @Test
-    void closingTheCustomColorWindowRestoresTheButton() throws Exception {
-        for (String id : List.of("root-1-color", "by-root-unconverged")) {
-            ColorButton button = Fx.call(() -> find("#" + id, ColorButton.class));
-            Color before = Fx.call(button::getValue);
-            Stage custom = openCustomColors(button);
-            Fx.run(() -> {
-                webField(custom).setText("#123456");
-                webField(custom).fireEvent(new ActionEvent());
-                assertEquals(Color.web("#123456"), button.getValue());
-                custom.fireEvent(new WindowEvent(custom, WindowEvent.WINDOW_CLOSE_REQUEST));
-                assertFalse(custom.isShowing());
-            });
-            Fx.waitFor("the button shows the color in use", () -> button.getValue().equals(before));
-            Fx.run(button::hide);
-            assertFalse(Fx.call(() -> model.canUndoProperty().get()));
-
-            Stage again = openCustomColors(button);
-            Fx.run(() -> {
-                webField(again).setText("#123456");
-                webField(again).fireEvent(new ActionEvent());
-                again.getScene().getRoot().lookupAll(".button").stream().map(Button.class::cast)
-                        .filter(Button::isDefaultButton).findFirst().orElseThrow().fire();
-            });
-            Fx.run(() -> {
-                assertEquals(Color.web("#123456"), button.getValue(), "a chosen color stays");
-                assertTrue(model.canUndoProperty().get());
-                model.undo();
-                assertEquals(before, button.getValue());
-                button.hide();
-            });
-        }
-    }
-
-    private static TextField webField(Stage custom) {
-        custom.getScene().getRoot().applyCss();
-        return custom.getScene().getRoot().lookupAll(".text-input").stream().filter(TextField.class::isInstance)
-                .map(TextField.class::cast).filter(field -> field.getText().startsWith("#")).findFirst().orElseThrow();
-    }
-
-    private Stage openCustomColors(ColorButton button) throws Exception {
-        return Fx.call(() -> {
-            button.show();
-            Hyperlink link = Window.getWindows().stream().map(window -> window.getScene().getRoot().lookup(".hyperlink"))
-                    .filter(Objects::nonNull).map(Hyperlink.class::cast).findFirst().orElseThrow();
-            link.fire();
-            return Window.getWindows().stream().filter(window -> window instanceof Stage && window != stage)
-                    .map(Stage.class::cast).findFirst().orElseThrow();
         });
     }
 
