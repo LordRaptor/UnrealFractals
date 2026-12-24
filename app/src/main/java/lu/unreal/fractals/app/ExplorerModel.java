@@ -269,7 +269,13 @@ final class ExplorerModel {
 
     /** Does nothing during a drag, which would continue with what was just undone. */
     void undo() {
+        FractalModule before = module();
         if (gesture == null && history.undo()) {
+            if (!modules.of(history.current().content().definition()).equals(before)) {
+                // It had taken something over from the fractal that comes back, which is also undone.
+                history.findLast(design -> modules.of(design.content().definition()).equals(before))
+                        .ifPresent(design -> remembered.put(before, stateOf(before).withDesign(design)));
+            }
             showCurrentDesign();
         }
     }
@@ -303,19 +309,30 @@ final class ExplorerModel {
     // The fractal
 
     /**
-     * Shows another fractal as it was left. This can be undone.
+     * Shows another fractal as it was left, but with what it has in common with the one shown now, see
+     * {@link FractalContent#takeOver}. This can be undone.
      *
      * @param start what it begins with if it was not shown yet. Only then it takes over the size and the shape of the image
      */
     void chooseFractal(FractalModule module, SceneState start) {
-        if (module.equals(module())) {
-            return;
-        }
-        endGesture();
         SceneState next = remembered.containsKey(module) ? remembered.get(module)
                 : start.withFrameShape(state().frameShape()).withOutputSize(state().outputSize());
-        history.change(next.design(), null);
-        show(next);
+        if (!module.equals(module())) {
+            change(next.withDesign(next.design().withContent(next.design().content().takeOver(content()))));
+        }
+    }
+
+    /** Shows another fractal exactly as it was left. This can be undone. */
+    void returnTo(FractalModule module) {
+        if (!module.equals(module())) {
+            change(stateOf(module));
+        }
+    }
+
+    private void change(SceneState ofOtherFractal) {
+        endGesture();
+        history.change(ofOtherFractal.design(), null);
+        show(ofOtherFractal);
     }
 
     /**

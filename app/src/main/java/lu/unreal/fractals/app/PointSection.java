@@ -34,8 +34,9 @@ final class PointSection implements AutoCloseable {
      * @param pictureHint what that small picture is
      * @param handleHint  next to the handle on the map
      * @param known       the title of the menu with the known values
+     * @param knownHint   more about them, or an empty text
      */
-    record Texts(String id, String pictureOfC, String pictureHint, String handleHint, String known) {
+    record Texts(String id, String pictureOfC, String pictureHint, String handleHint, String known, String knownHint) {
     }
 
     /** From the middle of the handle to its text. */
@@ -47,7 +48,6 @@ final class PointSection implements AutoCloseable {
     private final Group handles = new Group(handle, handleHint);
     private final OtherSidePicture otherSide;
     private final TitledPane section;
-    private final MenuButton knownValues = new MenuButton();
 
     /** @param max the largest value of a coordinate of c */
     PointSection(MarkedPoint point, UserSettings settings, double max, Texts texts, List<Known> known) {
@@ -57,9 +57,12 @@ final class PointSection implements AutoCloseable {
         handleHint.setManaged(false);
         handleHint.setVisible(false);
 
-        knownValues.setText(texts.known());
+        MenuButton knownValues = new MenuButton(texts.known());
         knownValues.setId("known-values");
         knownValues.setMaxWidth(Double.MAX_VALUE);
+        if (!texts.knownHint().isEmpty()) {
+            knownValues.setTooltip(new Tooltip(texts.knownHint()));
+        }
         for (Known value : known) {
             MenuItem item = new MenuItem(value.name() + ": " + Numbers.exact(value.re(), value.im()));
             item.setOnAction(event -> point.moveTo(value.re(), value.im()));

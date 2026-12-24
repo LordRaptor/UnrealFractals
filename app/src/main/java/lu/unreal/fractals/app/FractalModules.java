@@ -11,7 +11,8 @@ import java.util.Optional;
 record FractalModules(List<FractalModule> all) {
 
     /** To add a fractal, write a module and add it here. */
-    static final FractalModules OF_THE_APP = new FractalModules(List.of(NewtonModule.INSTANCE, MandelbrotModule.INSTANCE));
+    static final FractalModules OF_THE_APP =
+            new FractalModules(List.of(NewtonModule.INSTANCE, NovaModule.INSTANCE, MandelbrotModule.INSTANCE));
 
     FractalModules {
         all = List.copyOf(all);

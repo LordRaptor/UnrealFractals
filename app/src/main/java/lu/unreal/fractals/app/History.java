@@ -4,6 +4,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Predicate;
 
 /**
@@ -72,6 +73,11 @@ final class History<S> {
             undo.pop(); // everything ended up as it was before
         }
         group = null;
+    }
+
+    /** The newest state before the current one of which this is true, if there is any. */
+    Optional<S> findLast(Predicate<S> wanted) {
+        return undo.stream().filter(wanted).findFirst();
     }
 
     boolean canUndo() {

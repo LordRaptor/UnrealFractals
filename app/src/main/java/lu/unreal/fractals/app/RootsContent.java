@@ -21,6 +21,12 @@ interface RootsContent extends FractalContent {
 
     RootsContent withEpsilon(double newEpsilon);
 
+    /** The roots with their colors, and A. */
+    @Override
+    default FractalContent takeOver(FractalContent other) {
+        return other instanceof RootsContent content ? withRoots(content.roots()).withFactor(content.factor()) : this;
+    }
+
     @Override
     default List<RootEntry> parts() {
         return roots().entries();

@@ -67,6 +67,16 @@ interface FractalContent {
         throw new UnsupportedOperationException("There is only one side");
     }
 
+    /**
+     * This content, with everything that it has in common with that of the fractal from which the user comes. So a design can be
+     * continued as another fractal.
+     *
+     * @param other of another module
+     */
+    default FractalContent takeOver(FractalContent other) {
+        return this;
+    }
+
     /** Whether the parameters are the same, and at most the viewports or the side being shown are not. */
     default boolean differsOnlyInView(FractalContent other) {
         return equals(other);

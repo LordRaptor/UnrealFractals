@@ -19,7 +19,7 @@ final class MandelbrotControls implements FractalControls {
             new Known("Dendrite", 0, 1));
 
     private static final PointSection.Texts TEXTS = new PointSection.Texts("parameter-c", "Julia set of c",
-            "The Julia set of the marked point.", "c: double-click to open its Julia set", "Well-known values");
+            "The Julia set of the marked point.", "c: double-click to open its Julia set", "Well-known values", "");
 
     private final MandelbrotModel model;
     private final PointSection c;

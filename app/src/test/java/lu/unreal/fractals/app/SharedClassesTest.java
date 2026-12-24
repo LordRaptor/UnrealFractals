@@ -23,7 +23,7 @@ class SharedClassesTest {
 
     private static final Path SOURCES = Path.of("src/main/java/lu/unreal/fractals/app");
     /** The classes of a single fractal in the app begin like this. */
-    private static final Pattern OF_ONE_FRACTAL = Pattern.compile("(Newton|Root|Factor|Polynomial|Mandelbrot).*");
+    private static final Pattern OF_ONE_FRACTAL = Pattern.compile("(Newton|Nova|Root|Factor|Polynomial|Mandelbrot).*");
 
     @Test
     void onlyTheListOfModulesMentionsASingleFractal() {

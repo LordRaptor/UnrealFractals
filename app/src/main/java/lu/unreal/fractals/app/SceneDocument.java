@@ -35,6 +35,9 @@ final class SceneDocument {
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper(APP_NAME);
     /** For every fractal that was shown until now. */
     private final Map<FractalModule, Saved> savedOfAll = new HashMap<>();
+    /** The last known scene of each of them. */
+    private final Map<FractalModule, SceneState> lastSeen = new HashMap<>();
+    private FractalModule lastModule;
 
     /**
      * @param file  null if the scene was neither opened nor saved yet
@@ -49,8 +52,28 @@ final class SceneDocument {
         this.settings = settings;
         codec = new SceneCodec(model.modules().fractals());
         model.stateProperty().subscribe(state -> {
-            savedOfAll.computeIfAbsent(model.module(), module -> new Saved(null, state));
+            if (!model.module().equals(lastModule)) {
+                fractalChanged();
+            }
+            lastModule = model.module();
+            lastSeen.put(lastModule, state);
+            savedOfAll.computeIfAbsent(lastModule, module -> new Saved(null, state));
             updateTitle();
+        });
+    }
+
+    /**
+     * A fractal can take something over from the one that was shown before, or give it back with undo. That is still in the other
+     * one, so it alone does not make a scene without a file worth a question.
+     */
+    private void fractalChanged() {
+        lastSeen.replaceAll((module, seen) -> {
+            SceneState now = model.stateOf(module);
+            Saved saved = savedOfAll.get(module);
+            if (saved.file() == null && seen.equals(saved.scene())) {
+                savedOfAll.put(module, new Saved(null, now));
+            }
+            return now;
         });
     }
 
@@ -186,7 +209,7 @@ final class SceneDocument {
         if (before == null || model.stateOf(module).equals(before.scene())) {
             return true;
         }
-        model.chooseFractal(module, model.stateOf(module));
+        model.returnTo(module);
         return mayDiscard();
     }
 

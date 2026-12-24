@@ -54,7 +54,7 @@ final class Settings {
         TitledPane pane = new TitledPane(title, box);
         pane.setId("section-" + id);
         pane.setAnimated(false);
-        pane.setExpanded(!settings.foldedSections().contains(id));
+        pane.setExpanded(!settings.isFolded(id));
         pane.expandedProperty().subscribe((before, expanded) -> settings.setFolded(id, !expanded));
         return pane;
     }
