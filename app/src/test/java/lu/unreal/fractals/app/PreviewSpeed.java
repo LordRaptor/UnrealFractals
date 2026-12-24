@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -40,7 +41,11 @@ final class PreviewSpeed {
     private static final int PAUSES = 5;
 
     private enum Dragged {
-        PICTURE("the picture"), ROOT("a root"), COLOR_SETTING("a color setting");
+        PICTURE("the picture"), ROOT("a root"), COLOR_SETTING("a color setting"),
+        /** On the Julia side, this changes the large picture. */
+        C("c"),
+        /** On the map, only the small picture changes, and is what is measured. */
+        C_ON_THE_MAP("c, small picture");
 
         final String text;
 
@@ -64,6 +69,8 @@ final class PreviewSpeed {
     // Only used on the JavaFX thread.
     /** By the request or, for a color setting, by the coloring. */
     private final Map<Object, Long> inputTimes = new IdentityHashMap<>();
+    /** By what the small picture shows, because its request is only made after the input. */
+    private final Map<Object, Long> inputTimesOfC = new HashMap<>();
     private final List<Shown> shown = new ArrayList<>();
     private final List<Double> updateIntervals = new ArrayList<>();
     private long lastUpdate;
@@ -94,6 +101,9 @@ final class PreviewSpeed {
         new PreviewSpeed(MandelbrotModule.INSTANCE.start(), Dragged.PICTURE, null).measure("Mandelbrot");
         new PreviewSpeed(MandelbrotModule.INSTANCE.start(), Dragged.PICTURE, new Viewport(-0.125, 0.744, 0.05))
                 .measure("Mandelbrot, edge of the period 3 bulb");
+        MandelbrotContent map = MandelbrotContent.START;
+        new PreviewSpeed(map, Dragged.C_ON_THE_MAP, null).measure("Mandelbrot");
+        new PreviewSpeed(MandelbrotContent.of(map.otherSide().definition()), Dragged.C, null).measure("Julia");
         for (int samples : new int[]{1, 4}) {
             new PreviewSpeed(8, Dragged.COLOR_SETTING).measureRecoloring(samples);
         }
@@ -201,8 +211,14 @@ final class PreviewSpeed {
                     case PICTURE -> model.pan(4 * Math.cos(angle), 4 * Math.sin(angle));
                     case ROOT -> newton.moveRoot(1, 1 + 0.4 * Math.cos(angle), 0.4 * Math.sin(angle));
                     case COLOR_SETTING -> model.setColorSetting(ByRootModel.INSTANCE, contrast, 2 + Math.sin(angle));
+                    // Around the disc left of the heart shape: from spirals to large areas inside.
+                    case C, C_ON_THE_MAP -> new MandelbrotModel(model).moveTo(
+                            -1 + 0.27 * Math.cos(angle / 3), 0.27 * Math.sin(angle / 3));
                 }
                 lastInput = System.nanoTime();
+                if (dragged == Dragged.C_ON_THE_MAP) {
+                    inputTimesOfC.put(model.content().otherSide().definition(), lastInput);
+                }
                 inputTimes.put(dragged == Dragged.COLOR_SETTING ? model.sceneColoring()
                         : model.previewRequestProperty().get(), lastInput);
             }
@@ -235,10 +251,11 @@ final class PreviewSpeed {
             updateIntervals.add((now - lastUpdate) / 1e6);
         }
         lastUpdate = now;
-        PaintedFrame frame = view.preview().frameProperty().get();
+        PaintedFrame frame = watched().frameProperty().get();
         if (frame != null && frame != lastFrame) {
             lastFrame = frame;
-            Long input = inputTimes.get(dragged == Dragged.COLOR_SETTING ? frame.coloring() : frame.request());
+            Long input = dragged == Dragged.C_ON_THE_MAP ? inputTimesOfC.get(frame.source().definition())
+                    : inputTimes.get(dragged == Dragged.COLOR_SETTING ? frame.coloring() : frame.request());
             if (input != null) {
                 shown.add(new Shown(frame, (now - input) / 1e6));
             }
@@ -246,8 +263,18 @@ final class PreviewSpeed {
     }
 
     private void waitForFinalPicture() throws Exception {
-        Fx.waitFor("the final picture is shown", () -> lastFrame != null && lastFrame.isFinal()
+        Fx.waitFor("the final picture is shown", () -> dragged == Dragged.C_ON_THE_MAP
+                ? smallPicture().isFinal() && lastFrame == watched().frameProperty().get()
+                : lastFrame != null && lastFrame.isFinal()
                 && lastFrame.request().equals(model.previewRequestProperty().get()));
+    }
+
+    private OtherSidePicture smallPicture() {
+        return ((MandelbrotControls) view.controls()).otherSide();
+    }
+
+    private LivePreview watched() {
+        return dragged == Dragged.C_ON_THE_MAP && smallPicture().preview() != null ? smallPicture().preview() : view.preview();
     }
 
     private void report(String title) {
@@ -262,6 +289,9 @@ final class PreviewSpeed {
         }
         CanvasGeometry geometry = model.geometry();
         print("%s, dragging %s, %d x %d pixels", title, dragged.text, geometry.pixelWidth(), geometry.pixelHeight());
+        if (dragged == Dragged.C_ON_THE_MAP) {
+            print("  of the small picture:");
+        }
         print("  pictures by reduction factor: %s, %d changes of it", factors, switches);
         print("  calculating and coloring: %s ms",
                 summary(shown.stream().mapToDouble(s -> s.frame().elapsed().toNanos() / 1e6).toArray()));
