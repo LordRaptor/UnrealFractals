@@ -1,6 +1,6 @@
 # More fractals: Mandelbrot, Julia and Nova
 
-Status: proposed on 2026-12-24. Extends the [first design](2026-12-23-fractal-explorer-design.md). Decisions marked **(call)**
+Status: approved on 2026-12-24, corrected after a review against the code. Extends the [first design](2026-12-23-fractal-explorer-design.md). Decisions marked **(call)**
 were made by Claude and are open to change.
 
 ## 1. Intent
@@ -63,7 +63,7 @@ picture is the Newton fractal.
 ### Newton: map of a root
 ![Every point is a position of the third root](mockups/newton-map.png)
 
-The selected root is the one that varies. Double-clicking puts it there and opens the Newton fractal. The inset only shows here
+The highlighted root is the one that varies. Selecting another one changes that, and it is saved with the scene. Double-clicking puts it there and opens the Newton fractal. The inset only shows here
 what zooming in finds; it is not part of the window.
 
 ### Random roots
@@ -77,11 +77,14 @@ If fewer than that number fit into the limit of 64, the rest is left out and the
 - The sections below belong to the fractal. **Viewport**, **Preview quality**, **Final render** and the export stay the same for all.
 - Every fractal, and each side of it, keeps its own viewport while the app is open **(call)**. *Reset view* goes to the start view of
   that side, for example center −0.6 and height 2.7 for Mandelbrot.
-- Undo also covers changing the fractal, the side and c **(call)**.
+- While the app is open, every fractal remembers everything when another one is chosen: roots, c, coloring and view. A scene file contains only the current
+  fractal, with both sides **(call)**. The question about unsaved changes also appears if only another fractal was changed.
+- Undo also covers changing the fractal, the side, c and epsilon **(call)**. Epsilon is new there.
 - *New scene* keeps the current fractal and resets it.
 - The small picture can be folded away. It is calculated after the large one and never delays it. In a map it shows the picture of the
   marked point, in a picture the map.
-- Keys, zooming, panning and the zoom rectangle work as today. Handles are roots, c, or both.
+- Keys, zooming, panning and the zoom rectangle work as today. Handles are roots, c, or both. The Nova map shows only c, because its plane is
+  that of c and not of the roots; **Add root** and **Add random** place them in the view of the picture side there.
 
 ## 5. Calculation
 
@@ -92,21 +95,26 @@ inner loop, so there is no cost inside it.
   Mandelbrot set are recognized by a formula, and orbits that repeat are recognized while iterating; without both, black areas are the slowest part of
   the picture. A picture with these shortcuts must equal one without.
 - **Newton picture:** the existing kernel, unchanged. Its three loops and stored renders stay as they are.
-- **Nova and the map of a root:** a second kernel for the Newton step. It stops when a *step* is shorter than epsilon, because with c ≠ 0 the points where it
-  settles are no longer the roots.
-- **Which color for Nova:** the root *nearest* to where it settled **(call)**. For c = 0 that is the root itself, and dragging c changes the picture without jumps.
+- **Nova and the map of a root:** a second kernel for the Newton step. With c ≠ 0 the points where it
+  settles are no longer the roots, so it stops when a *step* is at most epsilon·|A|. For c = 0 that is the same test as Newton's. A = 0 never settles.
+- **Which color for Nova:** the root *nearest* to where it settled **(call)**. For c = 0 that is the root itself. While c moves, a whole region can change its
+  color at once, when its settling point crosses the middle between two roots. Following each root instead would avoid most of that, but the colors would then depend
+  on the way c was dragged, and a saved scene could look different.
 - **Start of the Nova map:** a critical point of the step, because a cycle, if there is one that attracts, always catches one of them. With A = 1 every simple root is
-  one. For other A, it is the critical point that this root moves to as A leaves 1. The root is chosen under **Start at**, with *Other* for a free value.
-- **Start of the map of a root:** the average of all roots. With three roots and A = 1 this finds every attracting cycle. With more roots it may miss some; the
-  picture is still correct for that start value. The app says so in a hint.
+  one. For other A, it is the critical point that this root moves to as A goes straight from 1 to its value. Where that fails, as for repeated roots, it is the root
+  itself, with a hint. The root is chosen under **Start at**, with *Other* for a free value.
+- **Start of the map of a root:** the average of all roots. With three roots and A = 1 this finds every attracting cycle. Otherwise it may miss some, which a hint says; the
+  picture is still correct for that start value. It needs at least three roots, because the average of two is a point where Newton's method is not defined.
 
 ## 6. Coloring
 
 - **Escape time** gets a new model **Palette**: 2 to 8 colors that repeat, chosen from ready-made palettes or edited with the color popup and
   its codes; a length after which they repeat; a color for the inside. Smooth, without bands. One ready-made palette only changes in brightness and one is made to be told apart with
   a color deficiency. **Grayscale** also exists for it.
-- **Convergence** uses the existing root models. In maps and Nova, *Even out A* is not offered, because the speed no longer depends on A alone.
-- Nova settles more slowly than Newton as soon as c ≠ 0, so the same settings give a much darker picture. The models get softer defaults there.
+- **Convergence** uses the existing root models. The kernels store the same values as Newton's, so the classic models and Grayscale work as they are.
+- **By root** gets a second variant for Nova and the maps: without *Even out A*, because the speed no longer depends on A alone, and with softer defaults, because
+  Nova settles more slowly as soon as c ≠ 0 and would otherwise be much darker.
+- Points inside are stored with a fixed mark, because color models do not know the iteration limit.
 - Colors depend only on the values of a sample and the settings, as before, so preview and export match and recoloring stays possible.
 
 ## 7. Structure
@@ -118,8 +126,9 @@ inner loop, so there is no cost inside it.
 3. **A separate window or model per fractal.** Quick to start, but undo, quality, export and scenes would be written several times.
 
 ### Core
-`Fractal` already covers calculation, files and color models. It gains a display name, default parameters and the start viewport. New fractals:
-`mandelbrot` (both sides), `nova` (both sides), `newton-map`. `newton` keeps its id, kernel version and file format.
+`Fractal` already covers calculation, files and color models. It gains a display name, default parameters and the start viewport. A list of 2 to 8 colors
+becomes a new kind of color setting. New ids:
+`mandelbrot`, `julia`, `nova`, `nova-map`, `newton-map`. A pair shares its kernel. `newton` keeps its id, kernel version and file format.
 
 ### App
 Today `SceneState`, `Design`, `ExplorerModel` and `Sidebar` contain roots, A and epsilon. They are split:
@@ -132,8 +141,10 @@ Today `SceneState`, `Design`, `ExplorerModel` and `Sidebar` contain roots, A and
 
 ### Files
 - Scenes and renders saved until now open unchanged and give the same picture.
-- New scenes also store c and the viewport of the other side. An older version of the app refuses them with its existing message about an unknown
-  fractal, instead of showing something wrong; that is why the map of a root has an id of its own.
+- New scenes also store the marked point and the viewport of the other side, next to the parameters and not among them: moving the marker on a map must neither
+  recalculate the map nor make a stored render of it look changed.
+- An older version of the app must refuse what it does not know instead of showing something wrong. It does so for unknown fractals but ignores unknown fields.
+  Therefore every side has an id of its own.
 
 ## 8. Steps
 
