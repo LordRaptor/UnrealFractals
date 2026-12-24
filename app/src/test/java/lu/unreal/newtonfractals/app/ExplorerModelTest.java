@@ -1,5 +1,6 @@
 package lu.unreal.newtonfractals.app;
 
+import javafx.geometry.Rectangle2D;
 import lu.unreal.newtonfractals.app.ExplorerModel.Limit;
 import lu.unreal.newtonfractals.coloring.ChoiceSetting;
 import lu.unreal.newtonfractals.coloring.ColorModel;
@@ -18,6 +19,8 @@ import lu.unreal.newtonfractals.scene.Quality;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Random;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -161,6 +164,50 @@ class ExplorerModelTest {
         assertEquals(64, model.roots().entries().size());
         model.removeRoot(1);
         assertEquals(Limit.NONE, model.limitProperty().get());
+    }
+
+    @Test
+    void randomRootsAreSpreadOverTheFrameInOneStep() {
+        model.setFrameShape(FrameShape.SQUARE);
+        assertTrue(model.addRandomRoots(20, new Random(1)));
+        assertEquals(23, model.roots().entries().size());
+        assertEquals(23, Set.copyOf(model.roots().colors()).size());
+        List<Root> added = model.roots().positions().subList(3, 23);
+        Rectangle2D frame = model.geometry().frame();
+        for (Root root : added) {
+            assertTrue(frame.contains(model.geometry().x(root.re()), model.geometry().y(root.im())), root.toString());
+        }
+        for (int i = 0; i < 23; i++) {
+            for (int j = 0; j < i; j++) {
+                Root a = model.roots().positions().get(i);
+                Root b = model.roots().positions().get(j);
+                double distance = Math.hypot(a.re() - b.re(), a.im() - b.im()) / model.geometry().unitsPerPixel();
+                assertTrue(distance > 39, i + " and " + j + " are " + distance + " pixels apart");
+            }
+        }
+        for (int quarter = 0; quarter < 4; quarter++) {
+            int q = quarter;
+            assertTrue(added.stream().anyMatch(root -> (root.re() > 0) == (q < 2) && (root.im() > 0) == (q % 2 == 0)));
+        }
+        model.undo();
+        assertEquals(SceneState.START_ROOTS, model.roots().positions());
+        assertFalse(model.canUndoProperty().get());
+    }
+
+    @Test
+    void randomRootsStopAtTheLimit() {
+        assertTrue(model.addRandomRoots(64, new Random(1)));
+        assertEquals(64, model.roots().entries().size());
+        assertEquals(Limit.ROOTS, model.limitProperty().get());
+        assertFalse(model.addRandomRoots(1, new Random(1)));
+    }
+
+    /** The view is too small for the usual distance between so many. */
+    @Test
+    void randomRootsFitIntoASmallView() {
+        model.setCanvas(60, 60, 1);
+        assertTrue(model.addRandomRoots(30, new Random(1)));
+        assertEquals(33, model.roots().entries().size());
     }
 
     @Test

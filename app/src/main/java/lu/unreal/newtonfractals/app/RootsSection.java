@@ -20,8 +20,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
+import java.util.OptionalInt;
 import java.util.function.DoubleFunction;
 import java.util.function.ToDoubleFunction;
+import java.util.random.RandomGenerator;
 
 /** Shows and edits the list of roots. One row per root, which stays the same object while the root exists. */
 final class RootsSection extends VBox {
@@ -36,6 +38,8 @@ final class RootsSection extends VBox {
     /** By the id of the root. */
     private final Map<Integer, RootRow> rowsById = new HashMap<>();
     private RootList shown;
+    /** Not part of the scene. */
+    private int randomCount = 5;
 
     RootsSection(ExplorerModel model) {
         this.model = model;
@@ -59,7 +63,15 @@ final class RootsSection extends VBox {
         handles.selectedProperty().bindBidirectional(model.handlesVisibleProperty());
         HBox buttons = new HBox(add, handles);
         buttons.getStyleClass().add("buttons");
-        getChildren().addAll(mouseHint, scroller, sharedHint, buttons);
+        Button addRandom = Settings.button("add-random", "Add random roots",
+                () -> model.addRandomRoots(randomCount, RandomGenerator.getDefault()));
+        addRandom.setTooltip(new Tooltip("At random places in the picture"));
+        NumberField count = new NumberField("random-count", model, () -> String.valueOf(randomCount), this::setRandomCount);
+        count.setTooltip(new Tooltip("How many, 1 to " + NewtonParameters.MAX_ROOTS));
+        count.setPrefColumnCount(3);
+        HBox random = new HBox(addRandom, count);
+        random.getStyleClass().add("buttons");
+        getChildren().addAll(mouseHint, scroller, sharedHint, buttons, random);
 
         model.stateProperty().subscribe(state -> showRoots(state.design().roots()));
         model.selectedRootProperty().subscribe(selected -> showSelected(selected.intValue()));
@@ -68,6 +80,15 @@ final class RootsSection extends VBox {
     /** For the section: also says how many roots there are. */
     ReadOnlyStringProperty titleProperty() {
         return title.getReadOnlyProperty();
+    }
+
+    private boolean setRandomCount(String text) {
+        OptionalInt value = Numbers.parseInteger(text);
+        if (value.isEmpty() || value.getAsInt() < 1 || value.getAsInt() > NewtonParameters.MAX_ROOTS) {
+            return false;
+        }
+        randomCount = value.getAsInt();
+        return true;
     }
 
     private void showRoots(RootList roots) {

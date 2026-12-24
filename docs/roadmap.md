@@ -77,8 +77,18 @@ existing renders to continue or recolor; packaging the app as a Windows applicat
 **Done when:** the whole path works from exploring to a finished PNG, including closing the app mid-export and
 continuing later.
 
+## More fractals
+See the [design](superpowers/specs/2026-12-24-more-fractals-design.md), which also says when each step is done.
+
+10. Random roots. Done.
+11. Preparation: a shared app, and a module for each fractal
+12. Mandelbrot, the fractal chooser and the Palette color model
+13. Julia sets, linked to a map
+14. Nova, both sides
+15. Map of a root
+
 ## Later, not planned
-- Mandelbrot as the second fractal: the real test of the generic render system
-- Other Newton variants, Julia sets, Burning Ship
+- Path of a point: its steps as connected dots
+- Burning Ship and higher powers of z
 - Low-degree or Vector API kernels, GPU preview, deeper zoom
 - Smooth (fractional) Newton iterations as an extra channel

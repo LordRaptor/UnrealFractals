@@ -1,0 +1,179 @@
+# More fractals: Mandelbrot, Julia and Nova
+
+Status: approved on 2026-12-24, corrected after a review against the code. Extends the [first design](2026-12-23-fractal-explorer-design.md). Decisions marked **(call)**
+were made by Claude and are open to change.
+
+## 1. Intent
+
+The app explores Newton fractals. It should also explore others, starting with Mandelbrot, Julia sets and Nova. The idea for
+the app came from [a video by 3Blue1Brown](https://www.youtube.com/watch?v=LqbZpur38nw), whose point is that these are one
+family: the same kind of process, looked at in different ways. The app should let people *see and drag* that connection.
+
+**Goals**
+- Four separate features on top of one preparation step, each useful and released on its own.
+- Moving between a map and the pictures it leads to is as direct as dragging a root is today.
+- A new formula later means a kernel, its parameters, its color models and its controls, and no change to anything shared.
+
+**Not goals:** deeper zoom than `double` allows (about 10^13), GPU, combining formulas freely at run time, a formula editor.
+
+**This would be a failure:** Newton becomes slower or more complicated to use; existing scenes or renders no longer open.
+
+## 2. The family
+
+Every picture repeats one step and asks what happens to the point. Two properties sort them:
+
+| | **Picture:** the pixel is the start value | **Map:** the pixel is a parameter |
+|---|---|---|
+| **Escape time:** does it run away, and how fast? | Julia set | Mandelbrot set |
+| **Convergence:** where does it settle, and how fast? | Newton, Nova | Nova map, map of a root |
+
+- The **column** decides how it is explored. Each point of a map *is* a picture, so the two sides are linked.
+- The **row** decides which color models fit.
+
+| Fractal | Step | Picture | Map |
+|---|---|---|---|
+| Mandelbrot / Julia | z² + c | c fixed | pixel = c, starts at 0 |
+| Newton | z − A·p(z)/p'(z) | roots and A fixed | pixel = one chosen root, starts at the average of all roots |
+| Nova | z − A·p(z)/p'(z) + c | roots, A and c fixed | pixel = c, starts at a critical point |
+
+The **map of a root** is the "hidden Mandelbrot" of the video: fix two roots at −1 and 1, let the pixel be the third, and
+black regions shaped like the Mandelbrot set appear where Newton's method never settles, for example around 2.95i.
+
+## 3. What it looks like
+
+All pictures are mockups with really calculated fractals. Details may change while building.
+
+### Mandelbrot
+![Mandelbrot with the marked point c and a small Julia set](mockups/mandelbrot.png)
+
+The marker c can be dragged; the small picture follows. Double-clicking the picture puts c there and opens its Julia set.
+
+### Julia
+![A Julia set with a small Mandelbrot map](mockups/julia.png)
+
+The other side of the same scene. Dragging on the small map changes c, and the large picture follows live. The map can be zoomed
+with the wheel, because the interesting values lie on the edge of the set.
+
+### Nova
+![The map of c of a Nova fractal](mockups/nova.png)
+
+Has the roots and A of Newton, and c. Changing from Newton to Nova and back keeps roots, their colors and A. With c = 0 the
+picture is the Newton fractal.
+
+### Newton: map of a root
+![Every point is a position of the third root](mockups/newton-map.png)
+
+The highlighted root is the one that varies. Selecting another one changes that, and it is saved with the scene. Double-clicking puts it there and opens the Newton fractal. The inset only shows here
+what zooming in finds; it is not part of the window.
+
+### Random roots
+**Add random** next to **Add root** adds the given number of roots at random places in the visible picture. **(calls)** They
+keep the same distance from other roots as **Add root** does while there is space, get the next unused default colors, and are one step for undo.
+If fewer than that number fit into the limit of 64, the rest is left out and the status bar says so. Exists for Newton and Nova.
+
+## 4. Behavior
+
+- **Fractal** is the first section of the sidebar: which one, and below it which side. It appears with the second fractal.
+- The sections below belong to the fractal. **Viewport**, **Preview quality**, **Final render** and the export stay the same for all.
+- Every fractal, and each side of it, keeps its own viewport while the app is open **(call)**. *Reset view* goes to the start view of
+  that side, for example center −0.6 and height 2.7 for Mandelbrot.
+- While the app is open, every fractal remembers everything when another one is chosen: roots, c, coloring and view. A scene file contains only the current
+  fractal, with both sides **(call)**. The question about unsaved changes also appears if only another fractal was changed.
+- Undo also covers changing the fractal, the side, c and epsilon **(call)**. Epsilon is new there.
+- *New scene* keeps the current fractal and resets it.
+- The small picture can be folded away. It is calculated after the large one and never delays it. In a map it shows the picture of the
+  marked point, in a picture the map.
+- Keys, zooming, panning and the zoom rectangle work as today. Handles are roots, c, or both. The Nova map shows only c, because its plane is
+  that of c and not of the roots; **Add root** and **Add random** place them in the view of the picture side there.
+
+## 5. Calculation
+
+**One kernel per formula, which can do both columns.** The start value and the parameter are set up per pixel, outside of the
+inner loop, so there is no cost inside it.
+
+- **z² + c:** escape radius 256, which makes smooth coloring exact enough. Stores the iterations and the final z. Points in the two large parts of the
+  Mandelbrot set are recognized by a formula, and orbits that repeat are recognized while iterating; without both, black areas are the slowest part of
+  the picture. A picture with these shortcuts must equal one without.
+- **Newton picture:** the existing kernel, unchanged. Its three loops and stored renders stay as they are.
+- **Nova and the map of a root:** a second kernel for the Newton step. With c ≠ 0 the points where it
+  settles are no longer the roots, so it stops when a *step* is at most epsilon·|A|. For c = 0 that is the same test as Newton's. A = 0 never settles.
+- **Which color for Nova:** the root *nearest* to where it settled **(call)**. For c = 0 that is the root itself. While c moves, a whole region can change its
+  color at once, when its settling point crosses the middle between two roots. Following each root instead would avoid most of that, but the colors would then depend
+  on the way c was dragged, and a saved scene could look different.
+- **Start of the Nova map:** a critical point of the step, because a cycle, if there is one that attracts, always catches one of them. With A = 1 every simple root is
+  one. For other A, it is the critical point that this root moves to as A goes straight from 1 to its value. Where that fails, as for repeated roots, it is the root
+  itself, with a hint. The root is chosen under **Start at**, with *Other* for a free value.
+- **Start of the map of a root:** the average of all roots. With three roots and A = 1 this finds every attracting cycle. Otherwise it may miss some, which a hint says; the
+  picture is still correct for that start value. It needs at least three roots, because the average of two is a point where Newton's method is not defined.
+
+## 6. Coloring
+
+- **Escape time** gets a new model **Palette**: 2 to 8 colors that repeat, chosen from ready-made palettes or edited with the color popup and
+  its codes; a length after which they repeat; a color for the inside. Smooth, without bands. One ready-made palette only changes in brightness and one is made to be told apart with
+  a color deficiency. **Grayscale** also exists for it.
+- **Convergence** uses the existing root models. The kernels store the same values as Newton's, so the classic models and Grayscale work as they are.
+- **By root** gets a second variant for Nova and the maps: without *Even out A*, because the speed no longer depends on A alone, and with softer defaults, because
+  Nova settles more slowly as soon as c ≠ 0 and would otherwise be much darker.
+- Points inside are stored with a fixed mark, because color models do not know the iteration limit.
+- Colors depend only on the values of a sample and the settings, as before, so preview and export match and recoloring stays possible.
+
+## 7. Structure
+
+### Approaches
+1. **A kernel per formula, and a module per fractal in the app. Chosen.** Fast; a new formula costs a class for the kernel.
+2. **A construction kit** of step, start value and stopping rule, combined at run time. Flexible, but calls into exchangeable parts from the innermost loop
+   are expected to be clearly slower, and the live preview depends on that loop.
+3. **A separate window or model per fractal.** Quick to start, but undo, quality, export and scenes would be written several times.
+
+### Core
+`Fractal` already covers calculation, files and color models. It gains a display name, default parameters and the start viewport. A list of 2 to 8 colors
+becomes a new kind of color setting. New ids:
+`mandelbrot`, `julia`, `nova`, `nova-map`, `newton-map`. A pair shares its kernel. `newton` keeps its id, kernel version and file format.
+
+### App
+Today `SceneState`, `Design`, `ExplorerModel` and `Sidebar` contain roots, A and epsilon. They are split:
+
+- **Shared:** viewport, frame, quality, output size, coloring, undo, gestures. They hold the content of the fractal without looking into it.
+- **Per fractal**, behind one interface: the immutable content (such as roots with identity and color, A, epsilon, c), how it becomes a `FractalDefinition` and
+  back, its sidebar sections, its handles and mouse actions in the picture, its status texts, and its other side.
+- Newton and Nova share the parts for roots and A.
+- The small picture uses the existing `PreviewRenderer` in a second, low-priority instance with few threads.
+
+### Files
+- Scenes and renders saved until now open unchanged and give the same picture.
+- New scenes also store the marked point and the viewport of the other side, next to the parameters and not among them: moving the marker on a map must neither
+  recalculate the map nor make a stored render of it look changed.
+- An older version of the app must refuse what it does not know instead of showing something wrong. It does so for unknown fractals but ignores unknown fields.
+  Therefore every side has an id of its own.
+
+## 8. Steps
+
+Each is a pull request or a few, tested and reviewed, and ends with a release unless noted.
+
+| | Step | Done when |
+|---|---|---|
+| 0 | **Random roots** | As in section 3 |
+| 1 | **Preparation**: split the app as in section 7. No visible change, no release | Shared app classes no longer mention Newton; a small test fractal with other controls runs in the whole app; all old scenes and renders open; preview speed as before |
+| 2 | **Mandelbrot**, the fractal chooser and the Palette model | Exploring, coloring, saving and exporting work as for Newton |
+| 3 | **Julia** and the link: marker c, small picture, both directions | Dragging c on the small map is as fluid as dragging a root |
+| 4 | **Nova**, both sides | c = 0 gives the same roots as the Newton kernel; the link works |
+| 5 | **Map of a root** | The black region near 2.95i appears |
+
+Step 5 is an addition from the video **(call)**. It is small after step 4 and can be dropped without affecting the others.
+
+## 9. Testing
+
+- Kernels against slow, simple reference implementations, for both sides, including known points: c = 0 and −1 inside, c = 1 outside, and the period-3 bulb.
+- Each point of a map against the picture that belongs to it: the start value of the picture gives the same result.
+- Old scene and render files as fixed test data, opened after every step.
+- Window tests for the chooser, both directions of the link, and undo across a change of fractal.
+- `previewSpeed` before and after step 1, and a benchmark for each new kernel.
+
+## 10. Later
+
+- **Path of a point:** hold a key and see the steps of the point under the mouse as connected dots, as in the video. Works for every fractal.
+- Burning Ship and higher powers of z, deep zoom, coloring by distance.
+
+## 11. Left to the builder
+
+Names, layout details, palettes, the number of threads for the small picture, and how the critical point is followed for A ≠ 1.
