@@ -113,6 +113,17 @@ public final class PreviewRenderer implements AutoCloseable {
         startNext();
     }
 
+    /** Stops calculating until the next {@link #update}. Does not wait, as {@link #close}. */
+    public synchronized void stop() {
+        generation++; // so that nothing follows a pass that is just being delivered
+        request = null;
+        next = Stage.DONE;
+        cancelPause.run();
+        if (running != null && !delivering) {
+            cancelRunning();
+        }
+    }
+
     /** What was learned from more expensive requests must not delay cheaper ones. */
     private void forgetSlowRequests() {
         patienceAtMaxFactor = FIRST_PATIENCE_AT_MAX_FACTOR;

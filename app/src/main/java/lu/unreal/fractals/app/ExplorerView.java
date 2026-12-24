@@ -15,6 +15,7 @@ import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
+import lu.unreal.fractals.engine.RenderEngine;
 
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -58,7 +59,7 @@ final class ExplorerView implements AutoCloseable {
         exportDialog = new ExportDialog(model, exportForm, this.dialogs, this::window);
         openRenderDialog = new OpenRenderDialog(model, exports, new StoredRenders(background, model.modules()), settings,
                 this.dialogs, files, this::loadScene, this::window);
-        preview = new LivePreview(model.sceneColoring(), Platform::runLater);
+        preview = new LivePreview(RenderEngine.forPreview(), model.sceneColoring(), Platform::runLater);
         controls = controlsOfShown();
         previewPane = new PreviewPane(model, preview, controls);
         NavigationHandler.install(previewPane, model);

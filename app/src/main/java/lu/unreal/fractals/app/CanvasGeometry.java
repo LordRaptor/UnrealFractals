@@ -18,6 +18,9 @@ import lu.unreal.fractals.engine.Viewport;
  */
 record CanvasGeometry(Viewport viewport, AspectRatio aspectRatio, double width, double height, double scale) {
 
+    /** How far from its middle a handle can be grabbed. */
+    static final double GRAB_RADIUS = 15;
+
     CanvasGeometry {
         if (!(width > 0) || !(height > 0) || !(scale > 0)) {
             throw new IllegalArgumentException("Not a visible canvas: " + width + "x" + height + " at " + scale);

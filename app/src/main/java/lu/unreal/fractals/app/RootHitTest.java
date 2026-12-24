@@ -7,8 +7,6 @@ final class RootHitTest {
 
     /** Size of a handle in JavaFX units, so independent of zoom and display scaling. */
     static final double VISIBLE_RADIUS = 9;
-    /** How far from the center a handle can still be grabbed. */
-    static final double GRAB_RADIUS = 15;
 
     private RootHitTest() {
     }
@@ -22,7 +20,7 @@ final class RootHitTest {
     static int find(List<RootEntry> entries, int selected, CanvasGeometry geometry, double x, double y) {
         int visible = RootList.NONE;
         int nearest = RootList.NONE;
-        double smallest = GRAB_RADIUS;
+        double smallest = CanvasGeometry.GRAB_RADIUS;
         for (RootEntry entry : entries) {
             double distance = Math.hypot(geometry.x(entry.position().re()) - x, geometry.y(entry.position().im()) - y);
             if (distance <= VISIBLE_RADIUS && (visible != selected || visible == RootList.NONE)) {

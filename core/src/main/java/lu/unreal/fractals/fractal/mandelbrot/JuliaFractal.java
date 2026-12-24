@@ -36,8 +36,8 @@ public final class JuliaFractal implements Fractal<JuliaFractal.Parameter> {
 
     public static final JuliaFractal INSTANCE = new JuliaFractal();
 
-    /** Every set lies within a distance of 2 for the values of c that are worth seeing, and most are wider than high. */
-    private static final Viewport START = new Viewport(0, 0, 2.7);
+    /** Most sets are wider than high, and nearly always narrower than a window of this height. */
+    private static final Viewport START = new Viewport(0, 0, 3);
 
     private JuliaFractal() {
     }

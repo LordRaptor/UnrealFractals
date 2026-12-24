@@ -1,9 +1,15 @@
 package lu.unreal.fractals.app;
 
 import lu.unreal.fractals.coloring.ColorModel;
+import lu.unreal.fractals.engine.Cancellation;
+import lu.unreal.fractals.engine.Channel;
 import lu.unreal.fractals.engine.PreviewFrame;
 import lu.unreal.fractals.engine.PreviewRequest;
+import lu.unreal.fractals.engine.RenderEngine;
 import lu.unreal.fractals.engine.TileColoring;
+import lu.unreal.fractals.engine.TileData;
+import lu.unreal.fractals.engine.TileKernel;
+import lu.unreal.fractals.engine.TileRegion;
 import lu.unreal.fractals.fractal.newton.Root;
 import lu.unreal.fractals.scene.Quality;
 import org.junit.jupiter.api.AfterEach;
@@ -38,7 +44,7 @@ class LivePreviewTest {
     private final List<HeldUpColoring> heldUp = new ArrayList<>();
 
     private void create(PictureColoring coloring) {
-        preview = new LivePreview(coloring, uiActions::add);
+        preview = new LivePreview(RenderEngine.forPreview(), coloring, uiActions::add);
         model.setCanvas(100, 60, 1);
     }
 
@@ -114,6 +120,40 @@ class LivePreviewTest {
         show(); // is ignored
         preview.recolor(plain(1)); // and so is this
         assertNull(preview.calculatedFrame());
+    }
+
+    /** The picture was not final when it was stopped, and neither its refinement nor anything else follows. */
+    @Test
+    void stopsUntilTheNextRequest() throws InterruptedException {
+        create(model.sceneColoring());
+        CountDownLatch started = new CountDownLatch(1);
+        AtomicBoolean cancelled = new AtomicBoolean();
+        TileKernel endless = new TileKernel() {
+            @Override
+            public List<Channel> channels() {
+                return model.previewRequestProperty().get().kernel().channels();
+            }
+
+            @Override
+            public boolean compute(TileRegion region, TileData out, Cancellation cancel) {
+                started.countDown();
+                while (!cancel.isCancelled()) {
+                    Thread.onSpinWait();
+                }
+                cancelled.set(true);
+                return false;
+            }
+        };
+        preview.show(new PreviewRequest(endless, model.viewport(), 100, 60, 1), model.state().pictureSource());
+        started.await();
+        preview.stop();
+        while (!cancelled.get()) {
+            Thread.sleep(1); // the test has a time limit
+        }
+        assertNull(preview.frameProperty().get());
+        assertTrue(uiActions.isEmpty());
+        show();
+        waitForFinalPicture();
     }
 
     /** A picture for the old roots must not use the colors of the new ones, which may even be fewer. */

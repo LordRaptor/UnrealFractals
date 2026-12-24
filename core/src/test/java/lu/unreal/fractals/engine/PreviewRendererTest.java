@@ -112,6 +112,24 @@ class PreviewRendererTest {
     }
 
     @Test
+    void calculatesNothingFromStoppingUntilTheNextInput() throws InterruptedException {
+        PreviewRequest request = new PreviewRequest(new PositionKernel(), Viewport.DEFAULT, 150, 101, 3);
+        renderer.stop();
+        renderer.update(request);
+        nextFrame();
+        settle();
+        renderer.stop();
+        assertEquals(0, timer.waiting(), "no refinement");
+        timer.advance(PAUSE);
+        settle();
+        assertTrue(recorder.frames.isEmpty());
+        renderer.update(request);
+        assertSame(request, nextFrame().request());
+        timer.advance(PAUSE);
+        assertTrue(nextFrame().isFinal());
+    }
+
+    @Test
     void waitsForAPauseSinceTheLastInput() throws InterruptedException {
         renderer.update(request(2));
         settle();

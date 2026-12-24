@@ -28,8 +28,8 @@ import java.util.concurrent.Executors;
  */
 final class LivePreview implements AutoCloseable {
 
-    private final RenderEngine engine = RenderEngine.forPreview();
-    private final PreviewRenderer renderer = new PreviewRenderer(engine, new Listener());
+    private final RenderEngine engine;
+    private final PreviewRenderer renderer;
     private final ExecutorService recolorer = Executors.newSingleThreadExecutor(
             Thread.ofPlatform().name("recoloring").daemon().factory());
     /** What each kernel was made for. An older picture may still be calculated while the scene already changed. */
@@ -60,10 +60,13 @@ final class LivePreview implements AutoCloseable {
     private volatile boolean closed;
 
     /**
+     * @param engine   used only here, and closed together with this
      * @param coloring how to color until {@link #recolor} is called
      * @param uiThread runs actions on the JavaFX thread, normally {@code Platform::runLater}
      */
-    LivePreview(PictureColoring coloring, Executor uiThread) {
+    LivePreview(RenderEngine engine, PictureColoring coloring, Executor uiThread) {
+        this.engine = engine;
+        renderer = new PreviewRenderer(engine, new Listener());
         this.coloring = coloring;
         this.uiThread = uiThread;
     }
@@ -87,6 +90,13 @@ final class LivePreview implements AutoCloseable {
         if (!closed) {
             sources.put(request.kernel(), source);
             renderer.update(request);
+        }
+    }
+
+    /** Stops calculating until {@link #show} is called again. The picture stays. */
+    void stop() {
+        if (!closed) {
+            renderer.stop();
         }
     }
 
