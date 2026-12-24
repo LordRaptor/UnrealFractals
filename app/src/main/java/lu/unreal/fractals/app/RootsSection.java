@@ -16,6 +16,7 @@ import javafx.scene.layout.VBox;
 import lu.unreal.fractals.fractal.newton.NewtonParameters;
 import lu.unreal.fractals.fractal.newton.Root;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -107,9 +108,13 @@ final class RootsSection extends VBox {
             return;
         }
         shown = roots;
-        roots.entries().forEach(entry -> rowsById.computeIfAbsent(entry.id(), id -> new RootRow(entry)).show(entry));
+        List<RootRow> inOrder = new ArrayList<>();
+        for (RootEntry entry : roots.entries()) {
+            RootRow row = rowsById.computeIfAbsent(entry.id(), id -> new RootRow(entry));
+            inOrder.add(row);
+            row.show(entry, inOrder.size());
+        }
         rowsById.keySet().removeIf(id -> roots.find(id).isEmpty());
-        List<RootRow> inOrder = roots.entries().stream().map(entry -> rowsById.get(entry.id())).toList();
         if (!rows.getChildren().equals(inOrder)) {
             rows.getChildren().setAll(inOrder);
         }
@@ -145,6 +150,8 @@ final class RootsSection extends VBox {
 
     private final class RootRow extends HBox {
 
+        /** Its place in the list, as other parts of the sidebar name it. */
+        private final Label number = new Label();
         private final ColorButton color;
         private final NumberField re;
         private final NumberField im;
@@ -154,6 +161,8 @@ final class RootsSection extends VBox {
             this.entry = entry;
             int id = entry.id();
             getStyleClass().add("root-row");
+            number.setId("root-" + id + "-number");
+            number.getStyleClass().add("root-number");
             color = new ColorButton("root-" + id + "-color", model, "Change the color of this root",
                     () -> this.entry.rgb(), rgb -> rootsModel.setRootColor(id, rgb));
             re = coordinate("re", Root::re, value -> new Root(value, this.entry.position().im()));
@@ -163,8 +172,7 @@ final class RootsSection extends VBox {
             delete.getStyleClass().add("delete-root");
             delete.setTooltip(new Tooltip("Delete this root"));
             delete.setOnAction(event -> rootsModel.removeRoot(id));
-            getChildren().addAll(color, re, new Label("+"), im, new Label("i"), delete);
-            show(entry);
+            getChildren().addAll(number, color, re, new Label("+"), im, new Label("i"), delete);
             // Whatever is clicked or reached with the Tab key in this row, its root is selected.
             addEventFilter(MouseEvent.MOUSE_PRESSED, event -> rootsModel.selectRoot(id));
             focusWithinProperty().subscribe((before, focused) -> {
@@ -189,8 +197,9 @@ final class RootsSection extends VBox {
             return field;
         }
 
-        void show(RootEntry newEntry) {
+        void show(RootEntry newEntry, int newNumber) {
             entry = newEntry;
+            number.setText(String.valueOf(newNumber));
             color.refresh();
             re.refresh();
             im.refresh();

@@ -346,6 +346,15 @@
     -fx-background-color: #3b5573;
 }
 
+/* Wide enough for 64. */
+.root-number {
+    -fx-text-fill: #a8b0bd;
+    -fx-font-size: 11px;
+    -fx-min-width: 14;
+    -fx-pref-width: 14;
+    -fx-alignment: center-right;
+}
+
 .color-button {
     -fx-padding: 4;
 }

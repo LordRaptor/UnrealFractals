@@ -41,6 +41,7 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.OptionalInt;
+import java.util.Random;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -94,6 +95,8 @@ final class WindowPicture {
             }
             newton.selectRoot(40);
         }, (model, view) -> ((ScrollPane) view.scene().lookup("#sections")).setVvalue(1));
+        save(new File(directory, "sixty-four-roots-list.png"), model -> new NewtonModel(model).addRandomRoots(61, new Random(1)),
+                (model, view) -> new NewtonModel(model).selectRoot(64)); // shows the end of the list
         saveMandelbrot(directory);
         saveJulia(directory);
         saveNova(directory);

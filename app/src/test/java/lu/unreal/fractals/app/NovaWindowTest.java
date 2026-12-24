@@ -425,7 +425,8 @@ class NovaWindowTest extends WindowTest {
     void theStartOfTheMapCanBeChosen() throws Exception {
         Fx.run(() -> {
             layout();
-            assertEquals("Root 1: 1.00 + 0.00i", startText());
+            assertEquals("Root 1: 1.00 + 0.00i  #52B6FF", startText());
+            assertEquals("Root 1  #52B6FF", start().getButtonCell().getText(), "there is less space in the closed menu");
             assertEquals(4, start().getItems().size());
             assertFalse(find("#map-start-re", Node.class).getParent().isVisible());
             assertFalse(find("#map-start-hint", Node.class).isVisible());
@@ -441,10 +442,14 @@ class NovaWindowTest extends WindowTest {
             field("map-start-re").setText("0.25");
             assertEquals(0.25, nova.content().start().other().re());
             assertEquals("Other value", startText());
+            assertEquals("Other value", start().getButtonCell().getText());
             press(field("map-start-re"), KeyCode.Z, true, false);
             press(pane, KeyCode.Z, true, false);
             assertEquals(Start.ofRoot(2), nova.content().start());
-            assertEquals("Root 2: -0.50 + 0.87i", startText());
+            assertEquals("Root 2: -0.50 + 0.87i  " + ColorCodes.hex(nova.roots().colors().get(1)), startText());
+            nova.setRootColor(2, 0x00A0FF);
+            assertEquals("Root 2: -0.50 + 0.87i  #00A0FF", startText());
+            assertEquals("Root 2  #00A0FF", start().getButtonCell().getText());
         });
         waitForFinalPicture();
     }
@@ -465,10 +470,11 @@ class NovaWindowTest extends WindowTest {
         Fx.run(() -> {
             nova.startAtRoot(3);
             nova.removeRoot(1);
-            assertEquals("Root 2: -0.50 - 0.87i", startText());
+            assertEquals("Root 2: -0.50 - 0.87i  " + ColorCodes.hex(nova.roots().colors().get(1)), startText());
+            assertEquals("2", text("#root-3-number"), "the same number as in the list");
             assertEquals(Start.ofRoot(3), nova.content().start());
             nova.removeRoot(3);
-            assertEquals("Root 1: -0.50 + 0.87i", startText());
+            assertEquals("Root 1: -0.50 + 0.87i  " + ColorCodes.hex(nova.roots().colors().getFirst()), startText());
             nova.removeRoot(2);
             assertEquals("", startText());
             assertEquals("Add a root in the sidebar", text("#empty-hint"));

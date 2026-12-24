@@ -71,6 +71,18 @@ class RootEditingTest extends WindowTest {
         });
     }
 
+    /** Without numbers, nothing but the color would tell which row is meant elsewhere. */
+    @Test
+    void theRowsAreNumberedInTheirOrder() throws Exception {
+        Fx.run(() -> {
+            newton.removeRoot(1);
+            newton.addRoot(new Root(1, 1));
+            layout();
+            assertEquals(List.of("1", "2", "3"),
+                    List.of(text("#root-2-number"), text("#root-3-number"), text("#root-4-number")));
+        });
+    }
+
     @Test
     void theMenuAddsAndDeletesRoots() throws Exception {
         Fx.run(() -> {
