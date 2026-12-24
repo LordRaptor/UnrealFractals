@@ -2,8 +2,8 @@
 
 [![Build](https://github.com/LordRaptor/newton-fractals/actions/workflows/build.yml/badge.svg)](https://github.com/LordRaptor/newton-fractals/actions/workflows/build.yml)
 
-An interactive fractal explorer, starting with Newton fractals: place and drag the roots of a polynomial, watch the
-fractal change, then export it in high resolution, for example as a large print.
+An interactive fractal explorer for Newton fractals and the Mandelbrot set: place and drag the roots of a polynomial and watch the
+fractal change, or zoom into the edge of the set, then export it in high resolution, for example as a large print.
 
 ![The window of the app, with a Newton fractal of eight roots](docs/explorer.png)
 
@@ -27,6 +27,7 @@ signed, so Windows or an antivirus program may warn about it or block it; `./gra
 2. Double-click anywhere to add a root. Click the colored square of a root in the sidebar to change its color.
 3. Zoom with the mouse wheel and drag the background to move around.
 4. Press Ctrl+S to keep the scene, or Ctrl+E to export an image.
+5. Choose **Mandelbrot** under **Fractal** at the top of the sidebar, and zoom into the edge of the black area.
 
 ## Controls
 
@@ -54,7 +55,7 @@ A, epsilon, the view and the coloring. A scene is a JSON file with everything ne
 The view can also be typed as numbers in the sidebar. While you move, the preview is calculated at a reduced resolution;
 it becomes sharp once you pause.
 
-Four color models can be chosen, each with its own settings: **By root** gives every root a color, **Classic Periodic** and
+For Newton fractals, four color models can be chosen, each with its own settings: **By root** gives every root a color, **Classic Periodic** and
 **Classic Smooth** are those of an older project, and **Grayscale** only shows how far away the iteration went. Changing colors does
 not calculate anything again.
 
@@ -66,6 +67,26 @@ With the classic models, set **Colors from** to **Roots** to use your own colors
 By root is darker where a root is reached slowly. Other values of A make everything slower, which is left out, so that the picture
 keeps its brightness while you change A. Turn off **Even out A** to see the plain number of iterations. If the picture suddenly
 turns black, A is so close to 0 or to the edge of the disc that the roots are not reached in time: raise the iteration limit.
+
+## Choosing a fractal
+
+**Fractal** at the top of the sidebar changes between **Newton** and **Mandelbrot**. While the app is open, each keeps its view, colors, quality and
+file as you left them, and undo also brings back the other fractal. A scene file contains only the one that is shown. When you close the app,
+it asks about unsaved changes of both.
+
+The **Mandelbrot set** has no roots or other parameters: it is explored by zooming and by its colors. Black are the points that do not
+escape within the iteration limit. If details look filled up after zooming in, raise **Iteration limit** under **Preview quality**, and under
+**Final render** for the image. Zooming ends at about 10^13, where the numbers are not exact enough any more.
+
+Two color models are made for it:
+
+- **Palette** blends 2 to 8 colors that repeat with the number of iterations. Click the strip to choose a ready-made palette, one of which only changes
+  in brightness and one of which stays distinguishable with a red-green color deficiency. Click a color to change it, **+** and **−** to add or remove one at the end, or
+  right-click a color to do that anywhere. Pointing at the strip shows the codes of all colors.
+- **Grayscale** goes from black to white and back.
+
+Both have the same settings for the rest: **Repeat after** is the number of iterations after which the colors begin again. **Growth** makes every repetition longer than the
+one before, except with *Linear*; that keeps deep zooms from turning into noise. **Shift** moves the colors along, and **Inside** is the color of the points that do not escape.
 
 ## Exporting
 
@@ -98,12 +119,13 @@ Requires JDK 25. The commands work as written in PowerShell; in cmd, use `gradle
 On Windows, `scripts/smoke-test-app.ps1` checks that the installed copy starts, and with `-Image` the app with its own runtime. It
 does not touch your settings.
 
-To add a color model, write a class that implements `ColorModel` and add it to the list in `NewtonFractal`. The controls in
+To add a color model, write a class that implements `ColorModel` and add it to the list in `NewtonFractal` or `MandelbrotFractal`. The controls in
 the sidebar and the format of the scene files follow from the settings that it describes.
 
 To add a fractal, write a `Fractal` in `core`, with its kernel, parameters and color models, and a `FractalModule` in `app`, with
-what the user edits and the controls for it. `NewtonModule` is the example, and `DiscModule` in the tests a very small one. The module
-then belongs into the list in `FractalModules`; choosing between several is [not possible yet](docs/roadmap.md).
+what the user edits and the controls for it. `NewtonModule` is the example with everything, and `MandelbrotModule` a very small one. Add the module
+to the list in `FractalModules`, and it can be chosen in the sidebar. The controls of all fractals stay connected while another one is shown, so they
+must read their content with `ExplorerModel.stateOf`.
 
 The [design](docs/superpowers/specs/2026-12-23-fractal-explorer-design.md) explains how it all works, and the
 [roadmap](docs/roadmap.md) what was done and what may come later. The render system is meant to work for other fractals too.

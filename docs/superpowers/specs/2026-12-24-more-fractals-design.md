@@ -79,6 +79,9 @@ If fewer than that number fit into the limit of 64, the rest is left out and the
   that side, for example center −0.6 and height 2.7 for Mandelbrot.
 - While the app is open, every fractal remembers everything when another one is chosen: roots, c, coloring and view. A scene file contains only the current
   fractal, with both sides **(call)**. The question about unsaved changes also appears if only another fractal was changed.
+  As built: each fractal has a file of its own, so Ctrl+S never replaces the scene of another one. Closing the app asks for every changed fractal and shows
+  it first; a new scene, or opening one, asks only about what would be lost. A fractal that is opened for the first time takes over the aspect ratio and the output size;
+  after that, these are remembered per fractal too. The settings of the user keep the quality of the final render for each fractal.
 - Undo also covers changing the fractal, the side, c and epsilon **(call)**. Epsilon is new there, since step 1.
 - *New scene* keeps the current fractal and resets it.
 - The small picture can be folded away. It is calculated after the large one and never delays it. In a map it shows the picture of the
@@ -115,6 +118,9 @@ inner loop, so there is no cost inside it.
 - **By root** gets a second variant for Nova and the maps: without *Even out A*, because the speed no longer depends on A alone, and with softer defaults, because
   Nova settles more slowly as soon as c ≠ 0 and would otherwise be much darker.
 - Points inside are stored with a fixed mark, because color models do not know the iteration limit.
+- As built in step 2: the smooth number of iterations is divided by the length; *Growth* takes the result as it is, or its square root, or a logarithm, scaled so that the first
+  repetition always ends after that length. The default is the square root with a length of 80: the start view shows one round of the palette, and a zoom of a million a few rounds instead of
+  noise. The colors are blended in the Oklab space along a curve without corners, into a table of 4096. Grayscale is a model of its own that shares everything but the colors.
 - Colors depend only on the values of a sample and the settings, as before, so preview and export match and recoloring stays possible.
 
 ## 7. Structure
@@ -126,7 +132,8 @@ inner loop, so there is no cost inside it.
 3. **A separate window or model per fractal.** Quick to start, but undo, quality, export and scenes would be written several times.
 
 ### Core
-`Fractal` already covers calculation, files and color models. It gains the start viewport, and with the chooser a display name. What a new scene starts with is
+`Fractal` already covers calculation, files and color models. It gains the start viewport, and starting iteration limits. The name for the chooser is in the `FractalModule` of the app,
+because the two sides of one entry are two `Fractal`s. What a new scene starts with is
 decided in the app, because it includes colors. A list of 2 to 8 colors becomes a new kind of color setting. New ids:
 `mandelbrot`, `julia`, `nova`, `nova-map`, `newton-map`. A pair shares its kernel. `newton` keeps its id, kernel version and file format.
 
@@ -150,8 +157,9 @@ As built in step 1:
 - `FractalModules.OF_THE_APP` lists the modules. The rules for changing a content are in a class of the fractal, such as `NewtonModel`, which changes the
   scene only with `ExplorerModel.changeContent` and explains a refusal with `ExplorerModel.refuse`.
 - All classes stay in one package, because otherwise most shared ones would have to be public. `SharedClassesTest` checks that they do not use anything of Newton.
-- A window has the controls and color models of the fractal it was opened with. With the chooser, step 2 has to exchange them when another
-  fractal is shown, also by opening a scene. **Until then only one module may be in the list.**
+- Since step 2, a window makes the controls of each fractal when it is first shown and keeps them. They stay connected to the model, but read the content of their own module
+  (`ExplorerModel.stateOf`), which is remembered while another is shown. So nothing has to be disconnected, and a section looks the same when it comes back. The mouse, the menu, Delete, the hint and the help
+  ask the controls that are shown; `ExplorerView.showControls` is the only place that switches. Changes to a fractal that is not shown are ignored.
 - The small picture uses the existing `PreviewRenderer` in a second, low-priority instance with few threads.
 
 ### Files

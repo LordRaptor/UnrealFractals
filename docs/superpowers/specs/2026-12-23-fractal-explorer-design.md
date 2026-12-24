@@ -313,6 +313,7 @@ Mouse and keyboard mapping **(call)**:
 - A **scene** (fractal, parameters, viewport, preview and final quality, coloring) can be saved to and opened from a JSON file, so good finds are kept
   **(call)**.
 - The window title shows the file name and a star for unsaved changes, which the app asks about before discarding them.
+  Every fractal has a file of its own, see the [design for more fractals](2026-12-24-more-fractals-design.md).
   Moving the view is also a change. Exiting or starting anew does not ask if a scene that was never saved differs from the
   starting scene only in its viewport, quality or output size.
 - Starting scene: the roots of z^3 - 1, with A = 1.
