@@ -28,6 +28,16 @@ public class ExplorerApp extends Application {
         stage.setMinWidth(640);
         stage.setMinHeight(400);
         stage.show();
+        bringToFront(stage);
+    }
+
+    /**
+     * Windows opens the window behind all others if the app was started by a program in the background, as Gradle does. Such
+     * an app may not take the focus, but it may put its window on top.
+     */
+    private static void bringToFront(Stage stage) {
+        stage.setAlwaysOnTop(true);
+        stage.setAlwaysOnTop(false);
     }
 
     /** JavaFX calls this after the last window was closed. */
