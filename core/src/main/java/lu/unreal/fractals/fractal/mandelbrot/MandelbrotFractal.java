@@ -23,6 +23,7 @@ public final class MandelbrotFractal implements Fractal<MandelbrotFractal.NoPara
     public static final FractalDefinition<NoParameters> DEFINITION = new FractalDefinition<>(INSTANCE, new NoParameters());
 
     private static final List<ColorModel> COLOR_MODELS = List.of(PaletteModel.INSTANCE, EscapeGrayscaleModel.INSTANCE);
+    /** Must never change, and neither must the iteration limits: scene files leave out the other side if it is like this. */
     private static final Viewport START = new Viewport(-0.6, 0, 2.7);
 
     private MandelbrotFractal() {

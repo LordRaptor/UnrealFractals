@@ -78,7 +78,8 @@ turns black, A is so close to 0 or to the edge of the disc that the roots are no
 **Fractal** at the top of the sidebar changes between **Newton** and **Mandelbrot / Julia**. While the app is open, each keeps its view, colors, quality and
 file as you left them, and undo also brings back the other fractal. A scene file contains only the one that is shown, and each fractal needs a file of its own. When you close the app,
 it asks about unsaved changes of both. If you only looked around in a new scene, it does not ask, unless you moved c, or zoomed
-into the Mandelbrot or the Julia set at least 10 times or changed the iteration limit there. **New scene** and opening a file cannot be undone, but they only replace one fractal.
+into the Mandelbrot or the Julia set at least 10 times or changed the iteration limit there.
+The same goes for **New scene**, for opening a file and for opening a render. **New scene** and opening a file cannot be undone, but they only replace one fractal.
 
 The **Mandelbrot set** is a map: every point c of it stands for a **Julia set**. Both repeat z² + c; the map starts at 0 everywhere and asks which c
 let it escape, and a Julia set keeps c and asks which starting points do. The handle, a ring with four lines, marks c. The section **Julia set of c** has its numbers, some

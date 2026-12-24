@@ -56,6 +56,7 @@ with the wheel, because the interesting values lie on the edge of the set.
 
 As built in step 3:
 - A click without moving opens the small picture on both sides, so a click on the small map does not move c; dragging does.
+- The wheel only zooms the small map if the mouse was moved over it since the sidebar last scrolled. Otherwise it scrolls the sidebar, whose scrolling would stop at the map if not.
 - The small map shows the same part as the map when it was left, and zooming it changes that. So c can be placed as precisely as wanted. A small Julia set is always shown as a whole.
 - The handle also has four lines, like a target, to recognize it without colors. Its text appears while the pointer is over it. The status bar shows c.
 - A menu has six well-known values of c. The first is also what a new scene starts with.
@@ -88,7 +89,7 @@ If fewer than that number fit into the limit of 64, the rest is left out and the
 - While the app is open, every fractal remembers everything when another one is chosen: roots, c, coloring and view. A scene file contains only the current
   fractal, with both sides **(call)**. The question about unsaved changes also appears if only another fractal was changed.
   As built: each fractal has a file of its own, so Ctrl+S never replaces the scene of another one. Saving to the file of another fractal is refused. Closing the app asks for every changed fractal and shows
-  it first; a new scene, or opening one, asks only about what would be lost, and only forgets the undo steps of the fractal that it replaces. Whether a mere change of the view in an untitled
+  it first; a new scene, or opening one or a render, follows the same rule but asks only about what would be lost, and only forgets the undo steps of the fractal that it replaces. Whether a mere change of the view in an untitled
   scene is worth a question is decided by the module: never for Newton, but for Mandelbrot from a tenfold zoom on or with another iteration limit, because there the place is the work. A fractal that is opened for the first time takes over the aspect ratio and the output size;
   after that, these are remembered per fractal too. The settings of the user keep the quality of the final render for each fractal.
 - Undo also covers changing the fractal, the side, c and epsilon **(call)**. Epsilon is new there, since step 1.

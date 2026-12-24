@@ -188,6 +188,58 @@ class MandelbrotSidesTest {
         assertEquals(MAP, c.otherSide().viewport());
     }
 
+    /**
+     * What files without `otherSide` mean, as plain numbers. Files of users look like that, so if this test fails, the change is
+     * wrong and not the test.
+     */
+    @Test
+    void theOtherSideOfOlderFilesNeverChanges() throws Exception {
+        dialogs.file = folder.resolve("scene.json");
+        for (String side : List.of("map", "julia")) {
+            assertTrue(document.save());
+            assertFalse(Files.readString(dialogs.file).contains("otherSide"), side);
+            document.open();
+            c.showOtherSide();
+            assertEquals(side.equals("map") ? new Viewport(0, 0, 3) : new Viewport(-0.6, 0, 2.7), model.viewport());
+            assertC(-0.8, 0.156);
+            assertEquals(new Quality(1000, 1), model.state().previewQuality());
+            assertEquals(new Quality(5000, 2), model.state().finalQuality());
+        }
+    }
+
+    /** The same rule as for a new scene and for closing the app. */
+    @Test
+    void openingAsksOnlyIfSomethingWouldBeLost() throws Exception {
+        dialogs.file = folder.resolve("scene.json");
+        assertTrue(document.save());
+        var render = model.state().renderSettings(OptionalInt.empty());
+        for (boolean opensRender : new boolean[]{false, true}) {
+            Runnable open = () -> {
+                if (opensRender) {
+                    document.openRender(render, model.coloring());
+                } else {
+                    document.open();
+                }
+            };
+            dialogs.answer = UnsavedChanges.DISCARD;
+            document.openRender(render, model.coloring()); // as a scene without a file
+            dialogs.calls.clear();
+            c.showOtherSide();
+            model.setViewport(new Viewport(0, 0, 1));
+            open.run();
+            assertFalse(dialogs.calls.contains("unsaved Untitled"), "only looked at");
+            assertTrue(c.isMapShown());
+
+            document.openRender(render, model.coloring());
+            c.moveTo(0, 1);
+            dialogs.answer = UnsavedChanges.CANCEL;
+            open.run();
+            assertEquals("unsaved Untitled", dialogs.calls.getLast());
+            assertC(0, 1);
+            c.moveTo(-0.8, 0.156);
+        }
+    }
+
     @Test
     void refusesAnotherSideThatDoesNotBelongToTheFractal() throws Exception {
         c.moveTo(0, 1);

@@ -26,6 +26,7 @@ record SceneState(Design design, FrameShape frameShape, Quality previewQuality, 
     /** What the side that is not shown will use again. Its viewport is in the content, because undo covers that. */
     record Qualities(Quality preview, Quality finalRender) {
 
+        /** Must never change for a fractal with two sides, because files leave out the other side if it has these. */
         static Qualities defaults(Fractal<?> fractal) {
             return new Qualities(new Quality(fractal.previewIterationLimit(), 1), defaultFinalQuality(fractal));
         }

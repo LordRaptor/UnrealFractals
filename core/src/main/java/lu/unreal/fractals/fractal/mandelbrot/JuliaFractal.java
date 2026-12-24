@@ -36,7 +36,10 @@ public final class JuliaFractal implements Fractal<JuliaFractal.Parameter> {
 
     public static final JuliaFractal INSTANCE = new JuliaFractal();
 
-    /** Most sets are wider than high, and nearly always narrower than a window of this height. */
+    /**
+     * Most sets are wider than high, and nearly always narrower than a window of this height. Must never change, and neither
+     * must the iteration limits: scene files leave out the other side if it is like this.
+     */
     private static final Viewport START = new Viewport(0, 0, 3);
 
     private JuliaFractal() {
