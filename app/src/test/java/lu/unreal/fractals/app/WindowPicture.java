@@ -13,6 +13,7 @@ import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TitledPane;
 import javafx.scene.image.WritableImage;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -26,6 +27,7 @@ import lu.unreal.fractals.coloring.ColorModel;
 import lu.unreal.fractals.engine.Viewport;
 import lu.unreal.fractals.fractal.mandelbrot.MandelbrotFractal;
 import lu.unreal.fractals.fractal.newton.NewtonFractal;
+import lu.unreal.fractals.fractal.newton.NovaFractal;
 import lu.unreal.fractals.fractal.newton.Root;
 import lu.unreal.fractals.scene.FrameShape;
 import lu.unreal.fractals.scene.ImageSize;
@@ -48,6 +50,10 @@ final class WindowPicture {
     public static void main(String[] args) throws Exception {
         File directory = new File(args[0]);
         directory.mkdirs();
+        if (args.length > 1 && args[1].equals("nova")) { // the rest takes much longer
+            saveNova(directory);
+            System.exit(0);
+        }
         save(new File(directory, "start.png"), model -> { }, (model, view) -> { });
         save(new File(directory, "zoomed.png"), model -> {
             model.setFrameShape(FrameShape.SQUARE);
@@ -90,6 +96,7 @@ final class WindowPicture {
         }, (model, view) -> ((ScrollPane) view.scene().lookup("#sections")).setVvalue(1));
         saveMandelbrot(directory);
         saveJulia(directory);
+        saveNova(directory);
         saveColorPopup(new File(directory, "color-popup.png"), 0x2A9D8F);
         saveColorPopup(new File(directory, "color-popup-palette.png"), 0xFF8000);
         saveExport(directory);
@@ -127,18 +134,62 @@ final class WindowPicture {
         savePaletteMenu(new File(directory, "mandelbrot-palette-menu.png"));
     }
 
+    /** Puts the pointer on the marked point. */
+    private static void hover(MarkedPoint c, ExplorerView view) {
+        CanvasGeometry geometry = c.explorer().geometry();
+        PreviewPane pane = view.previewPane();
+        Point2D place = pane.localToScene(geometry.x(c.re()), geometry.y(c.im()));
+        Event.fireEvent(pane, new MouseEvent(MouseEvent.MOUSE_MOVED, place.getX(), place.getY(), 0, 0, MouseButton.NONE,
+                0, false, false, false, false, false, false, false, false, false, true,
+                new PickResult(view.scene().getRoot(), place.getX(), place.getY())));
+    }
+
+    private static void saveNova(File directory) throws Exception {
+        save(new File(directory, "nova-map.png"), WindowPicture::showNova, (model, view) -> hover(new NovaModel(model), view));
+        for (PointSection.Known known : NovaControls.KNOWN) {
+            String name = known.name().toLowerCase(Locale.ROOT).replace(' ', '-');
+            save(new File(directory, "nova-" + name + ".png"), model -> showNova(model).open(known.re(), known.im()),
+                    (model, view) -> hover(new NovaModel(model), view));
+        }
+        save(new File(directory, "nova-map-small-copy.png"), model -> {
+            showNova(model);
+            model.setPreviewQuality(new Quality(2000, 2));
+            model.setViewport(new Viewport(-0.66, 0, 0.05));
+        }, (model, view) -> { });
+        save(new File(directory, "nova-map-other-factor.png"), model -> showNova(model).setFactor(0.8, 0.45),
+                (model, view) -> {
+                    ((TitledPane) view.scene().lookup("#section-nova-factor")).setExpanded(true);
+                    view.scene().getRoot().layout();
+                    ((ScrollPane) view.scene().lookup("#sections")).setVvalue(0.55);
+                });
+        save(new File(directory, "nova-other-factor.png"), model -> {
+            NovaModel nova = showNova(model);
+            nova.setFactor(1.6, 0);
+            nova.showOtherSide();
+            nova.selectRoot(2);
+        }, (model, view) -> { });
+        save(new File(directory, "nova-map-free-start.png"), model -> {
+            NovaModel nova = showNova(model);
+            nova.setFactor(1.3, 0);
+            nova.startAt(0.5, 0.25);
+        }, (model, view) -> { });
+        for (ColorModel colorModel : NovaFractal.INSTANCE.colorModels()) {
+            save(new File(directory, "nova-map-" + colorModel.id() + ".png"), model -> {
+                showNova(model);
+                model.setColorModel(colorModel);
+            }, (model, view) -> ((ScrollPane) view.scene().lookup("#sections")).setVvalue(1));
+        }
+    }
+
+    private static NovaModel showNova(ExplorerModel model) {
+        model.chooseFractal(NovaModule.INSTANCE, SceneState.startingWith(NovaModule.INSTANCE.start()));
+        return new NovaModel(model);
+    }
+
     /** Both sides of the pair. The small pictures are waited for, too. */
     private static void saveJulia(File directory) throws Exception {
-        BiConsumer<ExplorerModel, ExplorerView> hover = (model, view) -> {
-            CanvasGeometry geometry = model.geometry();
-            MandelbrotModel c = new MandelbrotModel(model);
-            PreviewPane pane = view.previewPane();
-            Point2D place = pane.localToScene(geometry.x(c.re()), geometry.y(c.im()));
-            Event.fireEvent(pane, new MouseEvent(MouseEvent.MOUSE_MOVED, place.getX(), place.getY(), 0, 0, MouseButton.NONE,
-                    0, false, false, false, false, false, false, false, false, false, true,
-                    new PickResult(view.scene().getRoot(), place.getX(), place.getY())));
-        };
-        save(new File(directory, "julia-map.png"), WindowPicture::showMandelbrot, hover);
+        save(new File(directory, "julia-map.png"), WindowPicture::showMandelbrot,
+                (model, view) -> hover(new MandelbrotModel(model), view));
         for (PointSection.Known known : MandelbrotControls.KNOWN) {
             String name = known.name().toLowerCase(Locale.ROOT).replace(' ', '-');
             save(new File(directory, "julia-" + name + ".png"), model -> {
@@ -322,6 +373,8 @@ final class WindowPicture {
                     && frame.coloring() == model.sceneColoring();
         });
         if (Fx.call(view::controls) instanceof MandelbrotControls controls) {
+            Fx.waitFor("the small picture is final", () -> controls.otherSide().isFinal());
+        } else if (Fx.call(view::controls) instanceof NovaControls controls) {
             Fx.waitFor("the small picture is final", () -> controls.otherSide().isFinal());
         }
     }

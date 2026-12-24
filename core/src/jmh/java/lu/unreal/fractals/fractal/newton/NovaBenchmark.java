@@ -37,6 +37,7 @@ public class NovaBenchmark {
     private TileKernel newtonKernel;
     private TileKernel withoutC;
     private TileKernel picture;
+    private TileKernel plainPicture;
     private TileKernel map;
     private TileData data;
 
@@ -48,6 +49,7 @@ public class NovaBenchmark {
         newtonKernel = new NewtonKernel(newton.withIterationLimit(limit));
         withoutC = new NovaKernel(new NovaFormula(newton, 0, 0), limit);
         picture = new NovaKernel(new NovaFormula(newton, -0.46, 0.03), limit);
+        plainPicture = new PlainNovaKernel(new NovaFormula(newton, -0.46, 0.03), limit);
         map = new NovaMapKernel(new NovaMapFormula(newton, new NovaStart.AtRoot(0)), limit);
         data = new TileData(newtonKernel.channels(), WIDTH, HEIGHT);
     }
@@ -72,10 +74,17 @@ public class NovaBenchmark {
         return calculate(map, NovaMapFractal.INSTANCE.startViewport());
     }
 
+    /** Without looking for cycles, which is what the black areas are. */
+    @Benchmark
+    public TileData novaPictureWithoutShortcut() {
+        return calculate(plainPicture, NovaFractal.INSTANCE.startViewport());
+    }
+
     /** What changing A costs before a map can be calculated. */
     @Benchmark
     public CriticalPoint findingTheStart() {
-        return new NovaMapFormula(new NewtonFormula(newton.roots(), 0.8, 0.45, newton.epsilon()), new NovaStart.AtRoot(0)).startPoint();
+        NewtonFormula changed = new NewtonFormula(newton.roots(), 0.8, 0.45, newton.epsilon());
+        return new NovaMapFormula(changed, new NovaStart.AtRoot(0)).startPoint();
     }
 
     private TileData calculate(TileKernel kernel, Viewport viewport) {

@@ -33,7 +33,8 @@ class CriticalPointTest {
 
     /** For z^3 - 1 it is where z^3 = 2 A / (3 - A). */
     @ParameterizedTest
-    @CsvSource({"0.5, 0", "0.01, 0", "1.5, 0", "2.9, 0", "0.8, 0.45", "1, 3", "-2, 0.5", "-2, -0.5", "5, 0.1", "1000, 1000", "1.0000001, 0"})
+    @CsvSource({"0.5, 0", "0.01, 0", "1.5, 0", "2.9, 0", "0.8, 0.45", "1, 3", "-2, 0.5", "-2, -0.5", "5, 0.1", "1000, 1000",
+            "1.0000001, 0"})
     void followsTheKnownWayForThreeRootsOfUnity(double aRe, double aIm) {
         Complex expected = new Complex(0, 0);
         ComplexMath.divide(new Complex(2 * aRe, 2 * aIm), new Complex(3 - aRe, -aIm), expected);

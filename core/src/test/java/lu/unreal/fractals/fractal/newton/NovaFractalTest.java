@@ -97,13 +97,15 @@ class NovaFractalTest {
     void bothSidesHaveTheSameColorModels() {
         List<ColorModel> models = NovaFractal.INSTANCE.colorModels();
         assertSame(models, NovaMapFractal.INSTANCE.colorModels());
-        assertEquals(List.of("by-root", "classic-periodic", "classic-smooth", "grayscale"), models.stream().map(ColorModel::id).toList());
+        assertEquals(List.of("by-root", "classic-periodic", "classic-smooth", "grayscale"),
+                models.stream().map(ColorModel::id).toList());
         assertNotSame(NewtonFractal.INSTANCE.colorModels().getFirst(), models.getFirst());
         assertEquals(NewtonFractal.INSTANCE.colorModels().subList(1, 4), models.subList(1, 4));
         assertNotEquals(Coloring.defaults(NewtonFractal.INSTANCE.colorModels()), Coloring.defaults(models));
-        assertEquals(List.of("rootColors", "shadeBy", "strength", "contrast", "halfIterations", "halfDistance", "unconverged", "undefined"),
-                models.getFirst().settings().stream().map(Setting::id).toList(), "nothing about evening out A");
-        assertTrue(NewtonFractal.INSTANCE.colorModels().getFirst().settings().stream().anyMatch(setting -> setting.id().equals("evenOut")));
+        assertEquals(List.of("rootColors", "shadeBy", "strength", "contrast", "halfIterations", "halfDistance", "unconverged",
+                "undefined"), models.getFirst().settings().stream().map(Setting::id).toList(), "nothing about evening out A");
+        assertTrue(NewtonFractal.INSTANCE.colorModels().getFirst().settings().stream()
+                .anyMatch(setting -> setting.id().equals("evenOut")));
     }
 
     /** Whatever the hue is: what never settles is black, and everything else is at least 40% as bright as the color of its root. */
@@ -116,7 +118,8 @@ class NovaFractalTest {
         }
         assertEquals(0xFF000000, Samples.color(ByRootModel.FOR_NOVA, defaults, NewtonKernel.NOT_CONVERGED, 200, 0, 0, 1));
         int nova = Samples.brightness(Samples.color(ByRootModel.FOR_NOVA, defaults, 0, 30, 0, 0, 1));
-        int newton = Samples.brightness(Samples.color(ByRootModel.INSTANCE, SettingValues.defaults(ByRootModel.INSTANCE), 0, 30, 0, 0, 1));
+        SettingValues ofNewton = SettingValues.defaults(ByRootModel.INSTANCE);
+        int newton = Samples.brightness(Samples.color(ByRootModel.INSTANCE, ofNewton, 0, 30, 0, 0, 1));
         assertTrue(nova > newton + 20, nova + " and " + newton);
     }
 
