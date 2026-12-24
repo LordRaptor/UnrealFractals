@@ -112,6 +112,10 @@ tasks.register('appZip', Zip) {
     group = 'distribution'
     description = 'Packs the Windows app into a zip file in build/release.'
     from tasks.named('appImage')
+    from(rootProject.files('LICENSE', 'THIRD-PARTY.md')) {
+        into 'Fractal Explorer'
+        rename 'LICENSE', 'LICENSE.txt'
+    }
     archiveFileName = "fractal-explorer-$version-windows.zip"
     destinationDirectory = layout.buildDirectory.dir('release')
 }

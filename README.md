@@ -119,3 +119,7 @@ the commit messages since the last one, chooses the version, writes the notes an
 
 - `core`: math, the render engine, fractals, scene files, stored renders and image export. Has no GUI and must not depend on JavaFX.
 - `app`: the JavaFX application.
+
+## License
+
+[Apache License 2.0](LICENSE). The Windows app also contains [software from others](THIRD-PARTY.md).
