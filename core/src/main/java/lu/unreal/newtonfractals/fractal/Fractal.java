@@ -39,6 +39,16 @@ public interface Fractal<P> {
         return Viewport.DEFAULT;
     }
 
+    /** The iteration limit of the preview in a new scene: enough for the start viewport, and low enough to stay fluid. */
+    default int previewIterationLimit() {
+        return 100;
+    }
+
+    /** The iteration limit of the final render in a new scene. */
+    default int finalIterationLimit() {
+        return 500;
+    }
+
     /** How many parts of the fractal, such as roots, can have a color of their own. */
     default int coloredParts(P parameters) {
         return 0;

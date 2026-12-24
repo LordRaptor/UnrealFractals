@@ -1,9 +1,11 @@
 package lu.unreal.newtonfractals.app;
 
+import javafx.event.EventHandler;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TitledPane;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Region;
 import lu.unreal.newtonfractals.fractal.newton.NewtonParameters;
 
@@ -19,23 +21,25 @@ final class NewtonControls implements FractalControls {
     private final NewtonModel newton;
     private final UserSettings settings;
     private final RootHandles handles = new RootHandles();
+    private final List<TitledPane> sections;
+    private final List<TitledPane> lastSections;
+    private final List<MenuItem> editItems;
 
     NewtonControls(NewtonModel newton, UserSettings settings) {
         this.newton = newton;
         this.settings = settings;
+        sections = List.of(rootsSection(), factorSection());
+        lastSections = List.of(Settings.folding("polynomial", "Polynomial", settings, new PolynomialSection(newton).node()));
+        editItems = List.of(MainMenu.item("Add root", null, newton::addRootInView),
+                MainMenu.enabledIf(newton.selectedRootProperty().map(id -> id.intValue() != RootList.NONE),
+                        MainMenu.item("Delete root", "Delete", this::deleteSelected)));
     }
 
-    @Override
-    public List<TitledPane> sections() {
+    private TitledPane rootsSection() {
         RootsSection roots = new RootsSection(newton);
-        TitledPane rootsPane = Settings.folding("roots", "", settings, roots);
-        rootsPane.textProperty().bind(roots.titleProperty());
-        return List.of(rootsPane, factorSection());
-    }
-
-    @Override
-    public List<TitledPane> lastSections() {
-        return List.of(Settings.folding("polynomial", "Polynomial", settings, new PolynomialSection(newton).node()));
+        TitledPane section = Settings.folding("roots", "", settings, roots);
+        section.textProperty().bind(roots.titleProperty());
+        return section;
     }
 
     private TitledPane factorSection() {
@@ -64,6 +68,16 @@ final class NewtonControls implements FractalControls {
     }
 
     @Override
+    public List<TitledPane> sections() {
+        return sections;
+    }
+
+    @Override
+    public List<TitledPane> lastSections() {
+        return lastSections;
+    }
+
+    @Override
     public RootHandles handles() {
         return handles;
     }
@@ -74,8 +88,8 @@ final class NewtonControls implements FractalControls {
     }
 
     @Override
-    public void install(PreviewPane pane) {
-        RootMouseHandler.install(pane, handles, newton);
+    public EventHandler<MouseEvent> mouseHandler(PreviewPane pane) {
+        return new RootMouseHandler(pane, handles, newton);
     }
 
     @Override
@@ -85,9 +99,7 @@ final class NewtonControls implements FractalControls {
 
     @Override
     public List<MenuItem> editItems() {
-        return List.of(MainMenu.item("Add root", null, newton::addRootInView),
-                MainMenu.enabledIf(newton.selectedRootProperty().map(id -> id.intValue() != RootList.NONE),
-                        MainMenu.item("Delete root", "Delete", this::deleteSelected)));
+        return editItems;
     }
 
     @Override

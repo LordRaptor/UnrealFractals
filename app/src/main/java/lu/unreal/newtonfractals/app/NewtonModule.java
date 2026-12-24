@@ -16,6 +16,11 @@ final class NewtonModule implements FractalModule {
     }
 
     @Override
+    public String displayName() {
+        return "Newton";
+    }
+
+    @Override
     public List<Fractal<?>> fractals() {
         return List.of(NewtonFractal.INSTANCE);
     }

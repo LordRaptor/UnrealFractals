@@ -118,10 +118,14 @@ final class LivePreview implements AutoCloseable {
                 values = calculated;
                 colors = coloring;
             }
+            PictureSource source = sources.get(values.request().kernel());
+            if (!colors.fits(source)) {
+                return; // another fractal was chosen, whose own picture will follow
+            }
             PaintedFrame painted = null;
             Throwable problem = null;
             try {
-                painted = PaintedFrame.paint(values, colors, sources.get(values.request().kernel()));
+                painted = PaintedFrame.paint(values, colors, source);
             } catch (Throwable e) {
                 problem = e;
             }

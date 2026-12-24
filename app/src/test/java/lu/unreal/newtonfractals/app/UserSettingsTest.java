@@ -1,6 +1,7 @@
 package lu.unreal.newtonfractals.app;
 
 import javafx.geometry.Dimension2D;
+import lu.unreal.newtonfractals.fractal.newton.NewtonFractal;
 import lu.unreal.newtonfractals.scene.ImageSize;
 import lu.unreal.newtonfractals.scene.Quality;
 import org.junit.jupiter.api.Test;
@@ -31,7 +32,7 @@ class UserSettingsTest {
             settings.setRenderFolder(folder.resolve("renders"));
             settings.setSizeUnit(PrintSize.Unit.INCHES);
             settings.setDpi(240);
-            settings.setFinalRender(new ImageSize(700, 500), new Quality(900, 3));
+            settings.setFinalRender(NewtonFractal.INSTANCE, new ImageSize(700, 500), new Quality(900, 3));
             settings.setWindow(new Dimension2D(1000.5, 700), true);
             settings.setFolded("roots", true);
             settings.setFolded("viewport", false);
@@ -48,7 +49,7 @@ class UserSettingsTest {
             assertEquals(PrintSize.Unit.INCHES, settings.sizeUnit());
             assertEquals(240, settings.dpi());
             assertEquals(new ImageSize(700, 500), settings.outputSize());
-            assertEquals(new Quality(900, 3), settings.finalQuality());
+            assertEquals(new Quality(900, 3), settings.finalQuality(NewtonFractal.INSTANCE));
             assertEquals(new Dimension2D(1000.5, 700), settings.window());
             assertTrue(settings.maximized());
             assertEquals(Set.of("roots", "polynomial", "preview-quality", "final-render"), settings.foldedSections());
@@ -62,6 +63,35 @@ class UserSettingsTest {
             assertNull(settings.window());
             assertEquals(folder.resolve("default"), settings.renderFolder());
             assertEquals(SceneState.DEFAULT_OUTPUT_SIZE, settings.outputSize());
+        }
+    }
+
+    @Test
+    void everyFractalHasAFinalQualityOfItsOwn() throws Exception {
+        saveEverything();
+        try (UserSettings settings = load()) {
+            assertEquals(new Quality(500, 2), settings.finalQuality(DiscFractal.INSTANCE));
+            settings.setFinalRender(DiscFractal.INSTANCE, new ImageSize(80, 60), new Quality(77, 4));
+            SceneState scene = settings.newScene(new DiscModule().start());
+            assertEquals(new Quality(77, 4), scene.finalQuality());
+            assertEquals(new ImageSize(80, 60), scene.outputSize());
+            settings.save();
+        }
+        try (UserSettings settings = load()) {
+            assertEquals(new Quality(77, 4), settings.finalQuality(DiscFractal.INSTANCE));
+            assertEquals(new Quality(900, 3), settings.finalQuality(NewtonFractal.INSTANCE));
+        }
+    }
+
+    /** As version 1 saved them, when there were only Newton fractals. */
+    @Test
+    void readsTheFinalQualityOfOlderVersions() throws Exception {
+        Path file = folder.resolve("new").resolve("settings.json");
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, "{\"finalQuality\": {\"iterationLimit\": 900, \"supersampling\": 3}}");
+        try (UserSettings settings = load()) {
+            assertEquals(new Quality(900, 3), settings.finalQuality(NewtonFractal.INSTANCE));
+            assertEquals(new Quality(500, 2), settings.finalQuality(DiscFractal.INSTANCE));
         }
     }
 
@@ -80,7 +110,7 @@ class UserSettingsTest {
             assertEquals(300, settings.dpi());
             assertNull(settings.window());
             assertNull(settings.sceneFolder());
-            assertEquals(SceneState.DEFAULT_FINAL_QUALITY, settings.finalQuality());
+            assertEquals(new Quality(500, 2), settings.finalQuality(NewtonFractal.INSTANCE));
             assertEquals(new ImageSize(700, 500), settings.outputSize());
             assertEquals(folder.resolve("renders"), settings.renderFolder());
         }

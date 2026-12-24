@@ -2,7 +2,6 @@ package lu.unreal.newtonfractals.app;
 
 import javafx.scene.Node;
 import javafx.scene.control.CheckBox;
-import javafx.scene.control.ComboBox;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -37,9 +36,7 @@ final class ColoringSection {
 
     ColoringSection(ExplorerModel model) {
         this.model = model;
-        ComboBox<ColorModel> chooser = Settings.choice("color-model", model, model.coloring().models(),
-                ColorModel::displayName, () -> model.coloring().model(), model::setColorModel);
-        node = new VBox(Settings.rows(Settings.row("Color model", chooser)), shownControls,
+        node = new VBox(Settings.rows(Settings.row("Color model", Settings.colorModelChoice("color-model", model))), shownControls,
                 Settings.button("reset-coloring", "Reset these settings", model::resetColorSettings));
         node.getStyleClass().add("section");
         model.stateProperty().subscribe(state -> showControls(state.design().coloring().model()));
@@ -85,8 +82,9 @@ final class ColoringSection {
         };
     }
 
+    /** Also for a model of another fractal, whose controls are not shown now but still connected. */
     private <T> T current(ColorModel colorModel, Setting<T> setting) {
-        return model.coloring().values(colorModel).get(setting);
+        return model.colorSettings(colorModel).get(setting);
     }
 
     private Node number(String id, ColorModel colorModel, NumberSetting setting) {

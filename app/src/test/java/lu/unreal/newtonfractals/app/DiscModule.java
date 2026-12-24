@@ -1,5 +1,6 @@
 package lu.unreal.newtonfractals.app;
 
+import javafx.event.EventHandler;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TitledPane;
 import javafx.scene.input.MouseEvent;
@@ -15,7 +16,9 @@ import java.util.List;
 /** Shows that another fractal, with a content, controls and a handle of its own, needs no change to any shared class. */
 final class DiscModule implements FractalModule {
 
-    static final FractalModules ONLY_DISCS = new FractalModules(List.of(new DiscModule()));
+    static final DiscModule INSTANCE = new DiscModule();
+    static final FractalModules ONLY_DISCS = new FractalModules(List.of(INSTANCE));
+    static final FractalModules WITH_NEWTON = new FractalModules(List.of(NewtonModule.INSTANCE, INSTANCE));
     static final Limit TOO_LARGE = new Limit("The disc is too large");
 
     record Content(Disc disc) implements FractalContent {
@@ -37,6 +40,11 @@ final class DiscModule implements FractalModule {
     }
 
     @Override
+    public String displayName() {
+        return "Disc";
+    }
+
+    @Override
     public List<Fractal<?>> fractals() {
         return List.of(DiscFractal.INSTANCE);
     }
@@ -53,23 +61,45 @@ final class DiscModule implements FractalModule {
 
     @Override
     public FractalControls createControls(ExplorerModel model, UserSettings settings) {
-        return new Controls(model, settings);
+        return new Controls(new Model(this, model), settings);
+    }
+
+    /** What the controls see, also while another fractal is shown. */
+    private record Model(DiscModule module, ExplorerModel explorer) {
+
+        Disc disc() {
+            return ((Content) explorer.stateOf(module).design().content()).disc();
+        }
     }
 
     /** One handle in the middle of the disc, and a field for its radius. */
-    private record Controls(ExplorerModel model, UserSettings settings, Circle handle, Pane handles)
-            implements FractalControls {
+    private static final class Controls implements FractalControls {
 
-        Controls(ExplorerModel model, UserSettings settings) {
-            this(model, settings, new Circle(8), new Pane());
+        private final Model discs;
+        private final ExplorerModel model;
+        private final Circle handle = new Circle(8);
+        private final Pane handles = new Pane(handle);
+        private final List<TitledPane> sections;
+        private final List<MenuItem> editItems;
+
+        Controls(Model discs, UserSettings settings) {
+            this.discs = discs;
+            model = discs.explorer();
             handle.setId("disc-handle");
             handle.setManaged(false);
             handles.setMouseTransparent(true);
-            handles.getChildren().add(handle);
+            sections = List.of(Settings.folding("disc", "Disc", settings, Settings.rows(Settings.row("Radius",
+                    Settings.decimalField("radius", model, () -> disc().radius(), this::setRadius)))));
+            editItems = List.of(MainMenu.item("Double the radius", null, () -> setRadius(2 * disc().radius())));
         }
 
         private Disc disc() {
-            return ((Content) model.content()).disc();
+            return discs.disc();
+        }
+
+        @Override
+        public Pane handles() {
+            return handles;
         }
 
         private boolean setRadius(double radius) {
@@ -85,8 +115,7 @@ final class DiscModule implements FractalModule {
 
         @Override
         public List<TitledPane> sections() {
-            return List.of(Settings.folding("disc", "Disc", settings, Settings.rows(Settings.row("Radius",
-                    Settings.decimalField("radius", model, () -> disc().radius(), this::setRadius)))));
+            return sections;
         }
 
         @Override
@@ -97,30 +126,25 @@ final class DiscModule implements FractalModule {
 
         /** A press near the handle begins a drag, as long as the model does not end it. */
         @Override
-        public void install(PreviewPane pane) {
+        public EventHandler<MouseEvent> mouseHandler(PreviewPane pane) {
             boolean[] dragging = {false};
             model.gestureProperty().subscribe((before, active) -> dragging[0] &= active);
-            pane.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
-                if (Math.hypot(event.getX() - handle.getCenterX(), event.getY() - handle.getCenterY()) < 8) {
+            return event -> {
+                if (event.getEventType() == MouseEvent.MOUSE_PRESSED
+                        && Math.hypot(event.getX() - handle.getCenterX(), event.getY() - handle.getCenterY()) < 8) {
                     event.consume();
                     model.beginGesture();
                     dragging[0] = true;
-                }
-            });
-            pane.addEventFilter(MouseEvent.MOUSE_DRAGGED, event -> {
-                if (dragging[0]) {
+                } else if (event.getEventType() == MouseEvent.MOUSE_DRAGGED && dragging[0]) {
                     event.consume();
                     CanvasGeometry geometry = model.geometry();
                     model.changeContent(new Content(new Disc(geometry.roundedRe(event.getX()),
                             geometry.roundedIm(event.getY()), disc().radius())));
-                }
-            });
-            pane.addEventFilter(MouseEvent.MOUSE_RELEASED, event -> {
-                if (dragging[0]) {
+                } else if (event.getEventType() == MouseEvent.MOUSE_RELEASED && dragging[0]) {
                     event.consume();
                     model.endGesture();
                 }
-            });
+            };
         }
 
         @Override
@@ -130,7 +154,7 @@ final class DiscModule implements FractalModule {
 
         @Override
         public List<MenuItem> editItems() {
-            return List.of(MainMenu.item("Double the radius", null, () -> setRadius(2 * disc().radius())));
+            return editItems;
         }
 
         @Override

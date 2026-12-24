@@ -21,8 +21,7 @@ public class ExplorerApp extends Application {
     @Override
     public void start(Stage stage) {
         ExplorerModel model = new ExplorerModel();
-        model.setOutputSize(settings.outputSize());
-        model.setFinalQuality(settings.finalQuality());
+        model.load(settings.newScene(model.content()));
         view = new ExplorerView(model, settings, null, new SystemFileViewer(getHostServices()));
         view.attachTo(stage);
         stage.setMinWidth(640);

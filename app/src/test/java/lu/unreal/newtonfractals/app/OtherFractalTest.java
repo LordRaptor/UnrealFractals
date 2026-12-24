@@ -2,8 +2,6 @@ package lu.unreal.newtonfractals.app;
 
 import javafx.scene.Node;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.MenuBar;
-import javafx.scene.control.MenuItem;
 import javafx.scene.input.KeyCode;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
@@ -113,11 +111,6 @@ class OtherFractalTest extends WindowTest {
             assertTrue(dialogs.calls.getLast().contains("Drag its middle"), dialogs.calls.getLast());
             assertFalse(dialogs.calls.getLast().contains("root"), dialogs.calls.getLast());
         });
-    }
-
-    private MenuItem menuItem(String menu, String text) {
-        return find(".menu-bar", MenuBar.class).getMenus().stream().filter(each -> each.getText().equals(menu))
-                .flatMap(each -> each.getItems().stream()).filter(item -> text.equals(item.getText())).findFirst().orElseThrow();
     }
 
     @Test

@@ -3,6 +3,7 @@ package lu.unreal.newtonfractals.app;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.value.ObservableValue;
+import javafx.event.EventHandler;
 import javafx.geometry.HPos;
 import javafx.geometry.Point2D;
 import javafx.geometry.Rectangle2D;
@@ -21,6 +22,8 @@ import javafx.stage.Window;
 import lu.unreal.newtonfractals.engine.PreviewRequest;
 
 import java.nio.IntBuffer;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Shows the fractal, and on top of it the frame of a fixed aspect ratio, the handles of the fractal and
@@ -37,7 +40,9 @@ final class PreviewPane extends Region {
 
     private final ExplorerModel model;
     private final LivePreview preview;
-    private final FractalControls controls;
+    /** Those of the fractal being shown. */
+    private FractalControls controls;
+    private final Map<FractalControls, EventHandler<MouseEvent>> mouseHandlers = new HashMap<>();
     private PreviewRequest requested;
     private SceneColoring colored;
 
@@ -57,7 +62,6 @@ final class PreviewPane extends Region {
     PreviewPane(ExplorerModel model, LivePreview preview, FractalControls controls) {
         this.model = model;
         this.preview = preview;
-        this.controls = controls;
         getStyleClass().add("preview");
         setMinSize(0, 0);
         setFocusTraversable(true);
@@ -65,11 +69,11 @@ final class PreviewPane extends Region {
         picture.setManaged(false);
         overlay.setPickOnBounds(false); // only its contents receive the mouse
         overlay.getChildren().addAll(controls.handles(), draggedRectangle, zoomRectangle);
-        controls.handles().visibleProperty().bind(model.handlesVisibleProperty());
         emptyHint.setId("empty-hint");
         emptyHint.setMouseTransparent(true);
         emptyHint.visibleProperty().bind(emptyHint.textProperty().isNotEmpty());
-        model.stateProperty().subscribe(state -> emptyHint.setText(controls.hint()));
+        show(controls);
+        model.stateProperty().subscribe(state -> emptyHint.setText(this.controls.hint()));
         hideZoomRectangle();
         getChildren().addAll(picture, dimBefore, dimAfter, frameOutline, overlay, emptyHint);
         setClip(clip);
@@ -88,6 +92,19 @@ final class PreviewPane extends Region {
 
         addEventFilter(MouseEvent.ANY, event -> pointer.set(
                 event.getEventType() == MouseEvent.MOUSE_EXITED ? null : sceneToLocal(event.getSceneX(), event.getSceneY())));
+        // A filter runs before the handlers of the same node, which do not see what it consumes.
+        addEventFilter(MouseEvent.ANY, event -> mouseHandlers.get(this.controls).handle(event));
+    }
+
+    /** From now on, the mouse, the handles and the hint are those of these controls. */
+    void show(FractalControls ofFractal) {
+        controls = ofFractal;
+        mouseHandlers.computeIfAbsent(ofFractal, created -> created.mouseHandler(this));
+        ofFractal.handles().visibleProperty().bind(model.handlesVisibleProperty());
+        overlay.getChildren().set(0, ofFractal.handles());
+        emptyHint.setText(ofFractal.hint());
+        setCursor(null);
+        requestLayout();
     }
 
     /** Where the mouse is on the canvas; null if it is elsewhere. */
@@ -156,14 +173,15 @@ final class PreviewPane extends Region {
         requestLayout();
     }
 
-    /** Until a new picture arrives, the old one is moved and scaled to where it belongs now. */
+    /** Until a new picture arrives, the old one is moved and scaled to where it belongs now, unless it is of another fractal. */
     private void placePicture() {
         PaintedFrame frame = preview.frameProperty().get();
         if (frame == null) {
             return;
         }
         Rectangle2D place = model.geometry().place(frame.grid());
-        boolean usable = Math.max(place.getWidth(), place.getHeight()) < LARGEST_PLACEHOLDER;
+        boolean sameFractal = frame.source().definition().fractal().equals(model.state().definition().fractal());
+        boolean usable = sameFractal && Math.max(place.getWidth(), place.getHeight()) < LARGEST_PLACEHOLDER;
         picture.setVisible(usable);
         if (usable) {
             picture.setX(place.getMinX());

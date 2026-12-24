@@ -104,8 +104,7 @@ final class ExportDialog {
                 .findFirst().orElseThrow();
         Node quality = Settings.rows(Settings.quality("export-", model, () -> model.state().finalQuality(),
                 model::setFinalQuality));
-        ComboBox<ColorModel> colors = Settings.choice("export-color-model", model, model.coloring().models(),
-                ColorModel::displayName, () -> model.coloring().model(), model::setColorModel);
+        ComboBox<ColorModel> colors = Settings.colorModelChoice("export-color-model", model);
 
         VBox sections = new VBox(
                 Settings.section("Size", size, sizeNote, content, useShape),

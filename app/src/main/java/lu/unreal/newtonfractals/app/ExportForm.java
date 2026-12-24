@@ -282,7 +282,7 @@ final class ExportForm {
         }
         Question question = new Question(choice(), renderSettings());
         SceneState scene = model.state();
-        settings.setFinalRender(scene.outputSize(), scene.finalQuality());
+        settings.setFinalRender(scene.definition().fractal(), scene.outputSize(), scene.finalQuality());
         settings.save();
         return exports.start(new ExportModel.Request(question.choice(), question.settings(), scene.coloringWithParts()));
     }

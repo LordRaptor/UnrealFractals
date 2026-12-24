@@ -7,4 +7,9 @@ import lu.unreal.newtonfractals.engine.TileColoring;
 interface PictureColoring {
 
     TileColoring forPicture(PictureSource source);
+
+    /** False for a picture of a fractal with other color models, which is never shown in these colors. */
+    default boolean fits(PictureSource source) {
+        return true;
+    }
 }

@@ -11,9 +11,16 @@ import java.io.IOException;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
-/** The scene as a file: new, open, save, and the question about unsaved changes. */
+/**
+ * The scene as a file: new, open, save, and the question about unsaved changes. A file contains one fractal, and every fractal
+ * has a file of its own here. Otherwise saving would replace a scene of one fractal with that of another.
+ */
 final class SceneDocument {
 
     static final String APP_NAME = "Fractal Explorer";
@@ -24,18 +31,29 @@ final class SceneDocument {
     private final Dialogs dialogs;
     private final UserSettings settings;
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper(APP_NAME);
-    /** Null if the scene was neither opened nor saved yet. */
-    private Path file;
-    /** The scene as it is in the file, or as it was at the start. */
-    private SceneState saved;
+    /** For every fractal that was shown until now. */
+    private final Map<FractalModule, Saved> savedOfAll = new HashMap<>();
+
+    /**
+     * @param file  null if the scene was neither opened nor saved yet
+     * @param scene as it is in the file, or as it was at the start
+     */
+    private record Saved(Path file, SceneState scene) {
+    }
 
     SceneDocument(ExplorerModel model, Dialogs dialogs, UserSettings settings) {
         this.model = model;
         this.dialogs = dialogs;
         this.settings = settings;
         codec = new SceneCodec(model.modules().fractals());
-        saved = model.state();
-        model.stateProperty().subscribe(state -> updateTitle());
+        model.stateProperty().subscribe(state -> {
+            savedOfAll.computeIfAbsent(model.module(), module -> new Saved(null, state));
+            updateTitle();
+        });
+    }
+
+    private Saved saved() {
+        return savedOfAll.get(model.module());
     }
 
     /** For the window: the name of the app, after that of the file and a star for unsaved changes. */
@@ -43,16 +61,15 @@ final class SceneDocument {
         return title.getReadOnlyProperty();
     }
 
+    /** Whether the fractal being shown has unsaved changes. */
     boolean isModified() {
-        return !model.state().equals(saved);
+        return !model.state().equals(saved().scene());
     }
 
-    /** Starts again with the same kind of fractal. */
+    /** Starts again with the same kind of fractal. The others stay as they are. */
     void newScene() {
-        if (mayLeave()) {
-            FractalContent start = model.modules().of(model.state().definition()).start();
-            replace(SceneState.startingWith(start).withOutputSize(settings.outputSize())
-                    .withFinalQuality(settings.finalQuality()), null);
+        if (mayLeave(model.module())) {
+            replace(settings.newScene(model.module().start()), null);
         }
     }
 
@@ -71,7 +88,11 @@ final class SceneDocument {
             dialogs().showError("The scene could not be opened", chosen.get().getFileName() + "\n\n" + describe(e));
             return;
         }
-        replace(scene, chosen.get());
+        // Another fractal than the one that was asked about can have unsaved changes, too.
+        FractalModule module = model.modules().of(scene.definition());
+        if (module.equals(model.module()) || mayDiscard(module)) {
+            replace(scene, chosen.get());
+        }
     }
 
     /**
@@ -80,11 +101,13 @@ final class SceneDocument {
      * @return false if the user wants to keep the current scene, or if the app cannot show the other one
      */
     boolean openRender(RenderSettings render, Coloring coloring) {
-        if (!mayDiscard()) {
-            return false;
-        }
         try {
-            replace(SceneState.of(model.modules(), render, coloring, model.state().previewQuality()), null);
+            SceneState scene = SceneState.of(model.modules(), render, coloring, model.state().previewQuality());
+            FractalModule module = model.modules().of(scene.definition());
+            if (!mayDiscard(module)) {
+                return false;
+            }
+            replace(scene.withPreviewQuality(model.stateOf(module).previewQuality()), null);
             return true;
         } catch (FileFormatException e) {
             dialogs().showError("The scene could not be loaded", describe(e));
@@ -94,22 +117,42 @@ final class SceneDocument {
 
     /** @return whether the scene is saved now */
     boolean save() {
-        return file == null ? saveAs() : saveTo(file);
+        return saved().file() == null ? saveAs() : saveTo(saved().file());
     }
 
     boolean saveAs() {
-        String name = file == null ? "scene.json" : file.getFileName().toString();
+        String name = saved().file() == null ? "scene.json" : fileName();
         return dialogs().chooseFileToSave(settings.sceneFolder(), name).map(this::saveTo).orElse(false);
     }
 
     /**
-     * The question before a new scene and before the end of the app. Looking around in the starting scene is not worth
-     * saving, so only other changes are asked about.
+     * The question before the end of the app, for every fractal with changes and beginning with the one being shown.
      *
      * @return false if the user wants to stay
      */
     boolean mayLeave() {
-        return file == null && model.state().differsOnlyInViewOrExport(saved) || mayDiscard();
+        List<FractalModule> modules = new ArrayList<>(model.shownModules());
+        modules.remove(model.module());
+        modules.addFirst(model.module());
+        return modules.stream().allMatch(this::mayLeave);
+    }
+
+    /** Looking around in the starting scene is not worth saving, so only other changes are asked about. */
+    private boolean mayLeave(FractalModule module) {
+        Saved before = savedOfAll.get(module);
+        SceneState now = model.stateOf(module);
+        return before == null || now.equals(before.scene())
+                || before.file() == null && now.differsOnlyInViewOrExport(before.scene()) || mayDiscard(module);
+    }
+
+    /** Before the scene of one fractal is replaced. Shows it if there is something to ask, because the question should be about what can be seen. */
+    private boolean mayDiscard(FractalModule module) {
+        Saved before = savedOfAll.get(module);
+        if (before == null || model.stateOf(module).equals(before.scene())) {
+            return true;
+        }
+        model.chooseFractal(module, before.scene());
+        return mayDiscard();
     }
 
     /** Asks what to do with unsaved changes, and saves them if wanted. Returns false if the user wants to stay. */
@@ -138,21 +181,20 @@ final class SceneDocument {
             dialogs().showError("The scene could not be saved", target.getFileName() + "\n\n" + describe(e));
             return false;
         }
-        saved = state;
-        setFile(target);
+        savedOfAll.put(model.module(), new Saved(target, state));
+        fileChanged();
         return true;
     }
 
     private void replace(SceneState scene, Path source) {
-        saved = scene;
+        savedOfAll.put(model.modules().of(scene.definition()), new Saved(source, scene));
         model.load(scene);
-        setFile(source);
+        fileChanged();
     }
 
-    private void setFile(Path newFile) {
-        file = newFile;
-        if (newFile != null) {
-            settings.setSceneFolder(newFile.toAbsolutePath().getParent());
+    private void fileChanged() {
+        if (saved().file() != null) {
+            settings.setSceneFolder(saved().file().toAbsolutePath().getParent());
             settings.save();
         }
         updateTitle();
@@ -160,16 +202,16 @@ final class SceneDocument {
 
     private void updateTitle() {
         boolean modified = isModified();
-        title.set(file == null && !modified ? APP_NAME : (modified ? "*" : "") + name() + " - " + APP_NAME);
+        title.set(saved().file() == null && !modified ? APP_NAME : (modified ? "*" : "") + name() + " - " + APP_NAME);
     }
 
     /** The name of the file, or an empty text if there is none. */
     String fileName() {
-        return file == null ? "" : file.getFileName().toString();
+        return saved().file() == null ? "" : saved().file().getFileName().toString();
     }
 
     private String name() {
-        return file == null ? UNTITLED : file.getFileName().toString();
+        return saved().file() == null ? UNTITLED : fileName();
     }
 
     private static String describe(Exception problem) {

@@ -5,6 +5,8 @@ import javafx.event.EventType;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.MenuBar;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.control.TitledPane;
 import javafx.scene.input.KeyCode;
@@ -70,6 +72,8 @@ abstract class WindowTest {
             stage.close();
             view.close();
         });
+        Fx.run(() -> { }); // what was left for later
+        Fx.assertNothingUncaught();
     }
 
     /** A window for tools, which neither reads nor writes the settings of the user. */
@@ -98,6 +102,11 @@ abstract class WindowTest {
         Node node = view.scene().getRoot().lookup(selector);
         assertNotNull(node, selector);
         return type.cast(node);
+    }
+
+    MenuItem menuItem(String menu, String text) {
+        return find(".menu-bar", MenuBar.class).getMenus().stream().filter(each -> each.getText().equals(menu))
+                .flatMap(each -> each.getItems().stream()).filter(item -> text.equals(item.getText())).findFirst().orElseThrow();
     }
 
     NumberField field(String id) {
