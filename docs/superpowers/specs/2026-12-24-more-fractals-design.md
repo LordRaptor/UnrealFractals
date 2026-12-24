@@ -66,14 +66,18 @@ As built in step 3:
 ### Nova
 ![The map of c of a Nova fractal](mockups/nova.png)
 
-Has the roots and A of Newton, and c. Changing from Newton to Nova and back keeps roots, their colors and A. With c = 0 the
+Has the roots and A of Newton, and c. Changing from Newton to Nova and back keeps roots, their colors and A, but never replaces other work. With c = 0 the
 picture is the Newton fractal.
 
 As built in step 4:
 - A new scene has the roots of z³ − 1, A = 1 and c = −0.46 + 0.03i, inside the largest black disc of the map. The start view of the map is center −0.35 and height 2, that of the picture center 1 and
   height 5. A menu has six interesting values of c for these roots.
-- Roots, colors and A go along whenever the user changes directly between Newton and Nova; epsilon does not, because it is about the length of a step here. If the other fractal has a file, its scene counts as changed then.
-  In a scene without a file, what only went along is not worth a question, because it is still where it came from. Undoing the change of the fractal also undoes what went along.
+- Roots, colors and A go along when the user changes directly between Newton and Nova; epsilon does not, because it is about the length of a step here. They only go along if the other fractal has nothing of its own:
+  it has no file and no changes that are worth a question, or its roots, colors and A are still those that were last passed between the two. Otherwise each stays as it was left.
+- What was last passed is forgotten whenever a scene is loaded: with **New scene**, a file or a render. It belongs to the steps of undo, so that after undo a fractal never seems to have only a copy of what is its own.
+- If the other fractal has a file, its scene counts as changed by what went along. In a scene without a file, what only went along is not worth a question, because it is still where it came from. Undoing the change of the fractal also undoes what went along.
+- The map keeps its start if that root is still the same one, also if it was moved, and otherwise starts at the first root. Ids of deleted roots are not used again.
+- The rows of the list of roots are numbered. The menu **Map starts at** names a root by this number, its position and the code of its color.
 - c also has a handle in the picture, next to those of the roots. The nearest handle is grabbed; at the same place it is c, unless the root is selected in the list.
 - The start of the map is chosen under **Map starts at**, in the section of c. The hint says where the critical point is if A is not 1, or that there is none.
 - **Factor A** and **Polynomial** are folded at first, because the section of c needs the space.
@@ -197,7 +201,8 @@ As built in step 4, for whatever has roots and A:
 - `RootsContent` is the content, and `RootsModel` has the rules for changing it. `RootsControls` makes the sections; `RootHandles` and `RootMouseHandler` are the handles. `NewtonModel` and `NovaModel` only add what is theirs.
   On a map, `RootsModel.areRootsShown` is false, and `geometry` is that of the picture.
 - `PointSection` is the section of c with its small picture, for the Mandelbrot set and Nova.
-- `FractalContent.takeOver` is what goes along to another fractal, and `turned` shows the other side without giving the roots new identities.
+- `FractalContent.shared` is what can go along to another fractal, and `takeOver` puts it there. `ExplorerModel.chooseFractal` decides whether that may happen, and asks `SceneDocument` whether the other one has work of its own.
+  `turned` shows the other side without giving the roots new identities.
 - In the core, `NewtonStepKernel` has the loop, and `NovaKernel` and `NovaMapKernel` set up the start value and c.
 
 ### Files

@@ -76,7 +76,13 @@ turns black, A is so close to 0 or to the edge of the disc that the roots are no
 ## Choosing a fractal
 
 **Fractal** at the top of the sidebar changes between **Newton**, **Nova** and **Mandelbrot / Julia**. While the app is open, each keeps its view, colors, quality and
-file as you left them, and undo also brings back the other fractal. Only the roots with their colors and A go along when you change between Newton and Nova, in both directions.
+file as you left them, and undo also brings back the other fractal.
+
+Only the roots with their colors and A go along when you change between Newton and Nova, in both directions, and undo takes them back. They never replace work of
+the other fractal: they go along if it has no file and no unsaved changes that the app would ask about, or if its roots, colors and A are still those that last went
+along between the two.
+Otherwise both stay as you left them. After **New scene**, or after opening a file or a render, nothing counts as having gone along yet.
+
 A scene file contains only the fractal that is shown, and each needs a file of its own. When you close the app,
 it asks about unsaved changes of all of them. If you only looked around in a new scene, it does not ask, unless you moved c, or zoomed
 into a map or its picture at least 10 times or changed the iteration limit there.
