@@ -10,6 +10,7 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import lu.unreal.newtonfractals.app.Settings.Row;
 import lu.unreal.newtonfractals.coloring.ChoiceSetting;
+import lu.unreal.newtonfractals.coloring.ColorListSetting;
 import lu.unreal.newtonfractals.coloring.ColorModel;
 import lu.unreal.newtonfractals.coloring.ColorSetting;
 import lu.unreal.newtonfractals.coloring.FlagSetting;
@@ -56,6 +57,12 @@ final class ColoringSection {
     private GridPane createControls(ColorModel colorModel) {
         List<Row> rows = new ArrayList<>();
         for (Setting<?> setting : colorModel.settings()) {
+            if (setting instanceof ColorListSetting list) {
+                PaletteEditor editor = paletteEditor(colorModel, list);
+                rows.add(new Row(list.label(), editor.strip(), list.description()));
+                rows.add(new Row("Colors", editor.colors(), list.description()));
+                continue;
+            }
             Node control = createControl(colorModel, setting);
             if (control != null) {
                 rows.add(new Row(setting.label(), control, setting.description()));
@@ -79,7 +86,13 @@ final class ColoringSection {
                 yield button;
             }
             case PartColorsSetting parts -> null; // where the parts are edited
+            case ColorListSetting list -> throw new IllegalArgumentException("Needs two rows: " + list.id());
         };
+    }
+
+    private PaletteEditor paletteEditor(ColorModel colorModel, ColorListSetting setting) {
+        return new PaletteEditor(colorModel.id() + "-" + setting.id(), model, setting, () -> current(colorModel, setting),
+                colors -> model.setColorSetting(colorModel, setting, colors));
     }
 
     /** Also for a model of another fractal, whose controls are not shown now but still connected. */

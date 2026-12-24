@@ -285,6 +285,24 @@
     -fx-padding: 4;
 }
 
+/* Five of them fit side by side. */
+.palette-colors {
+    -fx-hgap: 4;
+    -fx-vgap: 4;
+}
+
+.palette-colors .color-button {
+    -fx-padding: 2;
+}
+
+.palette-colors .palette-button {
+    -fx-padding: 0;
+    -fx-min-width: 30;
+    -fx-pref-width: 30;
+    -fx-pref-height: 22;
+    -fx-min-height: 22;
+}
+
 .chosen-color {
     -fx-pref-width: 26;
     -fx-pref-height: 16;
