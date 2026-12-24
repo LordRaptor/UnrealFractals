@@ -58,9 +58,11 @@ def registerWindowTool = { String name, String tool, String about, List<String> 
         }
     }
 }
+// With -Ponly=nova, both only look at Nova.
+def only = providers.gradleProperty('only').map { [it] }.getOrElse([])
 registerWindowTool('windowPictures', 'WindowPicture', 'Saves pictures of the window in build/window-pictures.',
-        [layout.buildDirectory.dir('window-pictures').get().asFile.path])
-registerWindowTool('previewSpeed', 'PreviewSpeed', 'Measures update rate and latency of the preview.', [])
+        [layout.buildDirectory.dir('window-pictures').get().asFile.path] + only)
+registerWindowTool('previewSpeed', 'PreviewSpeed', 'Measures update rate and latency of the preview.', only)
 
 // The icon is drawn by the app's own code from the scenes in src/icon. Its files are part of the repository; run this after
 // changing a scene, and look at build/icon-overview.png.

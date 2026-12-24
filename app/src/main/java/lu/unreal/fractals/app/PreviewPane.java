@@ -94,8 +94,13 @@ final class PreviewPane extends Region {
         ofFractal.handles().visibleProperty().bind(model.handlesVisibleProperty());
         overlay.getChildren().set(0, ofFractal.handles());
         emptyHint.setText(ofFractal.hint());
-        setCursor(null);
+        updateCursor();
         requestLayout();
+    }
+
+    /** Asks the controls being shown, so that those of another fractal cannot change the cursor. */
+    void updateCursor() {
+        setCursor(controls.cursor());
     }
 
     /** Where the mouse is on the canvas; null if it is elsewhere. */

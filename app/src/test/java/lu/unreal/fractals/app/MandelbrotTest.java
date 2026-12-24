@@ -61,7 +61,8 @@ class MandelbrotTest extends WindowTest {
     @Test
     void showsTheWholeSetWithItsOwnLimits() throws Exception {
         Fx.run(() -> {
-            assertEquals(List.of("Newton", "Mandelbrot / Julia"), model.modules().all().stream().map(FractalModule::displayName).toList());
+            assertEquals(List.of("Newton", "Nova", "Mandelbrot / Julia"),
+                    model.modules().all().stream().map(FractalModule::displayName).toList());
             assertEquals(new Viewport(-0.6, 0, 2.7), model.viewport());
             assertEquals(new Quality(MandelbrotFractal.INSTANCE.previewIterationLimit(), 1), model.state().previewQuality());
             assertEquals(new Quality(MandelbrotFractal.INSTANCE.finalIterationLimit(), 2), model.state().finalQuality());

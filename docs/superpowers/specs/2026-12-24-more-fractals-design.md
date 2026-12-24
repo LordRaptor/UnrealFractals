@@ -66,8 +66,21 @@ As built in step 3:
 ### Nova
 ![The map of c of a Nova fractal](mockups/nova.png)
 
-Has the roots and A of Newton, and c. Changing from Newton to Nova and back keeps roots, their colors and A. With c = 0 the
+Has the roots and A of Newton, and c. Changing from Newton to Nova and back keeps roots, their colors and A, but never replaces other work. With c = 0 the
 picture is the Newton fractal.
+
+As built in step 4:
+- A new scene has the roots of z³ − 1, A = 1 and c = −0.46 + 0.03i, inside the largest black disc of the map. The start view of the map is center −0.35 and height 2, that of the picture center 1 and
+  height 5. A menu has six interesting values of c for these roots.
+- Roots, colors and A go along when the user changes directly between Newton and Nova; epsilon does not, because it is about the length of a step here. They only go along if the other fractal has nothing of its own:
+  it has no file and no changes that are worth a question, or its roots, colors and A are still those that were last passed between the two. Otherwise each stays as it was left.
+- What was last passed is forgotten whenever a scene is loaded: with **New scene**, a file or a render. It belongs to the steps of undo, so that after undo a fractal never seems to have only a copy of what is its own.
+- If the other fractal has a file, its scene counts as changed by what went along. In a scene without a file, what only went along is not worth a question, because it is still where it came from. Undoing the change of the fractal also undoes what went along.
+- The map keeps its start if that root is still the same one, also if it was moved, and otherwise starts at the first root. Ids of deleted roots are not used again.
+- The rows of the list of roots are numbered. The menu **Map starts at** names a root by this number, its position and the code of its color.
+- c also has a handle in the picture, next to those of the roots. The nearest handle is grabbed; at the same place it is c, unless the root is selected in the list.
+- The start of the map is chosen under **Map starts at**, in the section of c. The hint says where the critical point is if A is not 1, or that there is none.
+- **Factor A** and **Polynomial** are folded at first, because the section of c needs the space.
 
 ### Newton: map of a root
 ![Every point is a position of the third root](mockups/newton-map.png)
@@ -116,6 +129,9 @@ inner loop, so there is no cost inside it.
 - **Start of the Nova map:** a critical point of the step, because a cycle, if there is one that attracts, always catches one of them. With A = 1 every simple root is
   one. For other A, it is the critical point that this root moves to as A goes straight from 1 to its value. Where that fails, as for repeated roots, it is the root
   itself, with a hint. The root is chosen under **Start at**, with *Other* for a free value.
+  As built: a critical point is where S1² = A·S2, with S1 and S2 the sums of 1/(z − r) and of its square. It is followed with a predictor and corrector and steps that adapt. It fails for repeated roots, for a
+  single root with A ≠ 1, for a root at which S1 of the other roots is 0 (such as the middle one of −1, 0 and 1), and where the way leads to infinity or ends where two such points meet, for example for real A ≤ 0.
+- **A = 0:** the design says that it never settles, so it also does not for a point that starts on a root, unlike with the Newton kernel. Without a step, nothing gets anywhere.
 - **Start of the map of a root:** the average of all roots. With three roots and A = 1 this finds every attracting cycle. Otherwise it may miss some, which a hint says; the
   picture is still correct for that start value. It needs at least three roots, because the average of two is a point where Newton's method is not defined.
 
@@ -180,12 +196,21 @@ As built in step 3, a pair of a map and its pictures is one module and one conte
 - `ExplorerModel.showOtherSide` turns any such content. `SideSwitch` has a button for each `FractalModule.sideNames`.
 - `MarkedPoint` is what a pair implements to use `PointHandle`, `PointMouseHandler` and `OtherSidePicture`. These know no fractal, so Nova and the map of a root can use them.
 
+As built in step 4, for whatever has roots and A:
+
+- `RootsContent` is the content, and `RootsModel` has the rules for changing it. `RootsControls` makes the sections; `RootHandles` and `RootMouseHandler` are the handles. `NewtonModel` and `NovaModel` only add what is theirs.
+  On a map, `RootsModel.areRootsShown` is false, and `geometry` is that of the picture.
+- `PointSection` is the section of c with its small picture, for the Mandelbrot set and Nova.
+- `FractalContent.shared` is what can go along to another fractal, and `takeOver` puts it there. `ExplorerModel.chooseFractal` decides whether that may happen, and asks `SceneDocument` whether the other one has work of its own.
+  `turned` shows the other side without giving the roots new identities.
+- In the core, `NewtonStepKernel` has the loop, and `NovaKernel` and `NovaMapKernel` set up the start value and c.
+
 ### Files
 - Scenes and renders saved until now open unchanged and give the same picture.
 - New scenes also store the marked point and the viewport of the other side, next to the parameters and not among them: moving the marker on a map must neither
   recalculate the map nor make a stored render of it look changed.
 - As built: the optional field `otherSide` has the fractal, parameters, viewport and both qualities of the other side. It is left out if there is nothing special about them, so files of
-  1.2.0 are written again as they were. That is why the usual c, −0.8 + 0.156i, must never change. The format version stays the same.
+  1.2.0 are written again as they were. That is why the usual c, −0.8 + 0.156i and for Nova −0.46 + 0.03i, and the start views and limits must never change. The format version stays the same.
 - An older version of the app must refuse what it does not know instead of showing something wrong. It does so for unknown fractals but ignores unknown fields.
   Therefore every side has an id of its own.
 

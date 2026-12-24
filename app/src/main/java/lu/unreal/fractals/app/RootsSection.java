@@ -16,6 +16,7 @@ import javafx.scene.layout.VBox;
 import lu.unreal.fractals.fractal.newton.NewtonParameters;
 import lu.unreal.fractals.fractal.newton.Root;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,7 +31,7 @@ final class RootsSection extends VBox {
 
     private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
 
-    private final NewtonModel newton;
+    private final RootsModel rootsModel;
     private final ExplorerModel model;
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper();
     private final VBox rows = new VBox();
@@ -42,15 +43,14 @@ final class RootsSection extends VBox {
     /** Not part of the scene. */
     private int randomCount = 5;
 
-    RootsSection(NewtonModel newton) {
-        this.newton = newton;
-        model = newton.explorer();
+    RootsSection(RootsModel rootsModel) {
+        this.rootsModel = rootsModel;
+        model = rootsModel.explorer();
         getStyleClass().add("section");
         scroller.setId("root-list");
         scroller.setFitToWidth(true);
         scroller.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        // What the picture can do is not visible in it.
-        Label mouseHint = new Label("In the picture, drag a root to move it, or double-click to add one. F1 shows more.");
+        Label mouseHint = new Label();
         mouseHint.setId("roots-hint");
         for (Label hint : List.of(sharedHint, mouseHint)) {
             hint.getStyleClass().add("hint");
@@ -58,16 +58,18 @@ final class RootsSection extends VBox {
             hint.setMinHeight(USE_PREF_SIZE);
         }
 
-        Button add = Settings.button("add-root", "+ Add root", newton::addRootInView);
-        add.setTooltip(new Tooltip("Or double-click in the picture"));
+        Button add = Settings.button("add-root", "+ Add root", rootsModel::addRootInView);
+        Tooltip addTooltip = new Tooltip();
+        add.setTooltip(addTooltip);
         CheckBox handles = new CheckBox("Show handles");
         handles.setId("show-handles");
         handles.selectedProperty().bindBidirectional(model.handlesVisibleProperty());
         HBox buttons = new HBox(add, handles);
         buttons.getStyleClass().add("buttons");
         Button addRandom = Settings.button("add-random", "Add random roots",
-                () -> newton.addRandomRoots(randomCount, RandomGenerator.getDefault()));
-        addRandom.setTooltip(new Tooltip("At random places in the picture"));
+                () -> rootsModel.addRandomRoots(randomCount, RandomGenerator.getDefault()));
+        Tooltip randomTooltip = new Tooltip();
+        addRandom.setTooltip(randomTooltip);
         NumberField count = new NumberField("random-count", model, () -> String.valueOf(randomCount), this::setRandomCount);
         count.setTooltip(new Tooltip("How many, 1 to " + NewtonParameters.MAX_ROOTS));
         count.setPrefColumnCount(3);
@@ -75,8 +77,16 @@ final class RootsSection extends VBox {
         random.getStyleClass().add("buttons");
         getChildren().addAll(mouseHint, scroller, sharedHint, buttons, random);
 
-        model.stateProperty().subscribe(state -> showRoots(newton.roots()));
-        newton.selectedRootProperty().subscribe(selected -> showSelected(selected.intValue()));
+        model.stateProperty().subscribe(state -> {
+            showRoots(rootsModel.roots());
+            // What the picture can do is not visible in it.
+            boolean shown = rootsModel.areRootsShown();
+            mouseHint.setText(shown ? "In the picture, drag a root to move it, or double-click to add one. F1 shows more."
+                    : "The roots have no place on this map. Open the picture of c to drag them.");
+            addTooltip.setText(shown ? "Or double-click in the picture" : "In the middle of the picture of c");
+            randomTooltip.setText("At random places in the picture" + (shown ? "" : " of c"));
+        });
+        rootsModel.selectedRootProperty().subscribe(selected -> showSelected(rootsModel.selectedRoot()));
     }
 
     /** For the section: also says how many roots there are. */
@@ -98,9 +108,13 @@ final class RootsSection extends VBox {
             return;
         }
         shown = roots;
-        roots.entries().forEach(entry -> rowsById.computeIfAbsent(entry.id(), id -> new RootRow(entry)).show(entry));
+        List<RootRow> inOrder = new ArrayList<>();
+        for (RootEntry entry : roots.entries()) {
+            RootRow row = rowsById.computeIfAbsent(entry.id(), id -> new RootRow(entry));
+            inOrder.add(row);
+            row.show(entry, inOrder.size());
+        }
         rowsById.keySet().removeIf(id -> roots.find(id).isEmpty());
-        List<RootRow> inOrder = roots.entries().stream().map(entry -> rowsById.get(entry.id())).toList();
         if (!rows.getChildren().equals(inOrder)) {
             rows.getChildren().setAll(inOrder);
         }
@@ -136,6 +150,8 @@ final class RootsSection extends VBox {
 
     private final class RootRow extends HBox {
 
+        /** Its place in the list, as other parts of the sidebar name it. */
+        private final Label number = new Label();
         private final ColorButton color;
         private final NumberField re;
         private final NumberField im;
@@ -145,22 +161,23 @@ final class RootsSection extends VBox {
             this.entry = entry;
             int id = entry.id();
             getStyleClass().add("root-row");
+            number.setId("root-" + id + "-number");
+            number.getStyleClass().add("root-number");
             color = new ColorButton("root-" + id + "-color", model, "Change the color of this root",
-                    () -> this.entry.rgb(), rgb -> newton.setRootColor(id, rgb));
+                    () -> this.entry.rgb(), rgb -> rootsModel.setRootColor(id, rgb));
             re = coordinate("re", Root::re, value -> new Root(value, this.entry.position().im()));
             im = coordinate("im", Root::im, value -> new Root(this.entry.position().re(), value));
             Button delete = new Button("×");
             delete.setId("root-" + id + "-delete");
             delete.getStyleClass().add("delete-root");
             delete.setTooltip(new Tooltip("Delete this root"));
-            delete.setOnAction(event -> newton.removeRoot(id));
-            getChildren().addAll(color, re, new Label("+"), im, new Label("i"), delete);
-            show(entry);
+            delete.setOnAction(event -> rootsModel.removeRoot(id));
+            getChildren().addAll(number, color, re, new Label("+"), im, new Label("i"), delete);
             // Whatever is clicked or reached with the Tab key in this row, its root is selected.
-            addEventFilter(MouseEvent.MOUSE_PRESSED, event -> newton.selectRoot(id));
+            addEventFilter(MouseEvent.MOUSE_PRESSED, event -> rootsModel.selectRoot(id));
             focusWithinProperty().subscribe((before, focused) -> {
                 if (focused) {
-                    newton.selectRoot(id);
+                    rootsModel.selectRoot(id);
                 }
             });
         }
@@ -173,15 +190,16 @@ final class RootsSection extends VBox {
                     return false;
                 }
                 Root moved = change.apply(value.getAsDouble());
-                return newton.moveRoot(entry.id(), moved.re(), moved.im());
+                return rootsModel.moveRoot(entry.id(), moved.re(), moved.im());
             });
             field.setPrefColumnCount(4);
             HBox.setHgrow(field, Priority.ALWAYS);
             return field;
         }
 
-        void show(RootEntry newEntry) {
+        void show(RootEntry newEntry, int newNumber) {
             entry = newEntry;
+            number.setText(String.valueOf(newNumber));
             color.refresh();
             re.refresh();
             im.refresh();

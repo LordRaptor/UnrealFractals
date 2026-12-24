@@ -1,6 +1,7 @@
 package lu.unreal.fractals.app;
 
 import javafx.geometry.Dimension2D;
+import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
@@ -70,6 +71,18 @@ class RootEditingTest extends WindowTest {
         });
     }
 
+    /** Without numbers, nothing but the color would tell which row is meant elsewhere. */
+    @Test
+    void theRowsAreNumberedInTheirOrder() throws Exception {
+        Fx.run(() -> {
+            newton.removeRoot(1);
+            newton.addRoot(new Root(1, 1));
+            layout();
+            assertEquals(List.of("1", "2", "3"),
+                    List.of(text("#root-2-number"), text("#root-3-number"), text("#root-4-number")));
+        });
+    }
+
     @Test
     void theMenuAddsAndDeletesRoots() throws Exception {
         Fx.run(() -> {
@@ -104,6 +117,32 @@ class RootEditingTest extends WindowTest {
             assertEquals(4, count());
             click(300, 100, 1);
             assertEquals(RootList.NONE, newton.selectedRoot());
+        });
+    }
+
+    /** The mouse does not move, but the handles do. */
+    @Test
+    void aHandleOnlyLooksHoveredWhileItIsUnderThePointer() throws Exception {
+        Fx.run(() -> {
+            double x = x(1);
+            double y = y(1);
+            Node handle = handles().getChildren().getFirst();
+            layout();
+            double normal = handle.getBoundsInLocal().getWidth();
+            drag(pane, x, y, x + 60, y, x + 90, y);
+            assertTrue(handle.getBoundsInLocal().getWidth() > normal);
+            assertEquals(Cursor.OPEN_HAND, pane.getCursor());
+            press(pane, KeyCode.Z, true, false);
+            assertEquals(normal, handle.getBoundsInLocal().getWidth());
+            assertNull(pane.getCursor());
+            press(pane, KeyCode.Y, true, false);
+            assertTrue(handle.getBoundsInLocal().getWidth() > normal);
+            model.handlesVisibleProperty().set(false);
+            assertNull(pane.getCursor());
+            model.handlesVisibleProperty().set(true);
+            assertEquals(Cursor.OPEN_HAND, pane.getCursor());
+            model.zoomAt(0, 0, 2);
+            assertNull(pane.getCursor());
         });
     }
 

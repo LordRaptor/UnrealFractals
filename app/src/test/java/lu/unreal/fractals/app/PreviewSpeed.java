@@ -5,6 +5,7 @@ import javafx.stage.Stage;
 import lu.unreal.fractals.coloring.NumberSetting;
 import lu.unreal.fractals.engine.Viewport;
 import lu.unreal.fractals.fractal.newton.ByRootModel;
+import lu.unreal.fractals.fractal.newton.NovaMapFractal;
 import lu.unreal.fractals.fractal.newton.Root;
 import lu.unreal.fractals.scene.ImageSize;
 import lu.unreal.fractals.scene.Quality;
@@ -27,7 +28,7 @@ import java.util.stream.Stream;
 /**
  * Measures how fluid the preview is in the real window: the viewport, a root or a color setting is changed before every screen update, as
  * if it was dragged, and every new picture on the screen is counted. Run it with {@code gradlew :app:previewSpeed}; it takes about
- * two minutes. See docs/benchmarks/preview.md.
+ * two and a half minutes, or less for only Nova with {@code -Ponly=nova}. See docs/benchmarks/preview.md.
  *
  * <p>Latency is from the change until JavaFX starts drawing the picture that shows it. The graphics card and the screen
  * add their own delay, which cannot be seen from here.
@@ -58,7 +59,8 @@ final class PreviewSpeed {
     }
 
     private final ExplorerModel model;
-    private final NewtonModel newton;
+    private final boolean isNova;
+    private final RootsModel roots;
     private final Dragged dragged;
     /** Where to drag, or null for the start view. */
     private final Viewport place;
@@ -85,7 +87,8 @@ final class PreviewSpeed {
         this.dragged = dragged;
         this.place = place;
         model = new ExplorerModel(FractalModules.OF_THE_APP, content, System::nanoTime);
-        newton = new NewtonModel(model);
+        isNova = content instanceof NovaContent;
+        roots = isNova ? new NovaModel(model) : new NewtonModel(model);
     }
 
     private static NewtonContent rootsOnACircle(int degree) {
@@ -93,7 +96,21 @@ final class PreviewSpeed {
                 .mapToObj(k -> new Root(Math.cos(2 * Math.PI * k / degree), Math.sin(2 * Math.PI * k / degree))).toList());
     }
 
+    /** The marked point goes around the largest black disc of the map, close to its edge. */
+    private static void measureNova() throws Exception {
+        NovaContent map = NovaContent.START;
+        NovaContent picture = map.turned(NovaMapFractal.INSTANCE.startViewport());
+        new PreviewSpeed(map, Dragged.PICTURE, null).measure("Nova map");
+        new PreviewSpeed(map, Dragged.C_ON_THE_MAP, null).measure("Nova map");
+        new PreviewSpeed(picture, Dragged.C, null).measure("Nova");
+        new PreviewSpeed(picture, Dragged.ROOT, null).measure("Nova");
+    }
+
     public static void main(String[] args) throws Exception {
+        if (args.length > 0 && args[0].equals("nova")) {
+            measureNova();
+            System.exit(0);
+        }
         for (int degree : new int[]{3, 8}) {
             new PreviewSpeed(degree, Dragged.PICTURE).measure("Degree " + degree);
             new PreviewSpeed(degree, Dragged.ROOT).measure("Degree " + degree);
@@ -104,6 +121,7 @@ final class PreviewSpeed {
         MandelbrotContent map = MandelbrotContent.START;
         new PreviewSpeed(map, Dragged.C_ON_THE_MAP, null).measure("Mandelbrot");
         new PreviewSpeed(MandelbrotContent.of(map.otherSide().definition()), Dragged.C, null).measure("Julia");
+        measureNova();
         for (int samples : new int[]{1, 4}) {
             new PreviewSpeed(8, Dragged.COLOR_SETTING).measureRecoloring(samples);
         }
@@ -209,11 +227,9 @@ final class PreviewSpeed {
                 double angle = (System.nanoTime() - start) / 1e9 * 3;
                 switch (dragged) {
                     case PICTURE -> model.pan(4 * Math.cos(angle), 4 * Math.sin(angle));
-                    case ROOT -> newton.moveRoot(1, 1 + 0.4 * Math.cos(angle), 0.4 * Math.sin(angle));
+                    case ROOT -> roots.moveRoot(1, 1 + 0.4 * Math.cos(angle), 0.4 * Math.sin(angle));
                     case COLOR_SETTING -> model.setColorSetting(ByRootModel.INSTANCE, contrast, 2 + Math.sin(angle));
-                    // Around the disc left of the heart shape: from spirals to large areas inside.
-                    case C, C_ON_THE_MAP -> new MandelbrotModel(model).moveTo(
-                            -1 + 0.27 * Math.cos(angle / 3), 0.27 * Math.sin(angle / 3));
+                    case C, C_ON_THE_MAP -> moveC(angle / 3);
                 }
                 lastInput = System.nanoTime();
                 if (dragged == Dragged.C_ON_THE_MAP) {
@@ -223,6 +239,15 @@ final class PreviewSpeed {
                         : model.previewRequestProperty().get(), lastInput);
             }
         };
+    }
+
+    /** Around a disc of the map, from spirals to large areas inside: for the Mandelbrot set, that left of the heart shape. */
+    private void moveC(double angle) {
+        if (isNova) {
+            new NovaModel(model).moveTo(-0.44 + 0.08 * Math.cos(angle), 0.08 * Math.sin(angle));
+        } else {
+            new MandelbrotModel(model).moveTo(-1 + 0.27 * Math.cos(angle), 0.27 * Math.sin(angle));
+        }
     }
 
     private void drag(double seconds) throws Exception {
@@ -270,7 +295,7 @@ final class PreviewSpeed {
     }
 
     private OtherSidePicture smallPicture() {
-        return ((MandelbrotControls) view.controls()).otherSide();
+        return view.controls() instanceof NovaControls nova ? nova.otherSide() : ((MandelbrotControls) view.controls()).otherSide();
     }
 
     private LivePreview watched() {

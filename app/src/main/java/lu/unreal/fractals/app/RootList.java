@@ -10,8 +10,13 @@ import java.util.Optional;
 import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
 
-/** The roots with their colors. Immutable: every change gives a new list. */
-record RootList(List<RootEntry> entries) {
+/**
+ * The roots with their colors. Immutable: every change gives a new list.
+ *
+ * @param lastId the highest id that was ever used, so that no new root is taken for one that was deleted. This is not a
+ *               difference between two lists
+ */
+record RootList(List<RootEntry> entries, int lastId) {
 
     /** The id of no root. */
     static final int NONE = ColoredPart.NONE;
@@ -27,7 +32,17 @@ record RootList(List<RootEntry> entries) {
 
     static RootList of(List<Root> positions, List<Integer> colors) {
         return new RootList(IntStream.range(0, positions.size())
-                .mapToObj(i -> new RootEntry(i + 1, positions.get(i), colors.get(i))).toList());
+                .mapToObj(i -> new RootEntry(i + 1, positions.get(i), colors.get(i))).toList(), positions.size());
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof RootList list && entries.equals(list.entries);
+    }
+
+    @Override
+    public int hashCode() {
+        return entries.hashCode();
     }
 
     boolean isEmpty() {
@@ -44,21 +59,20 @@ record RootList(List<RootEntry> entries) {
 
     /** Appends a root with the first default color that is not in use. It is the last entry of the new list. */
     RootList add(Root position) {
-        int id = 1 + entries.stream().mapToInt(RootEntry::id).max().orElse(NONE);
         List<Integer> used = colors();
         int rgb = IntStream.range(0, NewtonParameters.MAX_ROOTS).map(ByRootModel::defaultColor)
                 .filter(color -> !used.contains(color)).findFirst().orElseThrow();
         List<RootEntry> longer = new ArrayList<>(entries);
-        longer.add(new RootEntry(id, position, rgb));
-        return new RootList(longer);
+        longer.add(new RootEntry(lastId + 1, position, rgb));
+        return new RootList(longer, lastId + 1);
     }
 
     RootList remove(int id) {
-        return new RootList(entries.stream().filter(entry -> entry.id() != id).toList());
+        return new RootList(entries.stream().filter(entry -> entry.id() != id).toList(), lastId);
     }
 
     RootList change(int id, UnaryOperator<RootEntry> change) {
-        return new RootList(entries.stream().map(entry -> entry.id() == id ? change.apply(entry) : entry).toList());
+        return new RootList(entries.stream().map(entry -> entry.id() == id ? change.apply(entry) : entry).toList(), lastId);
     }
 
     List<Root> positions() {

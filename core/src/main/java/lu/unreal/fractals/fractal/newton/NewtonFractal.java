@@ -73,14 +73,14 @@ public final class NewtonFractal implements Fractal<NewtonFormula> {
         return formula.roots().size();
     }
 
-    private static JsonObject complex(double re, double im) {
+    static JsonObject complex(double re, double im) {
         JsonObject json = new JsonObject();
         json.addProperty("re", re);
         json.addProperty("im", im);
         return json;
     }
 
-    private static double coordinate(JsonFields json, String name) throws FileFormatException {
+    static double coordinate(JsonFields json, String name) throws FileFormatException {
         return json.number(name, -NewtonFormula.MAX_COORDINATE, NewtonFormula.MAX_COORDINATE);
     }
 }

@@ -2,8 +2,8 @@
 
 [![Build](https://github.com/LordRaptor/UnrealFractals/actions/workflows/build.yml/badge.svg)](https://github.com/LordRaptor/UnrealFractals/actions/workflows/build.yml)
 
-An interactive fractal explorer for Newton fractals, the Mandelbrot set and Julia sets: place and drag the roots of a polynomial and
-watch the fractal change, or drag a point over the Mandelbrot set and watch its Julia set, then export it in high resolution, for example as a large print.
+An interactive fractal explorer for Newton and Nova fractals, the Mandelbrot set and Julia sets: place and drag the roots of a polynomial and
+watch the fractal change, or drag a point over a map such as the Mandelbrot set and watch the picture that belongs to it, then export it in high resolution, for example as a large print.
 
 ![The window of the app, with a Newton fractal of eight roots](docs/explorer.png)
 
@@ -28,7 +28,7 @@ signed, so Windows or an antivirus program may warn about it or block it; `./gra
 3. Zoom with the mouse wheel and drag the background to move around.
 4. Press Ctrl+S to keep the scene, or Ctrl+E to export an image.
 5. Choose **Mandelbrot / Julia** under **Fractal** at the top of the sidebar, and drag the point c along the edge of the black area.
-   The small picture shows its Julia set; double-click anywhere to open the one of that point.
+   The small picture shows its Julia set; double-click anywhere to open the one of that point. **Nova** works the same way, with your roots.
 
 ## Controls
 
@@ -39,10 +39,10 @@ signed, so Windows or an antivirus program may warn about it or block it; `./gra
 | Move a root | Drag its handle |
 | Select a root | Click its handle or its row in the sidebar |
 | Delete the selected root | Delete |
-| Change c of the Julia set | Drag its handle on the Mandelbrot set, or drag on the small one in the sidebar |
-| Open the Julia set of a point | Double-click the point on the Mandelbrot set |
-| Change between the Mandelbrot and the Julia set | Click the small picture, or the buttons under **Fractal** |
-| Zoom the small Mandelbrot set | Mouse wheel over it |
+| Change c of a Julia set or a Nova fractal | Drag its handle on the map, or drag on the small map in the sidebar |
+| Open the picture of a point | Double-click the point on the map |
+| Change between the map and the picture | Click the small picture, or the buttons under **Fractal** |
+| Zoom the small map | Mouse wheel over it |
 | Zoom at the pointer | Mouse wheel |
 | Zoom to a rectangle | Shift + drag; Escape cancels |
 | Pan | Drag an empty place |
@@ -75,10 +75,17 @@ turns black, A is so close to 0 or to the edge of the disc that the roots are no
 
 ## Choosing a fractal
 
-**Fractal** at the top of the sidebar changes between **Newton** and **Mandelbrot / Julia**. While the app is open, each keeps its view, colors, quality and
-file as you left them, and undo also brings back the other fractal. A scene file contains only the one that is shown, and each fractal needs a file of its own. When you close the app,
-it asks about unsaved changes of both. If you only looked around in a new scene, it does not ask, unless you moved c, or zoomed
-into the Mandelbrot or the Julia set at least 10 times or changed the iteration limit there.
+**Fractal** at the top of the sidebar changes between **Newton**, **Nova** and **Mandelbrot / Julia**. While the app is open, each keeps its view, colors, quality and
+file as you left them, and undo also brings back the other fractal.
+
+Only the roots with their colors and A go along when you change between Newton and Nova, in both directions, and undo takes them back. They never replace work of
+the other fractal: they go along if it has no file and no unsaved changes that the app would ask about, or if its roots, colors and A are still those that last went
+along between the two.
+Otherwise both stay as you left them. After **New scene**, or after opening a file or a render, nothing counts as having gone along yet.
+
+A scene file contains only the fractal that is shown, and each needs a file of its own. When you close the app,
+it asks about unsaved changes of all of them. If you only looked around in a new scene, it does not ask, unless you moved c, or zoomed
+into a map or its picture at least 10 times or changed the iteration limit there.
 The same goes for **New scene**, for opening a file and for opening a render. **New scene** and opening a file cannot be undone, but they only replace one fractal.
 
 The **Mandelbrot set** is a map: every point c of it stands for a **Julia set**. Both repeat z² + c; the map starts at 0 everywhere and asks which c
@@ -88,11 +95,11 @@ place c precisely. The good places are on the edge of the black area. Folding th
 
 Each side keeps its own view and quality; the colors are the same for both. A scene file contains both sides, and undo covers c and the side.
 
-Black are the points that do not
+Black are the points of the Mandelbrot and the Julia sets that do not
 escape within the iteration limit. If details look filled up after zooming in, raise **Iteration limit** under **Preview quality**, and under
 **Final render** for the image. Zooming ends at about 10^13, where the numbers are not exact enough any more.
 
-Two color models are made for it:
+Two color models are made for them:
 
 - **Palette** blends 2 to 8 colors that repeat with the number of iterations. Click the strip to choose a ready-made palette, one of which only changes
   in brightness and one of which stays distinguishable with a red-green color deficiency. Click a color to change it, **+** and **−** to add or remove one at the end, or
@@ -101,6 +108,25 @@ Two color models are made for it:
 
 Both have the same settings for the rest: **Repeat after** is the number of iterations after which the colors begin again. **Growth** makes every repetition longer than the
 one before, except with *Linear*; that keeps deep zooms from turning into noise. **Shift** moves the colors along, and **Inside** is the color of the points that do not escape.
+
+### Nova
+
+A **Nova fractal** is a Newton fractal in which a constant c is added in every step. With c = 0 it is the Newton fractal; with others, chains, spirals and black areas appear.
+As with the Mandelbrot set, there are two sides:
+
+- **Map of c** shows what becomes of every c. The black areas are where the steps never settle, and zoomed in, many of them look like small Mandelbrot sets. Drag the handle of c there:
+  next to a black area and inside of it, its picture is the most interesting.
+- **Picture of one c** has the handles of the roots and that of c, which is the one with four lines. If they are close together, you grab the nearest. If they are at the same place, it is c, unless
+  the root is selected in the list. The roots, A and random roots work as for Newton.
+
+**Interesting values** has some for the roots of a new scene. Roots cannot be placed on the map, because it shows values of c and not of z; **Add root** and **Add random roots** put them into the picture of c.
+
+Each area has the color of the root that is nearest to where it settles. With c ≠ 0 that is not the root itself, so an area can change its color at once while you drag c.
+
+**Map starts at** is for the curious: the map follows one point for every c. The critical point of a root shows black areas best, and which root you choose changes the map.
+With A = 1 it is the root itself, and with another A the sidebar says where it is. Choose *Other value* to type any point.
+
+The color models are those of Newton fractals. **By root** has no **Even out A** here, because the speed no longer depends on A alone.
 
 ## Exporting
 
@@ -123,7 +149,7 @@ Requires JDK 25. The commands work as written in PowerShell; in cmd, use `gradle
 | `./gradlew build` | Compiles everything and runs the tests |
 | `./gradlew :app:run` | Opens the explorer |
 | `./gradlew :core:jmh` | Runs the benchmarks (not part of `build`) |
-| `./gradlew :app:previewSpeed` | Measures the preview in the real window, about a minute and a half; see [the results](docs/benchmarks/preview.md) |
+| `./gradlew :app:previewSpeed` | Measures the preview in the real window, about two and a half minutes, or less for only Nova with `-Ponly=nova`; see [the results](docs/benchmarks/preview.md) |
 | `./gradlew :core:exportSpeed` | Measures calculating and exporting a large print, about a minute and 0.6 GB; see [the results](docs/benchmarks/export.md) |
 | `./gradlew :app:appImage` | Makes `Unreal Fractals.exe` with its own Java runtime, about 90 MB |
 | `./gradlew :app:appIcon` | Draws the icon again from the scenes in `app/src/icon` |
@@ -138,7 +164,8 @@ the sidebar and the format of the scene files follow from the settings that it d
 
 To add a fractal, write a `Fractal` in `core`, with its kernel, parameters and color models, and a `FractalModule` in `app`, with
 what the user edits and the controls for it. `NewtonModule` is the example with everything, and `MandelbrotModule` that of a pair of
-a map and its pictures: what implements `MarkedPoint` can use the handle, the small picture and the buttons for the sides as they are. Add the module
+a map and its pictures: what implements `MarkedPoint` can use the handle, the section with the small picture and the buttons for the sides as they are. `NovaModule` is both: a content that
+implements `RootsContent`, with a model that extends `RootsModel`, gets the list of roots, their handles and A. Add the module
 to the list in `FractalModules`, and it can be chosen in the sidebar. The controls of all fractals stay connected while another one is shown, so they
 must read their content with `ExplorerModel.stateOf`.
 

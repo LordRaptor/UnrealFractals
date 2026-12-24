@@ -13,6 +13,11 @@ interface MarkedPoint {
     /** Whether the map is the side being shown, and not the picture. */
     boolean isMapShown();
 
+    /** Whether the point has a handle in the large picture. If that is not the map, it can be dragged there, but nothing is opened. */
+    default boolean isHandleShown() {
+        return isMapShown();
+    }
+
     double re();
 
     double im();

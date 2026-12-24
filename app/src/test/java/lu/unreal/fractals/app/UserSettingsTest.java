@@ -57,6 +57,29 @@ class UserSettingsTest {
         }
     }
 
+    /** The settings of older versions do not mention these sections, which must not make them unfolded. */
+    @Test
+    void newerSectionsAreFoldedUntilTheUserUnfoldsThem() throws Exception {
+        saveEverything();
+        Path file = folder.resolve("new").resolve("settings.json");
+        String older = Files.readString(file).replaceAll(",\\s*\"unfoldedSections\": \\[[^]]*]", "");
+        assertFalse(older.contains("unfolded"));
+        Files.writeString(file, older);
+        try (UserSettings settings = load()) {
+            assertTrue(settings.isFolded("nova-factor"));
+            assertTrue(settings.isFolded("polynomial"));
+            assertFalse(settings.isFolded("factor"));
+            settings.setFolded("nova-factor", false);
+            settings.save();
+        }
+        try (UserSettings settings = load()) {
+            assertFalse(settings.isFolded("nova-factor"));
+            assertTrue(settings.isFolded("nova-polynomial"));
+            settings.setFolded("nova-factor", true);
+            assertTrue(settings.isFolded("nova-factor"));
+        }
+    }
+
     @Test
     void theFirstStartHasDefaults() {
         try (UserSettings settings = load()) {

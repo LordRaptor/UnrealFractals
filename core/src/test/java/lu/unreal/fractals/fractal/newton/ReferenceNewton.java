@@ -53,30 +53,47 @@ final class ReferenceNewton {
     }
 
     static Outcome iterate(NewtonParameters p, double re, double im) {
+        return iterate(p, null, re, im);
+    }
+
+    /** The same with c added in every step. Then it stops when a step is at most epsilon * |A|, and never if A is 0. */
+    static Outcome iterateNova(NewtonParameters p, double cRe, double cIm, double re, double im) {
+        return iterate(p, Big.of(cRe, cIm), re, im);
+    }
+
+    /** @param c null for Newton's method */
+    private static Outcome iterate(NewtonParameters p, Big c, double re, double im) {
         Big[] roots = p.roots().stream().map(r -> Big.of(r.re(), r.im())).toArray(Big[]::new);
         Big a = Big.of(p.aRe(), p.aIm());
         BigDecimal epsilonSquared = new BigDecimal(p.epsilon()).pow(2, DIGITS);
         Big z = Big.of(re, im);
         for (int n = 0; ; n++) {
             Big sum = Big.of(0, 0);
+            boolean onRoot = false;
             for (Big root : roots) {
                 Big difference = z.minus(root);
                 if (difference.isZero()) {
-                    return outcome(nearest(roots, z), n, z);
+                    onRoot = true;
+                    break;
                 }
                 sum = sum.plus(difference.reciprocal());
             }
-            if (sum.isZero()) {
+            if (onRoot && c == null) {
+                return outcome(nearest(roots, z), n, z);
+            }
+            if (!onRoot && sum.isZero()) {
                 return outcome(-2, n, z);
             }
-            Big step = sum.reciprocal();
-            if (step.absSquared().compareTo(epsilonSquared) <= 0) {
+            Big quotient = onRoot ? Big.of(0, 0) : sum.reciprocal();
+            Big step = c == null ? quotient : a.times(quotient).minus(c);
+            BigDecimal enough = c == null ? epsilonSquared : epsilonSquared.multiply(a.absSquared(), DIGITS);
+            if (step.absSquared().compareTo(enough) <= 0 && (c == null || !a.isZero())) {
                 return outcome(nearest(roots, z), n, z);
             }
             if (n == p.iterationLimit()) {
                 return outcome(-1, n, z);
             }
-            z = z.minus(a.times(step));
+            z = z.minus(c == null ? a.times(step) : step);
         }
     }
 

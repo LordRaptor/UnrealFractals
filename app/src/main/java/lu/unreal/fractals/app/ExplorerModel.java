@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
@@ -60,6 +61,15 @@ final class ExplorerModel {
         static final Limit RANGE = new Limit("That is outside the range that can be used");
     }
 
+    /**
+     * What undo goes back to.
+     *
+     * @param passed what was last passed from one fractal to another, see {@link FractalContent#shared}, or null. If this were not
+     *               undone together with the design, a fractal could seem to have only a copy of what is its own
+     */
+    private record Step(Design design, Object passed) {
+    }
+
     private final FractalModules modules;
     private final LongSupplier nanoTime;
     private final ReadOnlyObjectWrapper<SceneState> state;
@@ -73,7 +83,9 @@ final class ExplorerModel {
 
     /** How each fractal was when it was last shown, also the one shown now. Those that were never shown are missing. */
     private final Map<FractalModule, SceneState> remembered = new HashMap<>();
-    private final History<Design> history;
+    private final History<Step> history;
+    /** Whether a fractal has something that must not be replaced by what comes along from another one. */
+    private Predicate<FractalModule> ownWork = remembered::containsKey;
     private final ReadOnlyBooleanWrapper canUndo = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper canRedo = new ReadOnlyBooleanWrapper();
     /** The drag in progress, or null. */
@@ -101,7 +113,7 @@ final class ExplorerModel {
         state = new ReadOnlyObjectWrapper<>(start);
         geometry = new ReadOnlyObjectWrapper<>(
                 new CanvasGeometry(start.design().viewport(), start.aspectRatio(), 1200, 800, 1));
-        history = new History<>(start.design());
+        history = new History<>(new Step(start.design(), null));
         show(start);
     }
 
@@ -269,7 +281,13 @@ final class ExplorerModel {
 
     /** Does nothing during a drag, which would continue with what was just undone. */
     void undo() {
+        FractalModule before = module();
         if (gesture == null && history.undo()) {
+            if (!isOf(before, history.current())) {
+                // It can have taken something over from the fractal that comes back, which is also undone.
+                history.findLast(step -> isOf(before, step))
+                        .ifPresent(step -> remembered.put(before, stateOf(before).withDesign(step.design())));
+            }
             showCurrentDesign();
         }
     }
@@ -282,28 +300,41 @@ final class ExplorerModel {
 
     /** If it is of another fractal than the one shown, everything that undo does not cover is as it was left there. */
     private void showCurrentDesign() {
-        Design design = history.current();
+        Design design = history.current().design();
         show(stateOf(modules.of(design.content().definition())).withDesign(design));
+    }
+
+    private boolean isOf(FractalModule module, Step step) {
+        return modules.of(step.design().content().definition()).equals(module);
     }
 
     // Scenes
 
     /**
      * Replaces the whole scene of one fractal, and shows it. This cannot be undone, and the older steps of this fractal are
-     * forgotten, because they belong to another scene. Those of other fractals stay.
+     * forgotten, because they belong to another scene. Those of other fractals stay. Nothing in this scene was passed on by another
+     * fractal, so from now on none is taken for a copy, not even after undo.
      */
     void load(SceneState scene) {
         endGesture();
         selectedPart.set(ColoredPart.NONE);
         FractalModule module = modules.of(scene.definition());
-        history.replace(scene.design(), design -> modules.of(design.content().definition()).equals(module));
+        history.replace(new Step(scene.design(), null), step -> isOf(module, step));
+        history.updateAll(step -> new Step(step.design(), null));
         show(scene);
     }
 
     // The fractal
 
+    /** @param ownWork whether a fractal has something that must not be replaced by what comes along from another one */
+    void setOwnWork(Predicate<FractalModule> ownWork) {
+        this.ownWork = ownWork;
+    }
+
     /**
-     * Shows another fractal as it was left. This can be undone.
+     * Shows another fractal as it was left. What the one shown now shares goes along, see {@link FractalContent#shared}, but only
+     * if it replaces nothing of its own: what the other fractal has is still what was last passed between them, or it has no work
+     * at all. This can be undone.
      *
      * @param start what it begins with if it was not shown yet. Only then it takes over the size and the shape of the image
      */
@@ -311,11 +342,31 @@ final class ExplorerModel {
         if (module.equals(module())) {
             return;
         }
-        endGesture();
         SceneState next = remembered.containsKey(module) ? remembered.get(module)
                 : start.withFrameShape(state().frameShape()).withOutputSize(state().outputSize());
-        history.change(next.design(), null);
-        show(next);
+        FractalContent target = next.design().content();
+        Object passed = history.current().passed();
+        if (content().shared() != null && target.shared() != null) {
+            boolean isContinued = target.shared().equals(passed);
+            if (isContinued || !ownWork.test(module)) {
+                next = next.withDesign(next.design().withContent(target.takeOver(content(), isContinued)));
+                passed = content().shared();
+            }
+        }
+        change(next, passed);
+    }
+
+    /** Shows another fractal exactly as it was left. This can be undone. */
+    void returnTo(FractalModule module) {
+        if (!module.equals(module())) {
+            change(stateOf(module), history.current().passed());
+        }
+    }
+
+    private void change(SceneState ofOtherFractal, Object passed) {
+        endGesture();
+        history.change(new Step(ofOtherFractal.design(), passed), null);
+        show(ofOtherFractal);
     }
 
     /**
@@ -335,16 +386,11 @@ final class ExplorerModel {
      *                the module, and nothing happens while another fractal is shown
      */
     void showOtherSide(FractalContent content) {
-        FractalModule module = modules.of(content.definition());
-        if (!module.equals(module())) {
+        if (!modules.of(content.definition()).equals(module())) {
             return;
         }
         endGesture();
-        FractalContent.OtherSide next = content.otherSide();
-        List<Integer> colors = content.parts().stream().<Integer>map(ColoredPart::rgb).toList();
-        FractalContent turned = module.read(next.definition(), colors)
-                .withOtherSide(new FractalContent.OtherSide(content.definition(), viewport()));
-        changeDesign(new Design(turned, next.viewport(), coloring()));
+        changeDesign(new Design(content.turned(viewport()), content.otherSide().viewport(), coloring()));
     }
 
     /** @param id of a part of the content; selects nothing if there is no such part */
@@ -488,8 +534,8 @@ final class ExplorerModel {
     }
 
     private void changeDesign(Design design) {
-        history.change(design, gesture != null ? gesture : editor);
-        show(state().withDesign(history.current()));
+        history.change(new Step(design, history.current().passed()), gesture != null ? gesture : editor);
+        show(state().withDesign(history.current().design()));
     }
 
     private void show(SceneState next) {

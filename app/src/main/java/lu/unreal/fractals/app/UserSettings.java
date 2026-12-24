@@ -36,6 +36,12 @@ final class UserSettings implements AutoCloseable {
 
     static final int DEFAULT_DPI = 300;
 
+    /**
+     * Sections that came after the first version and are folded until the user unfolds them. The settings of older versions do not
+     * mention them, so it is the unfolded ones that are written.
+     */
+    private static final Set<String> FOLDED_AT_FIRST = Set.of("nova-factor", "nova-polynomial");
+
     private static final double MAX_WINDOW_SIDE = 100_000;
     /** The only fractal of older versions, which saved a single quality for the final render. */
     private static final String FIRST_FRACTAL = "newton";
@@ -57,6 +63,8 @@ final class UserSettings implements AutoCloseable {
     private Dimension2D window;
     private boolean maximized;
     private Set<String> foldedSections = Set.of("viewport", "preview-quality", "polynomial", "final-render");
+    /** Of those {@link #FOLDED_AT_FIRST}. */
+    private Set<String> unfoldedSections = Set.of();
 
     private UserSettings(Path file, Path renderFolder) {
         this.file = file;
@@ -97,7 +105,8 @@ final class UserSettings implements AutoCloseable {
                 () -> window = new Dimension2D(json.object("window").number("width", 1, MAX_WINDOW_SIDE),
                         json.object("window").number("height", 1, MAX_WINDOW_SIDE)),
                 () -> maximized = json.object("window").flag("maximized"),
-                () -> foldedSections = Set.copyOf(json.strings("foldedSections")));
+                () -> foldedSections = Set.copyOf(json.strings("foldedSections")),
+                () -> unfoldedSections = Set.copyOf(json.strings("unfoldedSections")));
         readers.forEach(UserSettings::read);
     }
 
@@ -145,6 +154,9 @@ final class UserSettings implements AutoCloseable {
         JsonArray folded = new JsonArray();
         new TreeSet<>(foldedSections).forEach(folded::add);
         json.add("foldedSections", folded);
+        JsonArray unfolded = new JsonArray();
+        new TreeSet<>(unfoldedSections).forEach(unfolded::add);
+        json.add("unfoldedSections", unfolded);
         return GSON.toJson(json) + "\n";
     }
 
@@ -242,18 +254,31 @@ final class UserSettings implements AutoCloseable {
         maximized = isMaximized;
     }
 
-    /** Ids of the sections in the sidebar that only show their title. */
+    /** Ids of the sections in the sidebar that only show their title, without those {@link #FOLDED_AT_FIRST}. */
     Set<String> foldedSections() {
         return foldedSections;
     }
 
+    /** Whether a section in the sidebar only shows its title. */
+    boolean isFolded(String section) {
+        return FOLDED_AT_FIRST.contains(section) ? !unfoldedSections.contains(section) : foldedSections.contains(section);
+    }
+
     void setFolded(String section, boolean folded) {
-        Set<String> changed = new TreeSet<>(foldedSections);
-        if (folded) {
+        if (FOLDED_AT_FIRST.contains(section)) {
+            unfoldedSections = changed(unfoldedSections, section, !folded);
+        } else {
+            foldedSections = changed(foldedSections, section, folded);
+        }
+    }
+
+    private static Set<String> changed(Set<String> sections, String section, boolean contained) {
+        Set<String> changed = new TreeSet<>(sections);
+        if (contained) {
             changed.add(section);
         } else {
             changed.remove(section);
         }
-        foldedSections = Set.copyOf(changed);
+        return Set.copyOf(changed);
     }
 }

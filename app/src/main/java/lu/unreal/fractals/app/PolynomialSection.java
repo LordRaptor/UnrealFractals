@@ -8,12 +8,12 @@ import lu.unreal.fractals.math.ComplexPolynomial;
 /** The expanded polynomial, as text that can be selected and copied. Long ones can be scrolled. */
 final class PolynomialSection {
 
-    private final NewtonModel newton;
+    private final RootsModel rootsModel;
     private final TextArea text = new TextArea();
     private RootList shown;
 
-    PolynomialSection(NewtonModel newton) {
-        this.newton = newton;
+    PolynomialSection(RootsModel rootsModel) {
+        this.rootsModel = rootsModel;
         text.setId("polynomial");
         text.setEditable(false);
         text.setWrapText(true);
@@ -28,7 +28,7 @@ final class PolynomialSection {
                 after.addPreLayoutPulseListener(update);
             }
         });
-        newton.explorer().stateProperty().subscribe(state -> Platform.requestNextPulse());
+        rootsModel.explorer().stateProperty().subscribe(state -> Platform.requestNextPulse());
     }
 
     TextArea node() {
@@ -36,7 +36,7 @@ final class PolynomialSection {
     }
 
     private void update() {
-        RootList roots = newton.roots();
+        RootList roots = rootsModel.roots();
         if (roots.equals(shown)) {
             return;
         }

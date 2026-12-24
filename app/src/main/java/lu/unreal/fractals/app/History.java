@@ -4,7 +4,9 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 
 /**
  * Undo and redo for an immutable state.
@@ -66,12 +68,27 @@ final class History<S> {
         current = next;
     }
 
+    /** Changes every state that can be reached, which is not a step. */
+    void updateAll(UnaryOperator<S> change) {
+        for (Deque<S> states : List.of(undo, redo)) {
+            List<S> updated = states.stream().map(change).toList();
+            states.clear();
+            states.addAll(updated);
+        }
+        current = change.apply(current);
+    }
+
     /** The next change is a new step, whatever its group. */
     void finishStep() {
         if (group != null && current.equals(undo.peek())) {
             undo.pop(); // everything ended up as it was before
         }
         group = null;
+    }
+
+    /** The newest state before the current one of which this is true, if there is any. */
+    Optional<S> findLast(Predicate<S> wanted) {
+        return undo.stream().filter(wanted).findFirst();
     }
 
     boolean canUndo() {
