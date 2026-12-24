@@ -1,4 +1,4 @@
-# Fractal Explorer: project design
+# Unreal Fractals: project design
 
 Status: approved 2026-12-23. Items marked **(call)** are Claude's proposals, not decisions the user made.
 
@@ -43,7 +43,7 @@ Two Gradle subprojects **(call)**, so the build itself enforces the boundary:
 - `core`: engine, storage, PNG export, fractals. No JavaFX.
 - `app`: JavaFX application. Depends on `core`.
 
-Base package stays `lu.unreal.newtonfractals` **(call)**, with `engine`, `storage`, `export` and `fractal.newton` below it.
+Base package stays `lu.unreal.fractals` **(call)**, with `engine`, `storage`, `export` and `fractal.newton` below it.
 
 | Item | Now | Target |
 |---|---|---|
@@ -369,7 +369,7 @@ A render is a directory:
 - The size can be chosen from common resolutions, in the dialog and in the sidebar. The first is that of the screen in real
   pixels. The box always shows what the size is now, or "Custom". The height of the view is kept, with one scale for both
   directions, so another shape shows more or less at the sides.
-- Every render gets a folder of its own below a chosen one, which is `Newton Fractals` in the pictures of the user at first. Its
+- Every render gets a folder of its own below a chosen one, which is `Unreal Fractals` in the pictures of the user at first. Its
   name is suggested from the name of the scene and the date. If the render to be made already exists there, or was the last one
   made or opened, its folder is suggested instead, and the button says "Continue rendering" or "Write image".
 - The app is stricter than `core`: it only starts a render in a new or empty folder. Names that Windows reserves are refused.
@@ -379,8 +379,10 @@ A render is a directory:
 - "Open render" lists the renders of a folder with their state. One can be continued, exported in other colors, or loaded as
   a scene.
 - Closing the app during a job asks, stops it and waits until the current tiles are given up. A paused job does not ask.
-- Folders, window size, folded sections and export settings are kept in `Fractal Explorer/settings.json` in the folder for
-  application data of the user (`%APPDATA%`, or `fractal-explorer` in `$XDG_CONFIG_HOME` or `~/.config`). Whatever cannot be read there has its default.
+- Folders, window size, folded sections and export settings are kept in `Unreal Fractals/settings.json` in the folder for
+  application data of the user (`%APPDATA%`, or `unreal-fractals` in `$XDG_CONFIG_HOME` or `~/.config`). Whatever cannot be read there has its default.
+- Until version 1.2 the app was called "Fractal Explorer". Its folders for settings and renders stay in use where they exist,
+  and scenes and renders still have that name inside, so that every version can tell what they are.
 
 ### Choosing colors
 A popup of our own replaces the `ColorPicker` of JavaFX, whose window for custom colors has no hue circle. It has a palette,
@@ -388,7 +390,7 @@ a hue ring around a square of shades, and fields for the hex, RGB and HSB values
 apart by eye. Changes take effect at once; a drag is one step for undo.
 
 ### Windows app
-`gradlew :app:appImage` makes a folder with `Fractal Explorer.exe` and its own Java runtime, using `jpackage`. There is no
+`gradlew :app:appImage` makes a folder with `Unreal Fractals.exe` and its own Java runtime, using `jpackage`. There is no
 installer, and the file is not signed. The icon is drawn by the kernel and coloring of the app from two scenes in
 `app/src/icon`: one for large sizes, and one with fewer details for 16 to 32 pixels.
 

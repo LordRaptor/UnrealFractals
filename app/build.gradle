@@ -13,8 +13,8 @@ dependencies {
 }
 
 application {
-    mainModule = 'lu.unreal.newtonfractals.app'
-    mainClass = 'lu.unreal.newtonfractals.app.ExplorerApp'
+    mainModule = 'lu.unreal.fractals.app'
+    mainClass = 'lu.unreal.fractals.app.ExplorerApp'
     applicationDefaultJvmArgs = ['--enable-native-access=javafx.graphics']
 }
 
@@ -48,7 +48,7 @@ def registerWindowTool = { String name, String tool, String about, List<String> 
         group = 'verification'
         description = about
         classpath = sourceSets.test.runtimeClasspath
-        mainClass = "lu.unreal.newtonfractals.app.$tool"
+        mainClass = "lu.unreal.fractals.app.$tool"
         args = arguments
         jvmArgs '--enable-native-access=ALL-UNNAMED'
         javaLauncher = javaToolchains.launcherFor(java.toolchain)
@@ -68,13 +68,13 @@ tasks.register('appIcon', JavaExec) {
     group = 'build'
     description = 'Draws the icon of the app again from the scenes in src/icon.'
     classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'lu.unreal.newtonfractals.app.AppIcon'
-    args file('src/icon'), file('src/main/resources/lu/unreal/newtonfractals/app/icon'), file('src/icon/icon.ico'),
+    mainClass = 'lu.unreal.fractals.app.AppIcon'
+    args file('src/icon'), file('src/main/resources/lu/unreal/fractals/app/icon'), file('src/icon/icon.ico'),
             layout.buildDirectory.file('icon-overview.png').get().asFile
     javaLauncher = javaToolchains.launcherFor(java.toolchain)
 }
 
-// A folder with "Fractal Explorer.exe" and its own small Java runtime, for people without Java. Works on any system that
+// A folder with "Unreal Fractals.exe" and its own small Java runtime, for people without Java. Works on any system that
 // has jpackage, but only makes an app for that system.
 tasks.register('appImage', Exec) {
     group = 'distribution'
@@ -96,7 +96,7 @@ tasks.register('appImage', Exec) {
             throw new GradleException("Could not delete $destination. Close the app if it is running from there.")
         }
         executable = java.get().metadata.installationPath.file('bin/jpackage').asFile
-        args '--type', 'app-image', '--name', 'Fractal Explorer', '--app-version', appVersion,
+        args '--type', 'app-image', '--name', 'Unreal Fractals', '--app-version', appVersion,
                 '--module-path', modules.asPath,
                 '--module', "${application.mainModule.get()}/${application.mainClass.get()}",
                 '--java-options', '--enable-native-access=javafx.graphics',
@@ -113,9 +113,9 @@ tasks.register('appZip', Zip) {
     description = 'Packs the Windows app into a zip file in build/release.'
     from tasks.named('appImage')
     from(rootProject.files('LICENSE', 'THIRD-PARTY.md')) {
-        into 'Fractal Explorer'
+        into 'Unreal Fractals'
         rename 'LICENSE', 'LICENSE.txt'
     }
-    archiveFileName = "fractal-explorer-$version-windows.zip"
+    archiveFileName = "unreal-fractals-$version-windows.zip"
     destinationDirectory = layout.buildDirectory.dir('release')
 }
