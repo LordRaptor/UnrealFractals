@@ -183,12 +183,11 @@ class CriticalPointTest {
         for (int k = 0; k < NewtonParameters.MAX_ROOTS; k++) {
             roots.add(new Root(random.nextDouble(-2, 2), random.nextDouble(-2, 2)));
         }
-        long start = System.nanoTime();
-        for (int i = 0; i < 64; i++) {
-            of(roots, i, -1, 0.3);
+        for (int i = 0; i < roots.size(); i++) {
+            CriticalPoint.Path path = new CriticalPoint.Path(roots, i);
+            path.follow(-1 - 1, 0.3);
+            assertTrue(path.evaluations() <= 1000, "root " + i + ": " + path.evaluations());
         }
-        double each = (System.nanoTime() - start) / 64e6;
-        assertTrue(each < 20, each + " ms");
     }
 
     @Test

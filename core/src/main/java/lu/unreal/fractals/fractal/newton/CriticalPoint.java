@@ -49,7 +49,7 @@ public record CriticalPoint(double re, double im, boolean isFound) {
      * from the root itself, with u as the distance to it and T1 and T2 as the sums over the others, that is
      * {@code g = (1 + u * T1)^2 - A * (1 + u^2 * T2) = 0}, which has no pole there.
      */
-    private static final class Path {
+    static final class Path {
 
         /** From each of the other roots to this one. */
         private final double[] fromRe;
@@ -66,6 +66,7 @@ public record CriticalPoint(double re, double im, boolean isFound) {
         /** How much u changes with A. */
         private double slopeRe;
         private double slopeIm;
+        private int evaluations;
 
         Path(List<Root> roots, int index) {
             Root root = roots.get(index);
@@ -102,6 +103,11 @@ public record CriticalPoint(double re, double im, boolean isFound) {
             return done == 1;
         }
 
+        /** How often all roots were added up until now, which is what takes the time. */
+        int evaluations() {
+            return evaluations;
+        }
+
         /** Estimates u from its slope, and corrects it. */
         private boolean moveTo(double part, double step, double wayRe, double wayIm) {
             evaluate(1 + (part - step) * wayRe, (part - step) * wayIm);
@@ -127,6 +133,7 @@ public record CriticalPoint(double re, double im, boolean isFound) {
         }
 
         private void evaluate(double aRe, double aIm) {
+            evaluations++;
             double t1Re = 0;
             double t1Im = 0;
             double t2Re = 0;
