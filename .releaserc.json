@@ -1,0 +1,16 @@
+{
+  "branches": ["master"],
+  "plugins": [
+    "@semantic-release/commit-analyzer",
+    "@semantic-release/release-notes-generator",
+    ["@semantic-release/exec", {
+      "prepareCmd": "pwsh -NoProfile -File scripts/build-release.ps1 -Version ${nextRelease.version}"
+    }],
+    ["@semantic-release/github", {
+      "assets": [{ "path": "app/build/release/*.zip" }],
+      "successComment": false,
+      "failComment": false,
+      "releasedLabels": false
+    }]
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "release-tools",
+  "description": "What the release job of the build workflow runs. The app itself does not use Node.",
+  "private": true,
+  "engines": {
+    "node": ">=26.13"
+  },
+  "devDependencies": {
+    "@semantic-release/exec": "8.0.1",
+    "semantic-release": "26.0.3"
+  }
+}

@@ -2,7 +2,8 @@ subprojects {
     apply plugin: 'java'
 
     group = 'lu.unreal'
-    version = '1.0-SNAPSHOT'
+    // Releases get their number from semantic-release, which passes it as -PappVersion.
+    version = providers.gradleProperty('appVersion').getOrElse('1.0-SNAPSHOT')
 
     repositories {
         mavenCentral()

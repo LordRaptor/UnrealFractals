@@ -82,7 +82,9 @@ tasks.register('appImage', Exec) {
     def modules = files(tasks.named('jar'), configurations.runtimeClasspath)
     def destination = layout.buildDirectory.dir('app-image').get().asFile
     def icon = file('src/icon/icon.ico')
+    def appVersion = version.toString() - '-SNAPSHOT'
     inputs.files(modules, icon)
+    inputs.property('appVersion', appVersion)
     outputs.dir(destination)
     def java = javaToolchains.launcherFor(java.toolchain)
     doFirst {
@@ -94,7 +96,7 @@ tasks.register('appImage', Exec) {
             throw new GradleException("Could not delete $destination. Close the app if it is running from there.")
         }
         executable = java.get().metadata.installationPath.file('bin/jpackage').asFile
-        args '--type', 'app-image', '--name', 'Fractal Explorer', '--app-version', '1.0',
+        args '--type', 'app-image', '--name', 'Fractal Explorer', '--app-version', appVersion,
                 '--module-path', modules.asPath,
                 '--module', "${application.mainModule.get()}/${application.mainClass.get()}",
                 '--java-options', '--enable-native-access=javafx.graphics',
@@ -103,4 +105,13 @@ tasks.register('appImage', Exec) {
             args '--icon', icon
         }
     }
+}
+
+// The app image as one file, for a release on GitHub.
+tasks.register('appZip', Zip) {
+    group = 'distribution'
+    description = 'Packs the Windows app into a zip file in build/release.'
+    from tasks.named('appImage')
+    archiveFileName = "fractal-explorer-$version-windows.zip"
+    destinationDirectory = layout.buildDirectory.dir('release')
 }
