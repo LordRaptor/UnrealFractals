@@ -100,6 +100,17 @@ class EvenedIterationsTest {
         assertTrue(look(roots(3), 0.5, 0, RAW.with(ByRootModel.SHADE_BY, both)).mean < plain - 0.1);
     }
 
+    /** Next to 0, the distance does not darken anything, so that only the iterations are left. */
+    @Test
+    void bothCountsTheIterationsOfEachRootLikeShadingByIterations() {
+        List<Root> roots = List.of(new Root(1, 0), new Root(-1, 0), new Root(-1, 0), new Root(0, 1));
+        FractalDefinition<NewtonFormula> definition = Samples.definition(roots, 1, 0);
+        TileData data = Samples.calculate(definition.parameters().withIterationLimit(500), SIZE);
+        Arrays.fill(data.floats(NewtonKernel.MAX_ABS), 0);
+        assertArrayEquals(shades(definition, data, EVEN),
+                shades(definition, data, EVEN.with(ByRootModel.SHADE_BY, ByRootModel.BY_BOTH)));
+    }
+
     @Test
     void simpleRootsWithAOfOneLookAsBefore() {
         for (Option shadeBy : ByRootModel.SHADE_BY.options()) {
