@@ -3,6 +3,7 @@ package lu.unreal.newtonfractals.fractal;
 import com.google.gson.JsonObject;
 import lu.unreal.newtonfractals.coloring.ColorModel;
 import lu.unreal.newtonfractals.engine.TileKernel;
+import lu.unreal.newtonfractals.engine.Viewport;
 import lu.unreal.newtonfractals.json.FileFormatException;
 import lu.unreal.newtonfractals.json.JsonFields;
 
@@ -32,6 +33,11 @@ public interface Fractal<P> {
 
     /** All ways to color this fractal, at least one. The first is the default. Always the same objects. */
     List<ColorModel> colorModels();
+
+    /** What a new scene shows, and to where the view is reset. */
+    default Viewport startViewport() {
+        return Viewport.DEFAULT;
+    }
 
     /** How many parts of the fractal, such as roots, can have a color of their own. */
     default int coloredParts(P parameters) {

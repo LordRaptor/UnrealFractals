@@ -155,30 +155,30 @@ class ExportWindowTest extends WindowTest {
         Fx.run(() -> {
             assertTrue(text("#roots-hint").contains("double-click"));
             doubleClick(200, 150);
-            assertEquals(4, model.roots().entries().size());
+            assertEquals(4, newton.roots().entries().size());
             drag(pane, 200, 150, 230, 180, 260, 160);
-            assertEquals(model.geometry().re(260), model.roots().positions().getLast().re(), 0.001);
+            assertEquals(model.geometry().re(260), newton.roots().positions().getLast().re(), 0.001);
             scroll(400, 300, 0, 40);
             assertTrue(model.viewport().height() < 4);
             chooseColor("#root-4-color", "#123456");
-            assertEquals(0x123456, model.roots().colors().getLast());
+            assertEquals(0x123456, newton.roots().colors().getLast());
         });
         waitForFinalPicture();
         SceneState made = model.state();
         export();
         Fx.run(() -> {
             press(pane, KeyCode.DELETE); // the new root is still selected
-            assertEquals(3, model.roots().entries().size());
+            assertEquals(3, newton.roots().entries().size());
             press(pane, KeyCode.Z, true, false);
-            assertEquals(made.formula(), model.state().formula());
+            assertEquals(made.definition(), model.state().definition());
         });
         dialogs.answer = Dialogs.UnsavedChanges.DISCARD;
         Fx.run(() -> press(pane, KeyCode.N, true, false));
-        assertEquals(3, model.roots().entries().size());
+        assertEquals(3, newton.roots().entries().size());
         openRenders(1);
         Fx.run(() -> button(OPEN_RENDER, "render-load-scene").fire());
-        assertEquals(made.formula(), model.state().formula());
-        assertEquals(made.coloringWithRoots(), model.state().coloringWithRoots());
+        assertEquals(made.definition(), model.state().definition());
+        assertEquals(made.coloringWithParts(), model.state().coloringWithParts());
         assertEquals(made.design().viewport(), model.viewport());
     }
 
@@ -256,7 +256,7 @@ class ExportWindowTest extends WindowTest {
             button(EXPORT, "export-use-shape").fire();
             assertEquals(model.state().outputSize().height() == 1080, resolution().getValue() != Resolution.CUSTOM);
             choose(1920, 1200);
-            model.load(SceneState.startingWith(SceneState.START_ROOTS).withOutputSize(new ImageSize(2560, 1600)));
+            model.load(SceneState.startingWith(NewtonContent.START).withOutputSize(new ImageSize(2560, 1600)));
             assertEquals(new ImageSize(2560, 1600), resolution().getValue().size());
         });
     }
@@ -437,22 +437,22 @@ class ExportWindowTest extends WindowTest {
     @Test
     void aLoadedSceneContinuesItsRenderUntilItIsChanged() throws Exception {
         Fx.run(() -> {
-            model.moveRoot(1, 1.5, 0.25);
+            newton.moveRoot(1, 1.5, 0.25);
             model.setViewport(new Viewport(0.5, 0.25, 2));
         });
         StoredRender.create(renderFolder.resolve("mine"), model.state().renderSettings(OptionalInt.empty()),
-                model.state().coloringWithRoots());
+                model.state().coloringWithParts());
         SceneState rendered = model.state();
-        Fx.run(() -> model.moveRoot(2, 3, 3));
+        Fx.run(() -> newton.moveRoot(2, 3, 3));
 
         openRenders(1);
         Fx.run(() -> button(OPEN_RENDER, "render-load-scene").fire());
         assertEquals(List.of("unsaved Untitled"), dialogs.calls);
-        assertEquals(3, model.roots().positions().get(1).re(), "the answer was to stay");
+        assertEquals(3, newton.roots().positions().get(1).re(), "the answer was to stay");
         dialogs.answer = Dialogs.UnsavedChanges.DISCARD;
         openRenders(1);
         Fx.run(() -> button(OPEN_RENDER, "render-load-scene").fire());
-        assertEquals(rendered.formula(), model.state().formula());
+        assertEquals(rendered.definition(), model.state().definition());
         assertEquals(rendered.design().viewport(), model.viewport());
         assertEquals(new ImageSize(90, 60), model.state().outputSize());
         assertEquals(1.5, model.geometry().aspectRatio().value(), "the frame of its image");
@@ -461,7 +461,7 @@ class ExportWindowTest extends WindowTest {
         Fx.run(() -> {
             assertEquals("mine", find(EXPORT, "export-folder-name", TextField.class).getText());
             assertEquals("Continue rendering", button(EXPORT, "export-start").getText());
-            model.moveRoot(1, 1.6, 0.25);
+            newton.moveRoot(1, 1.6, 0.25);
         });
         Fx.waitFor("a new folder is suggested",
                 () -> button(EXPORT, "export-start").getText().equals("Start rendering"));

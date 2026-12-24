@@ -30,7 +30,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 @Timeout(value = 120, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 abstract class WindowTest {
 
-    final ExplorerModel model = new ExplorerModel();
+    final ExplorerModel model;
+    /** Only for a scene with a Newton fractal. */
+    final NewtonModel newton;
     final FakeDialogs dialogs = new FakeDialogs();
     final FakeFileViewer files = new FakeFileViewer();
     @TempDir
@@ -39,6 +41,15 @@ abstract class WindowTest {
     ExplorerView view;
     PreviewPane pane;
     Stage stage;
+
+    WindowTest() {
+        this(new ExplorerModel());
+    }
+
+    WindowTest(ExplorerModel model) {
+        this.model = model;
+        newton = new NewtonModel(model);
+    }
 
     @BeforeEach
     void open() throws Exception {
@@ -68,6 +79,10 @@ abstract class WindowTest {
 
     static ExplorerView createView(ExplorerModel model, Path folder) {
         return new ExplorerView(model, UserSettings.temporary(folder), null, new FakeFileViewer());
+    }
+
+    RootHandles handles() {
+        return ((NewtonControls) view.controls()).handles();
     }
 
     void waitForFinalPicture() throws Exception {

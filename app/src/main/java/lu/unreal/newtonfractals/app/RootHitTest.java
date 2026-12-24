@@ -3,14 +3,14 @@ package lu.unreal.newtonfractals.app;
 import java.util.List;
 
 /** Finds the root handle under the pointer. */
-final class HandleHitTest {
+final class RootHitTest {
 
     /** Size of a handle in JavaFX units, so independent of zoom and display scaling. */
     static final double VISIBLE_RADIUS = 9;
     /** How far from the center a handle can still be grabbed. */
     static final double GRAB_RADIUS = 15;
 
-    private HandleHitTest() {
+    private RootHitTest() {
     }
 
     /**

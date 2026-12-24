@@ -52,6 +52,7 @@ final class PreviewSpeed {
     }
 
     private final ExplorerModel model;
+    private final NewtonModel newton;
     private final Dragged dragged;
     private ExplorerView view;
     private Stage stage;
@@ -68,8 +69,10 @@ final class PreviewSpeed {
 
     private PreviewSpeed(int degree, Dragged dragged) {
         this.dragged = dragged;
-        model = new ExplorerModel(IntStream.range(0, degree)
+        NewtonContent roots = NewtonContent.of(IntStream.range(0, degree)
                 .mapToObj(k -> new Root(Math.cos(2 * Math.PI * k / degree), Math.sin(2 * Math.PI * k / degree))).toList());
+        model = new ExplorerModel(FractalModules.OF_THE_APP, roots, System::nanoTime);
+        newton = new NewtonModel(model);
     }
 
     public static void main(String[] args) throws Exception {
@@ -128,7 +131,7 @@ final class PreviewSpeed {
                 speed.model.setOutputSize(new ImageSize(20_000, 14_000)); // takes longer than the measurement
                 speed.open();
                 speed.view.exports().start(new ExportModel.Request(new RenderFolders.Choice(folder, dragged.name(), "", null),
-                        speed.model.state().renderSettings(OptionalInt.empty()), speed.model.state().coloringWithRoots()));
+                        speed.model.state().renderSettings(OptionalInt.empty()), speed.model.state().coloringWithParts()));
             });
             speed.drag(WARM_UP_SECONDS);
             int before = speed.tilesDone();
@@ -182,7 +185,7 @@ final class PreviewSpeed {
                 double angle = (System.nanoTime() - start) / 1e9 * 3;
                 switch (dragged) {
                     case PICTURE -> model.pan(4 * Math.cos(angle), 4 * Math.sin(angle));
-                    case ROOT -> model.moveRoot(1, 1 + 0.4 * Math.cos(angle), 0.4 * Math.sin(angle));
+                    case ROOT -> newton.moveRoot(1, 1 + 0.4 * Math.cos(angle), 0.4 * Math.sin(angle));
                     case COLOR_SETTING -> model.setColorSetting(ByRootModel.INSTANCE, contrast, 2 + Math.sin(angle));
                 }
                 lastInput = System.nanoTime();

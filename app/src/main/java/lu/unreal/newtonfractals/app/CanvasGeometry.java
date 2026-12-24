@@ -3,7 +3,6 @@ package lu.unreal.newtonfractals.app;
 import javafx.geometry.Rectangle2D;
 import lu.unreal.newtonfractals.engine.SampleGrid;
 import lu.unreal.newtonfractals.engine.Viewport;
-import lu.unreal.newtonfractals.fractal.newton.Root;
 
 /**
  * Where the viewport is on the screen, and how positions on the screen and in the complex plane belong together.
@@ -53,9 +52,13 @@ record CanvasGeometry(Viewport viewport, AspectRatio aspectRatio, double width, 
         return viewport.centerIm() - (y - height / 2) * unitsPerPoint();
     }
 
-    /** The point at this place on the canvas, rounded to what can be told apart there. */
-    Root point(double x, double y) {
-        return new Root(Numbers.round(re(x), unitsPerPixel()), Numbers.round(im(y), unitsPerPixel()));
+    /** Like {@link #re}, but rounded to what can be told apart there. */
+    double roundedRe(double x) {
+        return Numbers.round(re(x), unitsPerPixel());
+    }
+
+    double roundedIm(double y) {
+        return Numbers.round(im(y), unitsPerPixel());
     }
 
     // Differences first in these two: far into a zoom, all positions are nearly the same number.

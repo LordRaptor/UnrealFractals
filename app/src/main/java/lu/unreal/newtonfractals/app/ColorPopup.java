@@ -79,7 +79,7 @@ final class ColorPopup extends Popup {
                 event.consume();
             }
         });
-        // The main window gets every key that is left over, where Delete would remove a root.
+        // The main window gets every key that is left over, where Delete would remove what is selected.
         content.addEventHandler(KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() != KeyCode.ESCAPE && !event.isShortcutDown()) {
                 event.consume();

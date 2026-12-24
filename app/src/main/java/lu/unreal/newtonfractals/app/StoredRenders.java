@@ -9,8 +9,7 @@ import javafx.collections.ObservableList;
 import lu.unreal.newtonfractals.coloring.ColorModel;
 import lu.unreal.newtonfractals.coloring.Coloring;
 import lu.unreal.newtonfractals.engine.Cancellation;
-import lu.unreal.newtonfractals.fractal.Fractal;
-import lu.unreal.newtonfractals.fractal.newton.NewtonFormula;
+import lu.unreal.newtonfractals.fractal.FractalDefinition;
 import lu.unreal.newtonfractals.storage.RenderSettings;
 import lu.unreal.newtonfractals.storage.StorageException;
 import lu.unreal.newtonfractals.storage.StoredRender;
@@ -55,16 +54,17 @@ final class StoredRenders {
     }
 
     private final Background background;
-    private final List<? extends Fractal<?>> known;
+    private final FractalModules modules;
     private final ObservableList<Entry> entries = FXCollections.observableArrayList();
     private final ReadOnlyObjectWrapper<Path> folder = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyStringWrapper message = new ReadOnlyStringWrapper("");
     /** Identifies the newest search, so that the results of older ones are ignored. */
     private volatile Object search;
 
-    StoredRenders(Background background, List<? extends Fractal<?>> known) {
+    /** @param modules only renders of these can be used */
+    StoredRenders(Background background, FractalModules modules) {
         this.background = background;
-        this.known = known;
+        this.modules = modules;
     }
 
     ObservableList<Entry> entries() {
@@ -138,7 +138,7 @@ final class StoredRenders {
     }
 
     private Entry load(Path folder, Cancellation cancel) throws IOException {
-        StoredRender render = StoredRender.open(folder, known, cancel);
+        StoredRender render = StoredRender.open(folder, modules.fractals(), cancel);
         Coloring coloring;
         String problem = "";
         try {
@@ -181,18 +181,18 @@ final class StoredRenders {
         return choices;
     }
 
-    /** The colors of the roots only fit if there are as many of them. Null if the render is of another kind of fractal. */
+    /** The colors of the parts only fit if there are as many of them. Null if the render is of another kind of fractal. */
     private static Coloring colorsOf(SceneState explorer, Entry entry) {
-        Coloring colors = explorer.coloringWithRoots();
+        Coloring colors = explorer.coloringWithParts();
         if (!colors.models().equals(entry.coloring().models())) {
             return null;
         }
-        boolean fits = explorer.design().roots().entries().size() == entry.render().settings().definition().coloredParts();
+        boolean fits = explorer.design().content().parts().size() == entry.render().settings().definition().coloredParts();
         return fits ? colors : colors.withPartColors(entry.coloring().partColors());
     }
 
     /** What a render shows and how far it is, in several lines. */
-    static String describe(Entry entry) {
+    String describe(Entry entry) {
         if (entry.render() == null) {
             return entry.problem();
         }
@@ -204,12 +204,8 @@ final class StoredRenders {
         lines.add(ExportText.size(settings.size()) + " pixels"
                 + (settings.dpi().isPresent() ? ", " + ExportText.print(settings.size(), settings.dpi().getAsInt()) : ""));
         lines.add(ExportText.quality(settings.quality()));
-        if (settings.definition().parameters() instanceof NewtonFormula formula) {
-            int count = formula.roots().size();
-            lines.add((count == 1 ? "1 root" : count + " roots") + ", A = "
-                    + Numbers.exact(formula.aRe()) + (formula.aIm() == 0 ? "" : (formula.aIm() < 0 ? " - " : " + ")
-                    + Numbers.exact(Math.abs(formula.aIm())) + "i"));
-        }
+        FractalDefinition<?> definition = settings.definition();
+        lines.add(modules.of(definition).read(definition, List.of()).summary());
         lines.add("Center " + Numbers.complex(settings.viewport().centerRe(), settings.viewport().centerIm(),
                 settings.viewport().height() / 1000) + ", height " + Numbers.exact(settings.viewport().height()));
         lines.add(entry.images().isEmpty() ? "No image yet" : "Images: " + String.join(", ", entry.images()));

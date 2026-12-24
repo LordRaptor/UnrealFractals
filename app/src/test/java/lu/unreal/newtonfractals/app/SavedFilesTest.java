@@ -70,12 +70,12 @@ class SavedFilesTest {
             Files.copy(saved("render/" + name), target);
         }
         StoredRenders renders =
-                new StoredRenders(new Background(Runnable::run, Runnable::run), List.of(NewtonFractal.INSTANCE));
+                new StoredRenders(new Background(Runnable::run, Runnable::run), FractalModules.OF_THE_APP);
         renders.search(folder);
         StoredRenders.Entry entry = renders.entries().getFirst();
         assertEquals("Complete", entry.state());
         assertEquals("", entry.problem());
-        assertTrue(StoredRenders.describe(entry).contains("4 roots, A = 0.9 - 0.2i"), StoredRenders.describe(entry));
+        assertTrue(renders.describe(entry).contains("4 roots, A = 0.9 - 0.2i"), renders.describe(entry));
 
         StoredRender stored = entry.render();
         assertNull(ImageExport.start(stored, entry.coloring(), "again.png", false, progress -> { }).completion().join()
@@ -84,7 +84,7 @@ class SavedFilesTest {
 
         assertTrue(document.openRender(stored.settings(), entry.coloring()));
         assertTrue(model.state().renderSettings(stored.settings().dpi()).calculatesSameAs(stored.settings()));
-        Coloring colors = model.state().coloringWithRoots();
+        Coloring colors = model.state().coloringWithParts();
         assertEquals(entry.coloring(), colors);
     }
 

@@ -24,7 +24,7 @@ class RootListTest {
         assertEquals(colors.get(2), changed.colors().get(1));
         assertEquals(3, changed.find(3).orElseThrow().position().re());
         assertEquals(colors.get(1), changed.colors().get(2), "the first free color");
-        assertEquals(List.of(1, 3, 4), changed.ids());
+        assertEquals(List.of(1, 3, 4), changed.entries().stream().map(RootEntry::id).toList());
     }
 
     @Test
@@ -53,7 +53,7 @@ class RootListTest {
             new CanvasGeometry(Viewport.DEFAULT, AspectRatio.MATCH_WINDOW, 800, 400, 1.5);
 
     private int hit(RootList roots, int selected, double x, double y) {
-        return HandleHitTest.find(roots.entries(), selected, geometry, x, y);
+        return RootHitTest.find(roots.entries(), selected, geometry, x, y);
     }
 
     @Test

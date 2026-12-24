@@ -3,7 +3,6 @@ package lu.unreal.newtonfractals.app;
 import javafx.css.PseudoClass;
 import javafx.scene.Group;
 import javafx.scene.layout.Pane;
-import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 
 import java.util.HashMap;
@@ -50,15 +49,6 @@ final class RootHandles extends Pane {
         }
     }
 
-    static Color toColor(int rgb) {
-        return Color.rgb(rgb >> 16 & 0xFF, rgb >> 8 & 0xFF, rgb & 0xFF);
-    }
-
-    static int toRgb(Color color) {
-        return (int) Math.round(color.getRed() * 255) << 16 | (int) Math.round(color.getGreen() * 255) << 8
-                | (int) Math.round(color.getBlue() * 255);
-    }
-
     /** A disc in the color of the root. The white ring with a dark edge is visible on any background. */
     private static final class Handle extends Group {
 
@@ -96,14 +86,14 @@ final class RootHandles extends Pane {
         void show(RootEntry entry, CanvasGeometry geometry) {
             double x = geometry.x(entry.position().re());
             double y = geometry.y(entry.position().im());
-            double margin = 2 * HandleHitTest.GRAB_RADIUS;
+            double margin = 2 * RootHitTest.GRAB_RADIUS;
             boolean near = x > -margin && y > -margin && x < geometry.width() + margin && y < geometry.height() + margin;
             setVisible(near); // positions far outside could be too large for the graphics card
             if (near) {
                 setLayoutX(x);
                 setLayoutY(y);
             }
-            disc.setFill(toColor(entry.rgb()));
+            disc.setFill(ColorCodes.toColor(entry.rgb()));
         }
 
         private static Circle circle(String styleClass) {

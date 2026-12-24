@@ -8,7 +8,7 @@ import lu.unreal.newtonfractals.fractal.newton.Root;
  * @param id  identifies the entry while its position and color change, greater than 0
  * @param rgb color as 0xRRGGBB
  */
-record RootEntry(int id, Root position, int rgb) {
+record RootEntry(int id, Root position, int rgb) implements ColoredPart {
 
     RootEntry withPosition(Root newPosition) {
         return new RootEntry(id, newPosition, rgb);

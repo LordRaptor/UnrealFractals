@@ -11,7 +11,7 @@ import javafx.scene.input.ScrollEvent;
 /**
  * Turns the mouse and keyboard into zooming and panning.
  *
- * <p>Only sees the mouse events that {@link RootMouseHandler} has not consumed.
+ * <p>Only sees the mouse events that the {@link FractalControls} have not consumed.
  */
 final class NavigationHandler {
 

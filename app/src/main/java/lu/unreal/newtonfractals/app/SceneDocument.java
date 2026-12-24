@@ -3,7 +3,6 @@ package lu.unreal.newtonfractals.app;
 import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import lu.unreal.newtonfractals.coloring.Coloring;
-import lu.unreal.newtonfractals.fractal.newton.NewtonFractal;
 import lu.unreal.newtonfractals.json.FileFormatException;
 import lu.unreal.newtonfractals.scene.SceneCodec;
 import lu.unreal.newtonfractals.storage.RenderSettings;
@@ -12,7 +11,6 @@ import java.io.IOException;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Optional;
 
 /** The scene as a file: new, open, save, and the question about unsaved changes. */
@@ -21,7 +19,7 @@ final class SceneDocument {
     static final String APP_NAME = "Fractal Explorer";
     private static final String UNTITLED = "Untitled";
 
-    private final SceneCodec codec = new SceneCodec(List.of(NewtonFractal.INSTANCE));
+    private final SceneCodec codec;
     private final ExplorerModel model;
     private final Dialogs dialogs;
     private final UserSettings settings;
@@ -35,6 +33,7 @@ final class SceneDocument {
         this.model = model;
         this.dialogs = dialogs;
         this.settings = settings;
+        codec = new SceneCodec(model.modules().fractals());
         saved = model.state();
         model.stateProperty().subscribe(state -> updateTitle());
     }
@@ -48,9 +47,11 @@ final class SceneDocument {
         return !model.state().equals(saved);
     }
 
+    /** Starts again with the same kind of fractal. */
     void newScene() {
         if (mayLeave()) {
-            replace(SceneState.startingWith(SceneState.START_ROOTS).withOutputSize(settings.outputSize())
+            FractalContent start = model.modules().of(model.state().definition()).start();
+            replace(SceneState.startingWith(start).withOutputSize(settings.outputSize())
                     .withFinalQuality(settings.finalQuality()), null);
         }
     }
@@ -65,7 +66,7 @@ final class SceneDocument {
         }
         SceneState scene;
         try {
-            scene = SceneState.of(codec.open(chosen.get()));
+            scene = SceneState.of(model.modules(), codec.open(chosen.get()));
         } catch (IOException | FileFormatException e) {
             dialogs().showError("The scene could not be opened", chosen.get().getFileName() + "\n\n" + describe(e));
             return;
@@ -83,7 +84,7 @@ final class SceneDocument {
             return false;
         }
         try {
-            replace(SceneState.of(render, coloring, model.state().previewQuality()), null);
+            replace(SceneState.of(model.modules(), render, coloring, model.state().previewQuality()), null);
             return true;
         } catch (FileFormatException e) {
             dialogs().showError("The scene could not be loaded", describe(e));

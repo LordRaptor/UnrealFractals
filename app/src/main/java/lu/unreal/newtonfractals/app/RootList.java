@@ -6,17 +6,15 @@ import lu.unreal.newtonfractals.fractal.newton.Root;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 /** The roots with their colors. Immutable: every change gives a new list. */
 record RootList(List<RootEntry> entries) {
 
     /** The id of no root. */
-    static final int NONE = 0;
+    static final int NONE = ColoredPart.NONE;
 
     RootList {
         entries = List.copyOf(entries);
@@ -69,15 +67,6 @@ record RootList(List<RootEntry> entries) {
 
     List<Integer> colors() {
         return entries.stream().map(RootEntry::rgb).toList();
-    }
-
-    /** Identities in the order of the roots. */
-    List<Integer> ids() {
-        return entries.stream().map(RootEntry::id).toList();
-    }
-
-    Map<Integer, Integer> colorsById() {
-        return entries.stream().collect(Collectors.toMap(RootEntry::id, RootEntry::rgb));
     }
 
     /** How many roots are at this place. */

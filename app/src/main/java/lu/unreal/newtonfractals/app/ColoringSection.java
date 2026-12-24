@@ -81,7 +81,7 @@ final class ColoringSection {
                 model.stateProperty().subscribe(state -> button.refresh());
                 yield button;
             }
-            case PartColorsSetting parts -> null; // in the list of roots
+            case PartColorsSetting parts -> null; // where the parts are edited
         };
     }
 

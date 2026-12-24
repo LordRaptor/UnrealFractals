@@ -40,6 +40,7 @@ class ExportFormTest {
     @TempDir
     Path base;
     private final ExplorerModel model = new ExplorerModel();
+    private final NewtonModel newton = new NewtonModel(model);
     private final ManualUi ui = new ManualUi();
     private final ExportModel exports =
             new ExportModel(new Background(Runnable::run, ui), List.of(NewtonFractal.INSTANCE));
@@ -180,7 +181,7 @@ class ExportFormTest {
         assertEquals(Action.CONTINUE, form.summary().action());
         assertTrue(form.summary().folderNote().contains("0 of 1 tile finished"), form.summary().folderNote());
 
-        model.moveRoot(1, 1.1, 0);
+        newton.moveRoot(1, 1.1, 0);
         assertEquals("newton-" + TODAY + "-2", form.folderName());
         assertEquals(Action.START, form.summary().action());
         form.setFolderName("newton-" + TODAY);
@@ -209,7 +210,7 @@ class ExportFormTest {
         model.setOutputSize(new ImageSize(60_000, 60_000));
         assertNull(form.summary().action());
         assertTrue(form.summary().refusal().contains("zoomed in too far"), form.summary().refusal());
-        model.load(SceneState.startingWith(List.of()));
+        model.load(SceneState.startingWith(NewtonContent.of(List.of())));
         assertTrue(form.summary().refusal().contains("no roots"));
         assertFalse(form.start());
     }
@@ -284,7 +285,7 @@ class ExportFormTest {
         assertTrue(slow.summary().spaceIsShort());
 
         model.setOutputSize(new ImageSize(30, 20));
-        model.load(SceneState.startingWith(List.of()));
+        model.load(SceneState.startingWith(NewtonContent.of(List.of())));
         assertFalse(slow.summary().checking(), "there is no question any more");
     }
 
@@ -292,7 +293,7 @@ class ExportFormTest {
     void theRenderIsASnapshotAndTheChoicesAreRemembered() throws Exception {
         form.setUnit(Unit.CENTIMETERS);
         assertTrue(form.start());
-        model.moveRoot(1, 5, 5);
+        newton.moveRoot(1, 5, 5);
         model.setOutputSize(new ImageSize(99, 99));
         assertNull(form.summary().action(), "one at a time");
         assertTrue(form.summary().refusal().contains("Another render is running"));

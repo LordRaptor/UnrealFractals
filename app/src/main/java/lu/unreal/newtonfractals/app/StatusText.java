@@ -1,7 +1,6 @@
 package lu.unreal.newtonfractals.app;
 
 import lu.unreal.newtonfractals.engine.Viewport;
-import lu.unreal.newtonfractals.fractal.newton.NewtonParameters;
 
 /** The wording of the status bar. */
 final class StatusText {
@@ -9,8 +8,9 @@ final class StatusText {
     private StatusText() {
     }
 
-    static String zoom(Viewport viewport) {
-        return "Zoom " + Numbers.zoom(Viewport.DEFAULT.height() / viewport.height());
+    /** @param start what a zoom of 1 stands for */
+    static String zoom(Viewport viewport, Viewport start) {
+        return "Zoom " + Numbers.zoom(start.height() / viewport.height());
     }
 
     /** @param frame the picture being shown, or null */
@@ -30,18 +30,12 @@ final class StatusText {
         return perSide + " x " + perSide;
     }
 
-
     /** The most important thing to tell the user, or an empty text. */
     static String message(Throwable failure, ExplorerModel.Limit limit) {
         if (failure != null) {
             String detail = failure.getMessage() == null ? "" : ": " + failure.getMessage();
             return "Calculation failed: " + failure.getClass().getSimpleName() + detail;
         }
-        return switch (limit) {
-            case NONE -> "";
-            case PRECISION -> "Zoom limit reached: neighbouring pixels are too close for the precision of the numbers";
-            case RANGE -> "That is outside the range that can be used";
-            case ROOTS -> "There can be at most " + NewtonParameters.MAX_ROOTS + " roots";
-        };
+        return limit.message();
     }
 }

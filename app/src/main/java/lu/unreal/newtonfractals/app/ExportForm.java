@@ -65,8 +65,6 @@ final class ExportForm {
     private record Answer(Question question, Found found, DiskEstimate estimate, String diskProblem) {
     }
 
-    private static final String DEFAULT_STEM = "newton";
-
     private final ExplorerModel model;
     private final ExportModel exports;
     private final UserSettings settings;
@@ -271,7 +269,7 @@ final class ExportForm {
 
     private String stem() {
         String name = sceneName.get().replaceFirst("(?i)\\.json$", "").strip();
-        return (FileNames.isPortable(name) ? name : DEFAULT_STEM) + "-" + today.get();
+        return (FileNames.isPortable(name) ? name : model.state().definition().fractal().id()) + "-" + today.get();
     }
 
     // Questions and answers
@@ -286,7 +284,7 @@ final class ExportForm {
         SceneState scene = model.state();
         settings.setFinalRender(scene.outputSize(), scene.finalQuality());
         settings.save();
-        return exports.start(new ExportModel.Request(question.choice(), question.settings(), scene.coloringWithRoots()));
+        return exports.start(new ExportModel.Request(question.choice(), question.settings(), scene.coloringWithParts()));
     }
 
     private RenderFolders.Choice choice() {
@@ -303,11 +301,9 @@ final class ExportForm {
         if (!open) {
             return;
         }
-        String refusal = "";
+        String refusal = model.content().whyEmpty();
         Question question = null;
-        if (model.roots().isEmpty()) {
-            refusal = "There are no roots, so the image would be empty.";
-        } else {
+        if (refusal.isEmpty()) {
             try {
                 question = new Question(choice(), renderSettings());
             } catch (IllegalArgumentException e) {

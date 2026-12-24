@@ -198,7 +198,7 @@ class ColoringSectionTest extends WindowTest {
         PreviewFrame values = view.preview().calculatedFrame();
         Fx.run(() -> {
             model.handlesVisibleProperty().set(false);
-            model.setRootColor(1, 0xFFFFFF);
+            newton.setRootColor(1, 0xFFFFFF);
         });
         shownPixels();
         assertSame(values, view.preview().calculatedFrame());

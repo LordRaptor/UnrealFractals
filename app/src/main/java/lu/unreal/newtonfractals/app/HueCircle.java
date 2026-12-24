@@ -82,7 +82,7 @@ final class HueCircle extends Region {
         place(hueMarker, MIDDLE + radius * Math.cos(angle), MIDDLE - radius * Math.sin(angle));
         place(shadeMarker, MIDDLE + (color.saturation() - 0.5) * SQUARE, MIDDLE + (0.5 - color.brightness()) * SQUARE);
         hueMarker.setFill(Color.hsb(color.hue(), 1, 1));
-        shadeMarker.setFill(RootHandles.toColor(color.rgb()));
+        shadeMarker.setFill(ColorCodes.toColor(color.rgb()));
     }
 
     /** Also call this when the circle disappears. */

@@ -30,9 +30,9 @@ class ExplorerAppTest extends WindowTest {
             CanvasGeometry geometry = model.geometry();
             assertEquals(pane.getWidth(), geometry.width());
             WritableImage shown = pane.snapshot(null, null);
-            Color right = colorAt(shown, geometry, SceneState.START_ROOTS.get(0));
-            Color above = colorAt(shown, geometry, SceneState.START_ROOTS.get(1));
-            Color below = colorAt(shown, geometry, SceneState.START_ROOTS.get(2));
+            Color right = colorAt(shown, geometry, NewtonContent.START_ROOTS.get(0));
+            Color above = colorAt(shown, geometry, NewtonContent.START_ROOTS.get(1));
+            Color below = colorAt(shown, geometry, NewtonContent.START_ROOTS.get(2));
             assertEquals(210, right.getHue(), 25);  // blue, see ByRootModel
             assertEquals(343, above.getHue(), 25);  // red
             assertEquals(120, below.getHue(), 25);  // green
