@@ -21,6 +21,8 @@ final class RootMouseHandler implements EventHandler<MouseEvent> {
     private final ExplorerModel model;
     /** The root being dragged, or {@link RootList#NONE}. */
     private int dragged = RootList.NONE;
+    /** Whether the button was pressed here and not on something else, or before the picture with the roots was shown. */
+    private boolean isPressed;
     /** From the pointer to the center of the handle, so that a handle does not jump when it is grabbed at its edge. */
     private double offsetX;
     private double offsetY;
@@ -85,6 +87,7 @@ final class RootMouseHandler implements EventHandler<MouseEvent> {
         if (event.getButton() != MouseButton.PRIMARY || event.isShiftDown() || !rootsModel.areRootsShown()) {
             return;
         }
+        isPressed = true;
         int hit = find(event.getX(), event.getY());
         if (hit == RootList.NONE && event.getClickCount() != 2) {
             return;
@@ -120,12 +123,14 @@ final class RootMouseHandler implements EventHandler<MouseEvent> {
         if (event.getButton() != MouseButton.PRIMARY) {
             return;
         }
+        boolean wasPressed = isPressed;
+        isPressed = false;
         if (dragged != RootList.NONE) {
             event.consume();
             dragged = RootList.NONE;
             model.endGesture();
             showHovered(find(event.getX(), event.getY()));
-        } else if (event.isStillSincePress() && !event.isShiftDown()) {
+        } else if (wasPressed && event.isStillSincePress() && !event.isShiftDown()) {
             rootsModel.selectRoot(RootList.NONE); // a click on empty space
         }
     }

@@ -158,6 +158,19 @@ class NovaWindowTest extends WindowTest {
         waitForFinalPicture();
     }
 
+    /** There are no roots on the map that a click could miss, so it says nothing about the one selected in the list. */
+    @Test
+    void aDoubleClickOnTheMapKeepsTheSelectedRoot() throws Exception {
+        Fx.run(() -> {
+            nova.selectRoot(2);
+            doubleClick(model.geometry().x(-0.7), model.geometry().y(0.25));
+            assertFalse(nova.isMapShown());
+            assertEquals(2, nova.selectedRoot());
+            click(120, 90, 1);
+            assertEquals(RootList.NONE, nova.selectedRoot(), "a click on empty space of the picture");
+        });
+    }
+
     // The picture with c and the roots
 
     @Test
