@@ -1,0 +1,98 @@
+{
+  "format": "fractal-explorer-scene",
+  "version": 1,
+  "fractal": "newton",
+  "parameters": {
+    "roots": [
+      {
+        "re": 1.0,
+        "im": 0.0
+      },
+      {
+        "re": -0.5,
+        "im": 0.8660254037844386
+      },
+      {
+        "re": -0.5,
+        "im": -0.8660254037844386
+      }
+    ],
+    "a": {
+      "re": 1.3,
+      "im": 0.0
+    },
+    "epsilon": 1.0E-6
+  },
+  "viewport": {
+    "centerRe": 0.0,
+    "centerIm": 0.0,
+    "height": 4.0
+  },
+  "frame": "window",
+  "previewQuality": {
+    "iterationLimit": 100,
+    "supersampling": 1,
+    "useFinalQuality": false
+  },
+  "finalQuality": {
+    "iterationLimit": 500,
+    "supersampling": 2
+  },
+  "outputSize": {
+    "width": 1920,
+    "height": 1080
+  },
+  "coloring": {
+    "model": "grayscale",
+    "settings": {
+      "waveSpeed": 1.0,
+      "inverted": false,
+      "unconverged": "#000000",
+      "undefined": "#000000"
+    },
+    "otherSettings": {
+      "by-root": {
+        "rootColors": [
+          "#e07020",
+          "#ff5284",
+          "#52ff52"
+        ],
+        "shadeBy": "iterations",
+        "evenOut": true,
+        "strength": 0.85,
+        "contrast": 1.4,
+        "halfIterations": 30.0,
+        "halfDistance": 10.0,
+        "unconverged": "#000000",
+        "undefined": "#000000"
+      },
+      "classic-periodic": {
+        "rootColors": [
+          "#e07020",
+          "#ff5284",
+          "#52ff52"
+        ],
+        "colorsFrom": "angle",
+        "hueShift": 0.0,
+        "saturationPeriod": 64.0,
+        "maxIterations": 100.0,
+        "waveSpeed": 1.0,
+        "unconverged": "#000000",
+        "undefined": "#000000"
+      },
+      "classic-smooth": {
+        "rootColors": [
+          "#e07020",
+          "#ff5284",
+          "#52ff52"
+        ],
+        "colorsFrom": "angle",
+        "hueShift": 0.0,
+        "saturationPeriod": 500.0,
+        "brightness": 1.0,
+        "unconverged": "#000000",
+        "undefined": "#000000"
+      }
+    }
+  }
+}
