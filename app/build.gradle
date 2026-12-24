@@ -61,3 +61,27 @@ def registerWindowTool = { String name, String tool, String about, List<String> 
 registerWindowTool('windowPictures', 'WindowPicture', 'Saves pictures of the window in build/window-pictures.',
         [layout.buildDirectory.dir('window-pictures').get().asFile.path])
 registerWindowTool('previewSpeed', 'PreviewSpeed', 'Measures update rate and latency of the preview.', [])
+
+// A folder with "Fractal Explorer.exe" and its own small Java runtime, for people without Java. Works on any system that
+// has jpackage, but only makes an app for that system.
+tasks.register('appImage', Exec) {
+    group = 'distribution'
+    description = 'Builds the app with its own Java runtime in build/app-image.'
+    def modules = files(tasks.named('jar'), configurations.runtimeClasspath)
+    def destination = layout.buildDirectory.dir('app-image').get().asFile
+    inputs.files(modules)
+    outputs.dir(destination)
+    def java = javaToolchains.launcherFor(java.toolchain)
+    doFirst {
+        // jpackage refuses to replace an existing app.
+        if (destination.exists() && !destination.deleteDir()) {
+            throw new GradleException("Could not delete $destination. Close the app if it is running from there.")
+        }
+        executable = java.get().metadata.installationPath.file('bin/jpackage').asFile
+        args '--type', 'app-image', '--name', 'Fractal Explorer', '--app-version', '1.0',
+                '--module-path', modules.asPath,
+                '--module', "${application.mainModule.get()}/${application.mainClass.get()}",
+                '--java-options', '--enable-native-access=javafx.graphics',
+                '--dest', destination
+    }
+}

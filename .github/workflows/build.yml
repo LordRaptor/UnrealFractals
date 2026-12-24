@@ -21,6 +21,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew build :app:installDist
       - run: ./scripts/smoke-test-app.ps1
+      - run: ./gradlew :app:appImage
+      - run: ./scripts/smoke-test-app.ps1 -Image
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fractal-explorer-windows
+          path: app/build/app-image/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
