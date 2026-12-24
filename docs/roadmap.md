@@ -87,6 +87,11 @@ See the [design](superpowers/specs/2026-12-24-more-fractals-design.md), which al
 14. Nova, both sides
 15. Map of a root
 
+## Next, to be designed first
+
+16. Arranging roots: evenly on a circle and in other patterns, as a one-time action; roots in polar coordinates; a coordinate
+    grid that is only visible while a root is dragged
+
 ## Later, not planned
 - Path of a point: its steps as connected dots
 - Burning Ship and higher powers of z
