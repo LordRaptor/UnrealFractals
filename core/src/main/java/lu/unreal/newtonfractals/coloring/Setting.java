@@ -9,7 +9,8 @@ import lu.unreal.newtonfractals.json.JsonFields;
  *
  * @param <T> type of the value: immutable, with a useful {@code equals}
  */
-public sealed interface Setting<T> permits NumberSetting, ChoiceSetting, FlagSetting, ColorSetting, PartColorsSetting {
+public sealed interface Setting<T> permits NumberSetting, ChoiceSetting, FlagSetting, ColorSetting, ColorListSetting,
+        PartColorsSetting {
 
     /** Identifies the setting within its model, also in files. Never changes. */
     String id();

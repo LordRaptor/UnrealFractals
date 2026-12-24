@@ -18,13 +18,18 @@ record SceneState(Design design, FrameShape frameShape, Quality previewQuality, 
                   Quality finalQuality, ImageSize outputSize) {
 
     static final ImageSize DEFAULT_OUTPUT_SIZE = new ImageSize(1920, 1080);
-    static final Quality DEFAULT_FINAL_QUALITY = new Quality(500, 2);
+    private static final int DEFAULT_FINAL_SUPERSAMPLING = 2;
 
     /** Shows the content from the start, with the default settings for everything else. */
     static SceneState startingWith(FractalContent content) {
         Fractal<?> fractal = content.definition().fractal();
         return new SceneState(new Design(content, fractal.startViewport(), Coloring.defaults(fractal.colorModels())),
-                FrameShape.MATCH_WINDOW, new Quality(100, 1), false, DEFAULT_FINAL_QUALITY, DEFAULT_OUTPUT_SIZE);
+                FrameShape.MATCH_WINDOW, new Quality(fractal.previewIterationLimit(), 1), false, defaultFinalQuality(fractal),
+                DEFAULT_OUTPUT_SIZE);
+    }
+
+    static Quality defaultFinalQuality(Fractal<?> fractal) {
+        return new Quality(fractal.finalIterationLimit(), DEFAULT_FINAL_SUPERSAMPLING);
     }
 
     /** The scene that a stored render shows, with the frame of its image. */

@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Reads the fields of a JSON object that may be damaged or written by hand. Every problem becomes a
@@ -50,6 +51,11 @@ public final class JsonFields {
 
     public boolean has(String name) {
         return object.has(name);
+    }
+
+    /** The names of all fields. */
+    public Set<String> names() {
+        return Set.copyOf(object.keySet());
     }
 
     public JsonFields object(String name) throws FileFormatException {

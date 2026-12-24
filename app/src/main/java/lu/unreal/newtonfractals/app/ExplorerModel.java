@@ -11,6 +11,7 @@ import javafx.beans.property.SimpleBooleanProperty;
 import lu.unreal.newtonfractals.coloring.ColorModel;
 import lu.unreal.newtonfractals.coloring.Coloring;
 import lu.unreal.newtonfractals.coloring.Setting;
+import lu.unreal.newtonfractals.coloring.SettingValues;
 import lu.unreal.newtonfractals.engine.PreviewRequest;
 import lu.unreal.newtonfractals.engine.TileKernel;
 import lu.unreal.newtonfractals.engine.Viewport;
@@ -21,9 +22,12 @@ import lu.unreal.newtonfractals.scene.ImageSize;
 import lu.unreal.newtonfractals.scene.Quality;
 
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
+import java.util.stream.Stream;
 
 /**
  * Everything the user can change, and the rules for changing it. The views show these properties and call these methods;
@@ -67,7 +71,9 @@ final class ExplorerModel {
     private final BooleanProperty handlesVisible = new SimpleBooleanProperty(true);
     private boolean exportFrameShown;
 
-    private History<Design> history;
+    /** How each fractal was when it was last shown, also the one shown now. Those that were never shown are missing. */
+    private final Map<FractalModule, SceneState> remembered = new HashMap<>();
+    private final History<Design> history;
     private final ReadOnlyBooleanWrapper canUndo = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper canRedo = new ReadOnlyBooleanWrapper();
     /** The drag in progress, or null. */
@@ -113,6 +119,25 @@ final class ExplorerModel {
         return state.get();
     }
 
+    /** The kind of fractal being shown. */
+    FractalModule module() {
+        return modules.of(state().definition());
+    }
+
+    /**
+     * The scene of any fractal: as it is now, or as it was when another one was chosen. Controls of a fractal read this,
+     * because they stay connected to this model while another fractal is shown.
+     */
+    SceneState stateOf(FractalModule module) {
+        SceneState last = remembered.get(module);
+        return last != null ? last : SceneState.startingWith(module.start());
+    }
+
+    /** The fractals that were shown until now, in the order of the chooser. */
+    List<FractalModule> shownModules() {
+        return modules.all().stream().filter(remembered::containsKey).toList();
+    }
+
     /** The fractal with its parameters. Only its module knows more about it. */
     FractalContent content() {
         return state().design().content();
@@ -152,6 +177,13 @@ final class ExplorerModel {
 
     SceneColoring sceneColoring() {
         return sceneColoring.get();
+    }
+
+    /** The settings of any color model: those of this fractal, or of another one that has this model. */
+    SettingValues colorSettings(ColorModel colorModel) {
+        return Stream.concat(Stream.of(state()), remembered.values().stream()).map(scene -> scene.design().coloring())
+                .filter(coloring -> coloring.models().contains(colorModel)).findFirst()
+                .map(coloring -> coloring.values(colorModel)).orElseGet(() -> SettingValues.defaults(colorModel));
     }
 
     /** The color model and the settings of all models. */
@@ -238,31 +270,62 @@ final class ExplorerModel {
     /** Does nothing during a drag, which would continue with what was just undone. */
     void undo() {
         if (gesture == null && history.undo()) {
-            show(state().withDesign(history.current()));
+            showCurrentDesign();
         }
     }
 
     void redo() {
         if (gesture == null && history.redo()) {
-            show(state().withDesign(history.current()));
+            showCurrentDesign();
         }
+    }
+
+    /** If it is of another fractal than the one shown, everything that undo does not cover is as it was left there. */
+    private void showCurrentDesign() {
+        Design design = history.current();
+        show(stateOf(modules.of(design.content().definition())).withDesign(design));
     }
 
     // Scenes
 
-    /** Replaces the whole scene. This cannot be undone. */
+    /**
+     * Replaces the whole scene of one fractal, and shows it. This cannot be undone, and the older steps of this fractal are
+     * forgotten, because they belong to another scene. Those of other fractals stay.
+     */
     void load(SceneState scene) {
         endGesture();
         selectedPart.set(ColoredPart.NONE);
-        history = new History<>(scene.design());
+        FractalModule module = modules.of(scene.definition());
+        history.replace(scene.design(), design -> modules.of(design.content().definition()).equals(module));
         show(scene);
     }
 
     // The fractal
 
-    /** For the module of the fractal, whose rules it has to follow. */
+    /**
+     * Shows another fractal as it was left. This can be undone.
+     *
+     * @param start what it begins with if it was not shown yet. Only then it takes over the size and the shape of the image
+     */
+    void chooseFractal(FractalModule module, SceneState start) {
+        if (module.equals(module())) {
+            return;
+        }
+        endGesture();
+        SceneState next = remembered.containsKey(module) ? remembered.get(module)
+                : start.withFrameShape(state().frameShape()).withOutputSize(state().outputSize());
+        history.change(next.design(), null);
+        show(next);
+    }
+
+    /**
+     * For the module of the fractal, whose rules it has to follow. Does nothing while another fractal is shown, so that no
+     * control that is not visible any more can bring this one back.
+     */
     void changeContent(FractalContent content) {
-        changeDesign(state().design().withContent(content));
+        if (modules.of(content.definition()).equals(module())) {
+            changeDesign(state().design().withContent(content));
+        }
     }
 
     /** @param id of a part of the content; selects nothing if there is no such part */
@@ -277,9 +340,9 @@ final class ExplorerModel {
         changeDesign(state().design().withColoring(coloring().withModel(colorModel)));
     }
 
-    /** @return whether the value is allowed */
+    /** @return whether the value is allowed, and the color model is one of the fractal being shown */
     <T> boolean setColorSetting(ColorModel colorModel, Setting<T> setting, T value) {
-        if (!setting.allows(value)) {
+        if (!setting.allows(value) || !coloring().models().contains(colorModel)) {
             return false;
         }
         changeDesign(state().design().withColoring(coloring().with(colorModel, setting, value)));
@@ -406,7 +469,12 @@ final class ExplorerModel {
     }
 
     private void show(SceneState next) {
+        FractalModule module = modules.of(next.definition());
+        if (!module.equals(module())) {
+            selectedPart.set(ColoredPart.NONE); // the parts of another fractal can have the same ids
+        }
         updateKernel(next);
+        remembered.put(module, next);
         state.set(next);
         geometry.set(geometry().withViewport(next.design().viewport()).withAspectRatio(shownAspectRatio(next)));
         SceneColoring newColoring = next.sceneColoring();

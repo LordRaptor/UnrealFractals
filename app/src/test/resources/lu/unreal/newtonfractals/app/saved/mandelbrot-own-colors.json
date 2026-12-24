@@ -1,0 +1,48 @@
+{
+  "format": "fractal-explorer-scene",
+  "version": 1,
+  "fractal": "mandelbrot",
+  "parameters": {},
+  "viewport": {
+    "centerRe": -0.7453,
+    "centerIm": 0.1127,
+    "height": 0.01
+  },
+  "frame": "window",
+  "previewQuality": {
+    "iterationLimit": 1000,
+    "supersampling": 1,
+    "useFinalQuality": false
+  },
+  "finalQuality": {
+    "iterationLimit": 5000,
+    "supersampling": 2
+  },
+  "outputSize": {
+    "width": 1920,
+    "height": 1080
+  },
+  "coloring": {
+    "model": "palette",
+    "settings": {
+      "colors": [
+        "#102030",
+        "#ff8000",
+        "#f0f0ff"
+      ],
+      "length": 25.0,
+      "growth": "logarithmic",
+      "shift": 0.4,
+      "inside": "#404040"
+    },
+    "otherSettings": {
+      "grayscale": {
+        "length": 80.0,
+        "growth": "square-root",
+        "shift": 0.0,
+        "inverted": false,
+        "inside": "#000000"
+      }
+    }
+  }
+}

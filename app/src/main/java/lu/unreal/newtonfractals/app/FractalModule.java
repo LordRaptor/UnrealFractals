@@ -11,6 +11,9 @@ import java.util.List;
  */
 interface FractalModule {
 
+    /** For the user, to choose the fractal. */
+    String displayName();
+
     /** What its contents can be calculated as. Scenes and renders of these can be opened. */
     List<Fractal<?>> fractals();
 
@@ -25,6 +28,20 @@ interface FractalModule {
      */
     FractalContent read(FractalDefinition<?> definition, List<Integer> partColors);
 
-    /** Called once per window. From then on, the content of the model is always one of this module. */
+    /**
+     * Whether a scene that was never saved is worth a question before it is lost, although only the view, the quality or the
+     * size of the image was changed. Other changes always are.
+     *
+     * @param before as it was at the start
+     */
+    default boolean isViewWorthKeeping(SceneState before, SceneState now) {
+        return false;
+    }
+
+    /**
+     * Called once per window, when a content of this module is shown for the first time. The controls are kept while another
+     * fractal is shown. They may go on following the model, but must read the content from {@link ExplorerModel#stateOf},
+     * because that of {@link ExplorerModel#content} can then be of another module.
+     */
     FractalControls createControls(ExplorerModel model, UserSettings settings);
 }

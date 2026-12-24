@@ -24,7 +24,8 @@ final class StatusBar extends HBox {
         Runnable updateCursor = () -> cursor.setText(cursorText(model.geometry(), pane.pointerProperty().get()));
         pane.pointerProperty().subscribe(updateCursor);
         model.geometryProperty().subscribe(updateCursor);
-        model.geometryProperty().subscribe(geometry -> zoom.setText(StatusText.zoom(geometry.viewport(), model.startViewport())));
+        Runnable updateZoom = () -> zoom.setText(StatusText.zoom(model.viewport(), model.startViewport()));
+        model.stateProperty().subscribe(updateZoom);
         preview.frameProperty().subscribe(frame -> render.setText(StatusText.render(frame)));
 
         Runnable updateMessage = () -> message.setText(
@@ -32,6 +33,7 @@ final class StatusBar extends HBox {
         preview.failureProperty().subscribe(updateMessage);
         model.limitProperty().subscribe(updateMessage);
         updateCursor.run();
+        updateZoom.run();
         updateMessage.run();
     }
 

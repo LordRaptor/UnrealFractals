@@ -1,5 +1,7 @@
 package lu.unreal.newtonfractals.app;
 
+import javafx.event.EventHandler;
+import javafx.event.EventType;
 import javafx.scene.Cursor;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -9,7 +11,7 @@ import lu.unreal.newtonfractals.fractal.newton.Root;
  * Adds, selects and drags roots in the preview. Sees the mouse events before {@link NavigationHandler}, and consumes those
  * that belong to a root.
  */
-final class RootMouseHandler {
+final class RootMouseHandler implements EventHandler<MouseEvent> {
 
     private final PreviewPane pane;
     private final RootHandles handles;
@@ -21,27 +23,33 @@ final class RootMouseHandler {
     private double offsetX;
     private double offsetY;
 
-    private RootMouseHandler(PreviewPane pane, RootHandles handles, NewtonModel newton) {
+    RootMouseHandler(PreviewPane pane, RootHandles handles, NewtonModel newton) {
         this.pane = pane;
         this.handles = handles;
         this.newton = newton;
         model = newton.explorer();
-    }
-
-    static void install(PreviewPane pane, RootHandles handles, NewtonModel newton) {
-        RootMouseHandler handler = new RootMouseHandler(pane, handles, newton);
-        newton.explorer().gestureProperty().subscribe((before, active) -> {
-            if (!active) {
-                handler.dragged = RootList.NONE;
-                handler.showHovered(RootList.NONE);
+        model.gestureProperty().subscribe((before, active) -> {
+            if (!active && dragged != RootList.NONE) {
+                dragged = RootList.NONE;
+                showHovered(RootList.NONE);
             }
         });
-        // Filters run before the handlers of the same node, which do not see what a filter consumes.
-        pane.addEventFilter(MouseEvent.MOUSE_PRESSED, handler::pressed);
-        pane.addEventFilter(MouseEvent.MOUSE_DRAGGED, handler::dragged);
-        pane.addEventFilter(MouseEvent.MOUSE_RELEASED, handler::released);
-        pane.addEventFilter(MouseEvent.MOUSE_MOVED, event -> handler.updateHover(event.getX(), event.getY()));
-        pane.addEventFilter(MouseEvent.MOUSE_EXITED, event -> handler.showHovered(handler.dragged));
+    }
+
+    @Override
+    public void handle(MouseEvent event) {
+        EventType<? extends MouseEvent> type = event.getEventType();
+        if (type == MouseEvent.MOUSE_PRESSED) {
+            pressed(event);
+        } else if (type == MouseEvent.MOUSE_DRAGGED) {
+            dragged(event);
+        } else if (type == MouseEvent.MOUSE_RELEASED) {
+            released(event);
+        } else if (type == MouseEvent.MOUSE_MOVED) {
+            updateHover(event.getX(), event.getY());
+        } else if (type == MouseEvent.MOUSE_EXITED) {
+            showHovered(dragged);
+        }
     }
 
     private void pressed(MouseEvent event) {

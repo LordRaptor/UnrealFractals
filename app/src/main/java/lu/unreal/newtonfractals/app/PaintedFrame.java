@@ -14,6 +14,7 @@ import java.time.Duration;
  * A finished picture, ready to be shown. The pixels are never written again, so any thread may read them.
  *
  * @param request       what it was calculated for
+ * @param source        what its values were calculated with
  * @param coloring      what it was colored with
  * @param grid          where its samples are; use this to find its place on the screen
  * @param width         width of the picture in pixels
@@ -24,8 +25,8 @@ import java.time.Duration;
  * @param elapsed       time for calculating and coloring
  * @param isFinal       whether no better version of this picture will follow
  */
-record PaintedFrame(PreviewRequest request, PictureColoring coloring, SampleGrid grid, int width, int height,
-                    int[] argb, int factor, int supersampling, Duration elapsed, boolean isFinal) {
+record PaintedFrame(PreviewRequest request, PictureSource source, PictureColoring coloring, SampleGrid grid, int width,
+                    int height, int[] argb, int factor, int supersampling, Duration elapsed, boolean isFinal) {
 
     /**
      * Colors all samples and averages them per pixel, on several processors.
@@ -42,8 +43,8 @@ record PaintedFrame(PreviewRequest request, PictureColoring coloring, SampleGrid
         // The tiles do not overlap, so they can be written at the same time.
         frame.tiles().parallelStream().forEach(tile -> paint(tile, coloring, samples, argb, width));
         Duration elapsed = frame.elapsed().plusNanos(System.nanoTime() - start);
-        return new PaintedFrame(frame.request(), pictureColoring, frame.grid(), width, height, argb, frame.factor(), samples,
-                elapsed, frame.isFinal());
+        return new PaintedFrame(frame.request(), source, pictureColoring, frame.grid(), width, height, argb, frame.factor(),
+                samples, elapsed, frame.isFinal());
     }
 
     private static void paint(Tile tile, TileColoring coloring, int samples, int[] argb, int stride) {

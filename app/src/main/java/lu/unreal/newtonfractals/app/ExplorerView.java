@@ -4,6 +4,7 @@ import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.geometry.Dimension2D;
 import javafx.geometry.Rectangle2D;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.input.KeyCode;
@@ -16,6 +17,8 @@ import javafx.stage.Window;
 import javafx.stage.WindowEvent;
 
 import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.Map;
 
 /** Puts the parts of the window together. Close it to stop calculating. */
 final class ExplorerView implements AutoCloseable {
@@ -29,8 +32,13 @@ final class ExplorerView implements AutoCloseable {
     private final ExportForm exportForm;
     private final ExportDialog exportDialog;
     private final OpenRenderDialog openRenderDialog;
-    private final FractalControls controls;
+    /** Made when a fractal is first shown, and kept for when it is shown again. */
+    private final Map<FractalModule, FractalControls> controlsOfAll = new HashMap<>();
+    /** Those of the fractal being shown. */
+    private FractalControls controls;
     private final PreviewPane previewPane;
+    private final MainMenu menu;
+    private final Sidebar sidebar;
     private final Scene scene;
     /** Whether the window closes as soon as the final render has stopped. */
     private boolean closing;
@@ -51,16 +59,18 @@ final class ExplorerView implements AutoCloseable {
         openRenderDialog = new OpenRenderDialog(model, exports, new StoredRenders(background, model.modules()), settings,
                 this.dialogs, files, this::loadScene, this::window);
         preview = new LivePreview(model.sceneColoring(), Platform::runLater);
-        controls = model.modules().of(model.state().definition()).createControls(model, settings);
+        controls = controlsOfShown();
         previewPane = new PreviewPane(model, preview, controls);
-        controls.install(previewPane);
         NavigationHandler.install(previewPane, model);
 
         BorderPane root = new BorderPane(previewPane);
-        root.setTop(new MainMenu(model, document, controls.editItems(), new MainMenu.Actions(this::undo, this::redo,
-                this::exportImage, this::openRender, () -> this.dialogs.showControls(controls.help()), this::exit)));
-        root.setRight(new Sidebar(model, controls, settings, this::window, this::exportImage,
-                new JobPanel(exports, files)));
+        menu = new MainMenu(model, document, new MainMenu.Actions(this::undo, this::redo, this::exportImage, this::openRender,
+                () -> this.dialogs.showControls(controls.help()), this::exit));
+        menu.show(controls);
+        root.setTop(menu);
+        sidebar = new Sidebar(model, settings, this::window, this::exportImage, new JobPanel(exports, files));
+        sidebar.show(controls);
+        root.setRight(sidebar);
         root.setBottom(new StatusBar(model, preview, previewPane));
 
         scene = new Scene(root, 1280, 860);
@@ -82,6 +92,27 @@ final class ExplorerView implements AutoCloseable {
             }
         });
         previewPane.requestFocus();
+        model.stateProperty().subscribe(state -> showControls());
+    }
+
+    private FractalControls controlsOfShown() {
+        return controlsOfAll.computeIfAbsent(model.module(), module -> module.createControls(model, settings));
+    }
+
+    /** The only place where the window changes when another fractal is shown, whatever the reason. */
+    private void showControls() {
+        FractalControls wanted = controlsOfShown();
+        if (wanted == controls) {
+            return;
+        }
+        controls = wanted;
+        previewPane.show(wanted);
+        menu.show(wanted);
+        Node focused = scene.getFocusOwner();
+        sidebar.show(wanted);
+        if (focused != null && focused.getScene() == null) {
+            previewPane.requestFocus(); // it was in a section that is gone, and the next best control is not what is wanted
+        }
     }
 
     /** Makes this the content of a window, which then asks about unsaved changes before it closes. */

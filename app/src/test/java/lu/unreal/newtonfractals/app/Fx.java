@@ -3,8 +3,10 @@ package lu.unreal.newtonfractals.app;
 import javafx.application.Platform;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -16,12 +18,29 @@ final class Fx {
 
     private static final long TIMEOUT_SECONDS = 30;
 
+    /** What nobody caught on the JavaFX thread, where it would otherwise only be printed. */
+    private static final List<Throwable> UNCAUGHT = new CopyOnWriteArrayList<>();
+
     static {
-        Platform.startup(() -> { });
+        Platform.startup(() -> Thread.currentThread().setUncaughtExceptionHandler((thread, problem) -> {
+            problem.printStackTrace();
+            UNCAUGHT.add(problem);
+        }));
         Platform.setImplicitExit(false); // closing the window of one test must not end JavaFX for the others
     }
 
     private Fx() {
+    }
+
+    /** Fails if anything went wrong on the JavaFX thread since the last call, including listeners and event handlers. */
+    static void assertNothingUncaught() {
+        List<Throwable> problems = List.copyOf(UNCAUGHT);
+        UNCAUGHT.clear();
+        if (!problems.isEmpty()) {
+            AssertionError failure = new AssertionError("Uncaught on the JavaFX thread: " + problems);
+            problems.forEach(failure::addSuppressed);
+            throw failure;
+        }
     }
 
     static <T> T call(Callable<T> action) throws Exception {

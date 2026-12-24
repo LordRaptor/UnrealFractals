@@ -29,4 +29,9 @@ record SceneColoring(Coloring coloring, Map<Integer, Integer> parts) implements 
         List<Integer> colors = source.parts().stream().map(part -> parts.getOrDefault(part.id(), part.rgb())).toList();
         return coloring.withPartColors(colors).createColoring(source.definition());
     }
+
+    @Override
+    public boolean fits(PictureSource source) {
+        return coloring.models().equals(source.definition().fractal().colorModels());
+    }
 }

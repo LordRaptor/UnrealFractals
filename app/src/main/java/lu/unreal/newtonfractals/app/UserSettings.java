@@ -7,6 +7,7 @@ import com.google.gson.JsonObject;
 import javafx.geometry.Dimension2D;
 import lu.unreal.newtonfractals.files.AtomicFiles;
 import lu.unreal.newtonfractals.files.TextFiles;
+import lu.unreal.newtonfractals.fractal.Fractal;
 import lu.unreal.newtonfractals.json.FileFormatException;
 import lu.unreal.newtonfractals.json.JsonFields;
 import lu.unreal.newtonfractals.scene.DescriptionJson;
@@ -18,8 +19,11 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -33,6 +37,8 @@ final class UserSettings implements AutoCloseable {
     static final int DEFAULT_DPI = 300;
 
     private static final double MAX_WINDOW_SIDE = 100_000;
+    /** The only fractal of older versions, which saved a single quality for the final render. */
+    private static final String FIRST_FRACTAL = "newton";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     /** Null if nothing is to be saved. */
@@ -46,7 +52,8 @@ final class UserSettings implements AutoCloseable {
     private PrintSize.Unit sizeUnit = PrintSize.Unit.PIXELS;
     private int dpi = DEFAULT_DPI;
     private ImageSize outputSize = SceneState.DEFAULT_OUTPUT_SIZE;
-    private Quality finalQuality = SceneState.DEFAULT_FINAL_QUALITY;
+    /** By the id of the fractal. Those without an entry have their default. */
+    private final Map<String, Quality> finalQualities = new HashMap<>();
     private Dimension2D window;
     private boolean maximized;
     private Set<String> foldedSections = Set.of("viewport", "preview-quality", "polynomial", "final-render");
@@ -85,17 +92,26 @@ final class UserSettings implements AutoCloseable {
                 () -> sizeUnit = PrintSize.Unit.valueOf(json.string("sizeUnit")),
                 () -> dpi = json.integer("dpi", 1, RenderSettings.MAX_DPI),
                 () -> outputSize = DescriptionJson.readSize(json.object("outputSize")),
-                () -> finalQuality = DescriptionJson.readQuality(json.object("finalQuality")),
+                () -> finalQualities.put(FIRST_FRACTAL, DescriptionJson.readQuality(json.object("finalQuality"))),
+                () -> readFinalQualities(json.object("finalQualities")),
                 () -> window = new Dimension2D(json.object("window").number("width", 1, MAX_WINDOW_SIDE),
                         json.object("window").number("height", 1, MAX_WINDOW_SIDE)),
                 () -> maximized = json.object("window").flag("maximized"),
                 () -> foldedSections = Set.copyOf(json.strings("foldedSections")));
-        for (Reader reader : readers) {
-            try {
-                reader.read();
-            } catch (FileFormatException | IllegalArgumentException e) {
-                // keeps the default
-            }
+        readers.forEach(UserSettings::read);
+    }
+
+    private void readFinalQualities(JsonFields json) {
+        for (String fractal : json.names()) {
+            read(() -> finalQualities.put(fractal, DescriptionJson.readQuality(json.object(fractal))));
+        }
+    }
+
+    private static void read(Reader reader) {
+        try {
+            reader.read();
+        } catch (FileFormatException | IllegalArgumentException e) {
+            // keeps the default
         }
     }
 
@@ -116,7 +132,9 @@ final class UserSettings implements AutoCloseable {
         json.addProperty("sizeUnit", sizeUnit.name());
         json.addProperty("dpi", dpi);
         json.add("outputSize", DescriptionJson.write(outputSize));
-        json.add("finalQuality", DescriptionJson.write(finalQuality));
+        JsonObject qualities = new JsonObject();
+        new TreeMap<>(finalQualities).forEach((fractal, quality) -> qualities.add(fractal, DescriptionJson.write(quality)));
+        json.add("finalQualities", qualities);
         if (window != null) {
             JsonObject size = new JsonObject();
             size.addProperty("width", window.getWidth());
@@ -186,18 +204,25 @@ final class UserSettings implements AutoCloseable {
         dpi = newDpi;
     }
 
+    /** A scene that starts with this content, and with what was last used for a final render. */
+    SceneState newScene(FractalContent content) {
+        return SceneState.startingWith(content).withOutputSize(outputSize)
+                .withFinalQuality(finalQuality(content.definition().fractal()));
+    }
+
     /** What new scenes start with, as is the {@link #finalQuality}. */
     ImageSize outputSize() {
         return outputSize;
     }
 
-    Quality finalQuality() {
-        return finalQuality;
+    /** Each fractal has its own, because one needs many more iterations than another. */
+    Quality finalQuality(Fractal<?> fractal) {
+        return finalQualities.getOrDefault(fractal.id(), SceneState.defaultFinalQuality(fractal));
     }
 
-    void setFinalRender(ImageSize size, Quality quality) {
+    void setFinalRender(Fractal<?> fractal, ImageSize size, Quality quality) {
         outputSize = size;
-        finalQuality = quality;
+        finalQualities.put(fractal.id(), quality);
     }
 
     /** The size of the window while it is not maximized. Null if it is not known. */

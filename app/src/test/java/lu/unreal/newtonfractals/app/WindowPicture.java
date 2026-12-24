@@ -8,6 +8,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.ListView;
 import javafx.scene.control.MenuBar;
+import javafx.scene.control.MenuButton;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.image.WritableImage;
@@ -15,13 +16,17 @@ import javafx.scene.transform.Transform;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 
+import lu.unreal.newtonfractals.coloring.ColorListSetting;
 import lu.unreal.newtonfractals.coloring.ColorModel;
+import lu.unreal.newtonfractals.engine.Viewport;
+import lu.unreal.newtonfractals.fractal.mandelbrot.MandelbrotFractal;
 import lu.unreal.newtonfractals.fractal.newton.NewtonFractal;
 import lu.unreal.newtonfractals.fractal.newton.Root;
 import lu.unreal.newtonfractals.scene.FrameShape;
 import lu.unreal.newtonfractals.scene.ImageSize;
 import lu.unreal.newtonfractals.scene.Quality;
 
+import java.util.List;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -77,10 +82,78 @@ final class WindowPicture {
             }
             newton.selectRoot(40);
         }, (model, view) -> ((ScrollPane) view.scene().lookup("#sections")).setVvalue(1));
+        saveMandelbrot(directory);
         saveColorPopup(new File(directory, "color-popup.png"), 0x2A9D8F);
         saveColorPopup(new File(directory, "color-popup-palette.png"), 0xFF8000);
         saveExport(directory);
         System.exit(0);
+    }
+
+    private static void saveMandelbrot(File directory) throws Exception {
+        save(new File(directory, "mandelbrot.png"), WindowPicture::showMandelbrot, (model, view) -> { });
+        double[][] places = {{-0.7453, 0.1127, 0.01}, {-0.7436438870371587, 0.13182590420531198, 1e-6}, {-1.7548776662466927, 0, 0.05}};
+        String[] names = {"valley", "deep", "small-copy"};
+        for (int i = 0; i < places.length; i++) {
+            Viewport place = new Viewport(places[i][0], places[i][1], places[i][2]);
+            save(new File(directory, "mandelbrot-" + names[i] + ".png"), model -> {
+                showMandelbrot(model);
+                model.setPreviewQuality(new Quality(5000, 2));
+                model.setViewport(place);
+            }, (model, view) -> { });
+        }
+        // Every other palette at the same place, to compare them.
+        ColorModel byPalette = MandelbrotFractal.INSTANCE.colorModels().getFirst();
+        ColorListSetting colors = (ColorListSetting) byPalette.settings().getFirst();
+        for (int i = 1; i < colors.readyMade().size(); i++) {
+            List<Integer> chosen = colors.readyMade().get(i).colors();
+            save(new File(directory, "mandelbrot-palette-" + (i + 1) + ".png"), model -> {
+                showMandelbrot(model);
+                model.setPreviewQuality(new Quality(2000, 2));
+                model.setViewport(new Viewport(-0.7453, 0.1127, 0.01));
+                model.setColorSetting(byPalette, colors, chosen);
+            }, (model, view) -> { });
+        }
+        save(new File(directory, "mandelbrot-grayscale.png"), model -> {
+            showMandelbrot(model);
+            model.setColorModel(model.coloring().models().getLast());
+        }, (model, view) -> { });
+        savePaletteMenu(new File(directory, "mandelbrot-palette-menu.png"));
+    }
+
+    private static void savePaletteMenu(File file) throws Exception {
+        ExplorerModel model = new ExplorerModel();
+        ExplorerView view = Fx.call(() -> WindowTest.createView(model));
+        Stage stage = Fx.call(() -> {
+            Stage created = new Stage();
+            created.setScene(view.scene());
+            created.show();
+            showMandelbrot(model);
+            view.scene().getRoot().applyCss();
+            view.scene().getRoot().layout();
+            for (int i = 0; i < 3; i++) {
+                ((Button) view.scene().lookup("#palette-colors-add")).fire();
+            }
+            return created;
+        });
+        waitForPicture(model, view);
+        write(new File(file.getParentFile(), "mandelbrot-eight-colors.png"), view.scene());
+        Scene menu = Fx.call(() -> {
+            palette(view).show();
+            return palette(view).getItems().getFirst().getParentPopup().getScene();
+        });
+        write(file, menu);
+        Fx.run(() -> {
+            stage.close();
+            view.close();
+        });
+    }
+
+    private static void showMandelbrot(ExplorerModel model) {
+        model.chooseFractal(MandelbrotModule.INSTANCE, SceneState.startingWith(MandelbrotModule.INSTANCE.start()));
+    }
+
+    private static MenuButton palette(ExplorerView view) {
+        return (MenuButton) view.scene().lookup("#palette-colors");
     }
 
     private static void saveColorPopup(File file, int rgb) throws Exception {

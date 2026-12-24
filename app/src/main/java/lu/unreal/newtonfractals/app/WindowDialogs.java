@@ -91,6 +91,7 @@ final class WindowDialogs implements Dialogs {
     public void showControls(List<InputHelp> ofFractal) {
         List<InputHelp> controls = new ArrayList<>(ofFractal);
         controls.addAll(List.of(
+                new InputHelp("Choose another fractal", "Fractal, at the top of the sidebar"),
                 new InputHelp("Zoom at the pointer", "Mouse wheel"),
                 new InputHelp("Zoom to a rectangle", "Shift + drag"),
                 new InputHelp("Move the view", "Drag an empty place"),

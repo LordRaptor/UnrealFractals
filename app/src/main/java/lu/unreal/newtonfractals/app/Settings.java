@@ -12,6 +12,8 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
+import lu.unreal.newtonfractals.coloring.ColorModel;
+import lu.unreal.newtonfractals.coloring.Coloring;
 import lu.unreal.newtonfractals.engine.Downsampler;
 import lu.unreal.newtonfractals.fractal.Fractal;
 import lu.unreal.newtonfractals.scene.Quality;
@@ -113,6 +115,31 @@ final class Settings {
         box.setConverter(converter(label));
         model.stateProperty().subscribe(state -> box.setValue(current.get()));
         box.setOnAction(event -> change.accept(box.getValue()));
+        return box;
+    }
+
+    /** Chooses among the color models of the fractal being shown. */
+    static ComboBox<ColorModel> colorModelChoice(String id, ExplorerModel model) {
+        ComboBox<ColorModel> box = new ComboBox<>();
+        box.setId(id);
+        box.setMaxWidth(Double.MAX_VALUE);
+        box.setConverter(converter(ColorModel::displayName));
+        // While the box is adapted to another fractal, it selects whatever it likes. That is not the choice of the user.
+        boolean[] adapting = {false};
+        model.stateProperty().subscribe(state -> {
+            Coloring coloring = state.design().coloring();
+            adapting[0] = true;
+            if (!box.getItems().equals(coloring.models())) {
+                box.getItems().setAll(coloring.models());
+            }
+            box.setValue(coloring.model());
+            adapting[0] = false;
+        });
+        box.setOnAction(event -> {
+            if (!adapting[0]) {
+                model.setColorModel(box.getValue());
+            }
+        });
         return box;
     }
 

@@ -5,10 +5,12 @@ import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ColorPicker;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.MenuButton;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.paint.Color;
 import lu.unreal.newtonfractals.coloring.ChoiceSetting;
+import lu.unreal.newtonfractals.coloring.ColorListSetting;
 import lu.unreal.newtonfractals.coloring.ColorModel;
 import lu.unreal.newtonfractals.coloring.ColorSetting;
 import lu.unreal.newtonfractals.coloring.FlagSetting;
@@ -77,6 +79,7 @@ class ColoringSectionTest extends WindowTest {
                         case FlagSetting flag -> CheckBox.class;
                         case ColorSetting color -> ColorButton.class;
                         case PartColorsSetting parts -> null;
+                        case ColorListSetting colors -> MenuButton.class;
                     };
                     if (type == null) {
                         assertNull(view.scene().lookup("#" + id));

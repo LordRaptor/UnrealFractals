@@ -12,6 +12,7 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
+import lu.unreal.newtonfractals.app.FractalControls.InputHelp;
 import lu.unreal.newtonfractals.engine.Viewport;
 import lu.unreal.newtonfractals.fractal.newton.Root;
 import org.junit.jupiter.api.Test;
@@ -66,6 +67,30 @@ class RootEditingTest extends WindowTest {
             assertEquals(Viewport.DEFAULT, model.viewport());
             press(pane, KeyCode.Z, true, false);
             assertEquals(3, count());
+        });
+    }
+
+    @Test
+    void theMenuAddsAndDeletesRoots() throws Exception {
+        Fx.run(() -> {
+            assertTrue(menuItem("Edit", "Delete root").isDisable(), "nothing is selected");
+            menuItem("Edit", "Add root").fire();
+            assertEquals(4, count());
+            assertEquals(4, newton.selectedRoot());
+            assertFalse(menuItem("Edit", "Delete root").isDisable());
+            menuItem("Edit", "Delete root").fire();
+            assertEquals(List.of(1, 2, 3), newton.roots().entries().stream().map(RootEntry::id).toList());
+            assertTrue(menuItem("Edit", "Delete root").isDisable());
+        });
+    }
+
+    @Test
+    void theHelpSaysWhatCanBeDoneWithRoots() throws Exception {
+        Fx.run(() -> {
+            menuItem("Help", "Mouse and keyboard").fire();
+            assertEquals("controls " + List.of(new InputHelp("Add a root", "Double-click an empty place"),
+                    new InputHelp("Move a root", "Drag its handle"),
+                    new InputHelp("Delete the selected root", "Delete")), dialogs.calls.getLast());
         });
     }
 

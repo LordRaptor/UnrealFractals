@@ -10,8 +10,8 @@ import lu.unreal.newtonfractals.fractal.newton.Root;
 import java.util.random.RandomGenerator;
 
 /**
- * The rules for changing a Newton fractal. Has no state of its own: everything is in the {@link ExplorerModel}, whose
- * content must be a {@link NewtonContent}.
+ * The rules for changing a Newton fractal. Has no state of its own: everything is in the {@link ExplorerModel}. While that
+ * shows another fractal, this still has the values from before, so that its controls never see anything else.
  */
 final class NewtonModel {
 
@@ -33,7 +33,7 @@ final class NewtonModel {
     }
 
     NewtonContent content() {
-        return (NewtonContent) explorer.content();
+        return (NewtonContent) explorer.stateOf(NewtonModule.INSTANCE).design().content();
     }
 
     RootList roots() {

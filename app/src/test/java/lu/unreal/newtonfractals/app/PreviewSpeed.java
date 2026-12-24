@@ -3,6 +3,7 @@ package lu.unreal.newtonfractals.app;
 import javafx.animation.AnimationTimer;
 import javafx.stage.Stage;
 import lu.unreal.newtonfractals.coloring.NumberSetting;
+import lu.unreal.newtonfractals.engine.Viewport;
 import lu.unreal.newtonfractals.fractal.newton.ByRootModel;
 import lu.unreal.newtonfractals.fractal.newton.Root;
 import lu.unreal.newtonfractals.scene.ImageSize;
@@ -25,7 +26,7 @@ import java.util.stream.Stream;
 /**
  * Measures how fluid the preview is in the real window: the viewport, a root or a color setting is changed before every screen update, as
  * if it was dragged, and every new picture on the screen is counted. Run it with {@code gradlew :app:previewSpeed}; it takes about
- * a minute and a half. See docs/benchmarks/preview.md.
+ * two minutes. See docs/benchmarks/preview.md.
  *
  * <p>Latency is from the change until JavaFX starts drawing the picture that shows it. The graphics card and the screen
  * add their own delay, which cannot be seen from here.
@@ -54,6 +55,8 @@ final class PreviewSpeed {
     private final ExplorerModel model;
     private final NewtonModel newton;
     private final Dragged dragged;
+    /** Where to drag, or null for the start view. */
+    private final Viewport place;
     private ExplorerView view;
     private Stage stage;
     private AnimationTimer mouse;
@@ -68,18 +71,29 @@ final class PreviewSpeed {
     private PaintedFrame lastFrame;
 
     private PreviewSpeed(int degree, Dragged dragged) {
+        this(rootsOnACircle(degree), dragged, null);
+    }
+
+    private PreviewSpeed(FractalContent content, Dragged dragged, Viewport place) {
         this.dragged = dragged;
-        NewtonContent roots = NewtonContent.of(IntStream.range(0, degree)
-                .mapToObj(k -> new Root(Math.cos(2 * Math.PI * k / degree), Math.sin(2 * Math.PI * k / degree))).toList());
-        model = new ExplorerModel(FractalModules.OF_THE_APP, roots, System::nanoTime);
+        this.place = place;
+        model = new ExplorerModel(FractalModules.OF_THE_APP, content, System::nanoTime);
         newton = new NewtonModel(model);
+    }
+
+    private static NewtonContent rootsOnACircle(int degree) {
+        return NewtonContent.of(IntStream.range(0, degree)
+                .mapToObj(k -> new Root(Math.cos(2 * Math.PI * k / degree), Math.sin(2 * Math.PI * k / degree))).toList());
     }
 
     public static void main(String[] args) throws Exception {
         for (int degree : new int[]{3, 8}) {
-            new PreviewSpeed(degree, Dragged.PICTURE).measure(degree);
-            new PreviewSpeed(degree, Dragged.ROOT).measure(degree);
+            new PreviewSpeed(degree, Dragged.PICTURE).measure("Degree " + degree);
+            new PreviewSpeed(degree, Dragged.ROOT).measure("Degree " + degree);
         }
+        new PreviewSpeed(MandelbrotModule.INSTANCE.start(), Dragged.PICTURE, null).measure("Mandelbrot");
+        new PreviewSpeed(MandelbrotModule.INSTANCE.start(), Dragged.PICTURE, new Viewport(-0.125, 0.744, 0.05))
+                .measure("Mandelbrot, edge of the period 3 bulb");
         for (int samples : new int[]{1, 4}) {
             new PreviewSpeed(8, Dragged.COLOR_SETTING).measureRecoloring(samples);
         }
@@ -87,12 +101,12 @@ final class PreviewSpeed {
         System.exit(0);
     }
 
-    private void measure(int degree) throws Exception {
+    private void measure(String title) throws Exception {
         Fx.run(this::open);
         drag(WARM_UP_SECONDS);
         waitForFinalPicture();
         drag(DRAG_SECONDS);
-        Fx.run(() -> report(degree));
+        Fx.run(() -> report(title));
         double[] pauses = new double[PAUSES];
         for (int i = 0; i < PAUSES; i++) {
             drag(0.3);
@@ -140,7 +154,7 @@ final class PreviewSpeed {
             speed.waitForFinalPicture();
             Fx.run(() -> {
                 print("During a final render, which finished %d tiles meanwhile:", after - before);
-                speed.report(3);
+                speed.report("Degree 3");
                 speed.view.exports().shutDown();
             });
             Fx.waitFor("the render has stopped", () -> !speed.view.exports().isBusy());
@@ -198,6 +212,9 @@ final class PreviewSpeed {
     private void drag(double seconds) throws Exception {
         Fx.run(() -> {
             model.resetViewport();
+            if (place != null) {
+                model.setViewport(place);
+            }
             shown.clear();
             updateIntervals.clear();
             inputTimes.clear();
@@ -233,7 +250,7 @@ final class PreviewSpeed {
                 && lastFrame.request().equals(model.previewRequestProperty().get()));
     }
 
-    private void report(int degree) {
+    private void report(String title) {
         Map<Integer, Integer> factors = new TreeMap<>();
         int switches = 0;
         for (int i = 0; i < shown.size(); i++) {
@@ -244,7 +261,7 @@ final class PreviewSpeed {
             }
         }
         CanvasGeometry geometry = model.geometry();
-        print("Degree %d, dragging %s, %d x %d pixels", degree, dragged.text, geometry.pixelWidth(), geometry.pixelHeight());
+        print("%s, dragging %s, %d x %d pixels", title, dragged.text, geometry.pixelWidth(), geometry.pixelHeight());
         print("  pictures by reduction factor: %s, %d changes of it", factors, switches);
         print("  calculating and coloring: %s ms",
                 summary(shown.stream().mapToDouble(s -> s.frame().elapsed().toNanos() / 1e6).toArray()));

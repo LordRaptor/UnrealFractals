@@ -8,6 +8,7 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.input.KeyCombination;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** The menu bar. JavaFX also runs the keyboard shortcuts of its items. */
@@ -18,8 +19,11 @@ final class MainMenu extends MenuBar {
                    Runnable exit) {
     }
 
-    /** @param ofFractal items for editing that only this kind of fractal has */
-    MainMenu(ExplorerModel model, SceneDocument document, List<MenuItem> ofFractal, Actions actions) {
+    private final Menu edit;
+    /** The items for editing that every fractal has. */
+    private final List<MenuItem> common;
+
+    MainMenu(ExplorerModel model, SceneDocument document, Actions actions) {
         Menu file = new Menu("File", null,
                 item("New", "Ctrl+N", document::newScene),
                 item("Open...", "Ctrl+O", document::open),
@@ -30,18 +34,24 @@ final class MainMenu extends MenuBar {
                 item("Open render...", "Ctrl+Shift+O", actions.openRender()),
                 new SeparatorMenuItem(),
                 item("Exit", null, actions.exit()));
-        Menu edit = new Menu("Edit", null,
-                enabledIf(model.canUndoProperty(), item("Undo", "Ctrl+Z", actions.undo())),
+        common = List.of(enabledIf(model.canUndoProperty(), item("Undo", "Ctrl+Z", actions.undo())),
                 enabledIf(model.canRedoProperty(), item("Redo", "Ctrl+Y", actions.redo())));
-        if (!ofFractal.isEmpty()) {
-            edit.getItems().add(new SeparatorMenuItem());
-            edit.getItems().addAll(ofFractal);
-        }
+        edit = new Menu("Edit", null, common.toArray(MenuItem[]::new));
         CheckMenuItem handles = new CheckMenuItem("Show handles");
         handles.selectedProperty().bindBidirectional(model.handlesVisibleProperty());
         Menu view = new Menu("View", null, item("Reset view", "Home", model::resetViewport), handles);
         Menu help = new Menu("Help", null, item("Mouse and keyboard", "F1", actions.showControls()));
         getMenus().addAll(file, edit, view, help);
+    }
+
+    /** From now on, there are the items for editing this fractal. */
+    void show(FractalControls ofFractal) {
+        List<MenuItem> items = new ArrayList<>(common);
+        if (!ofFractal.editItems().isEmpty()) {
+            items.add(new SeparatorMenuItem());
+            items.addAll(ofFractal.editItems());
+        }
+        edit.getItems().setAll(items);
     }
 
     /** @param shortcut null if there is none */

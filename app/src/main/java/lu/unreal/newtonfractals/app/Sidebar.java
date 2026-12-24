@@ -31,22 +31,23 @@ final class Sidebar extends BorderPane {
 
     private final ExplorerModel model;
     private final UserSettings settings;
+    /** The sections of the fractal being shown, above and below those that all fractals have. */
+    private final VBox first = new VBox();
+    private final VBox last = new VBox();
 
     /**
-     * @param controls the sections of the fractal
      * @param window   the main window; can supply null as long as there is none
      * @param jobPanel shows the final render in progress
      */
-    Sidebar(ExplorerModel model, FractalControls controls, UserSettings settings, Supplier<Window> window,
-            Runnable exportImage, Node jobPanel) {
+    Sidebar(ExplorerModel model, UserSettings settings, Supplier<Window> window, Runnable exportImage, Node jobPanel) {
         this.model = model;
         this.settings = settings;
         getStyleClass().add("sidebar");
-        VBox sections = new VBox();
-        sections.getChildren().addAll(controls.sections());
-        sections.getChildren().addAll(section("coloring", "Coloring", new ColoringSection(model).node()), viewportSection(),
-                previewQualitySection());
-        sections.getChildren().addAll(controls.lastSections());
+        VBox sections = new VBox(first, section("coloring", "Coloring", new ColoringSection(model).node()), viewportSection(),
+                previewQualitySection(), last);
+        if (model.modules().all().size() > 1) {
+            sections.getChildren().addFirst(fractalSection());
+        }
         ScrollPane scroller = new ScrollPane(sections);
         scroller.setId("sections");
         scroller.setFitToWidth(true);
@@ -60,6 +61,19 @@ final class Sidebar extends BorderPane {
         VBox bottom = new VBox(finalRenderSection(window), exporting);
         bottom.getStyleClass().add("final-render");
         setBottom(bottom);
+    }
+
+    /** From now on, there are the sections of this fractal. */
+    void show(FractalControls ofFractal) {
+        first.getChildren().setAll(ofFractal.sections());
+        last.getChildren().setAll(ofFractal.lastSections());
+    }
+
+    private Node fractalSection() {
+        ComboBox<FractalModule> chooser = Settings.choice("fractal", model, model.modules().all(), FractalModule::displayName,
+                model::module, module -> model.chooseFractal(module, settings.newScene(module.start())));
+        chooser.setTooltip(new Tooltip("Every fractal stays as you leave it while the app is open"));
+        return section("fractal", "Fractal", chooser);
     }
 
     private TitledPane section(String id, String title, Node... content) {
