@@ -51,6 +51,7 @@ final class SceneDocument {
         this.dialogs = dialogs;
         this.settings = settings;
         codec = new SceneCodec(model.modules().fractals());
+        model.setOwnWork(this::hasOwnWork);
         model.stateProperty().subscribe(state -> {
             if (!model.module().equals(lastModule)) {
                 fractalChanged();
@@ -64,14 +65,14 @@ final class SceneDocument {
 
     /**
      * A fractal can take something over from the one that was shown before, or give it back with undo. That is still in the other
-     * one, so it alone does not make a scene without a file worth a question.
+     * one, so it alone does not make a scene without a file worth a question. Where the user looked around still counts as that.
      */
     private void fractalChanged() {
         lastSeen.replaceAll((module, seen) -> {
             SceneState now = model.stateOf(module);
             Saved saved = savedOfAll.get(module);
-            if (saved.file() == null && seen.equals(saved.scene())) {
-                savedOfAll.put(module, new Saved(null, now));
+            if (saved.file() == null && !isWorthAQuestion(module, saved, seen)) {
+                savedOfAll.put(module, new Saved(null, saved.scene().withParametersOf(now)));
             }
             return now;
         });
@@ -191,16 +192,25 @@ final class SceneDocument {
         return modules.stream().allMatch(this::mayLeave);
     }
 
-    /**
-     * Asks before the scene of one fractal is lost, whatever the reason. Looking around in a scene without a file is usually
-     * not worth saving, which its module decides.
-     */
+    /** Asks before the scene of one fractal is lost, whatever the reason. */
     private boolean mayLeave(FractalModule module) {
         Saved before = savedOfAll.get(module);
-        SceneState now = model.stateOf(module);
-        return before == null || now.equals(before.scene())
-                || before.file() == null && before.scene() != null && now.differsOnlyInViewOrExport(before.scene())
-                && !module.isViewWorthKeeping(before.scene(), now) || mayDiscard(module);
+        return before == null || !isWorthAQuestion(module, before, model.stateOf(module)) || mayDiscard(module);
+    }
+
+    /** Looking around in a scene without a file is usually not worth saving, which its module decides. */
+    private static boolean isWorthAQuestion(FractalModule module, Saved before, SceneState now) {
+        if (now.equals(before.scene())) {
+            return false;
+        }
+        return before.file() != null || before.scene() == null || !now.differsOnlyInViewOrExport(before.scene())
+                || module.isViewWorthKeeping(before.scene(), now);
+    }
+
+    /** Whether something would be lost if this fractal took over what another one has: a file, or changes without one. */
+    private boolean hasOwnWork(FractalModule module) {
+        Saved saved = savedOfAll.get(module);
+        return saved != null && (saved.file() != null || isWorthAQuestion(module, saved, model.stateOf(module)));
     }
 
     /** Before the scene of one fractal is replaced. Shows it if there is something to ask, because the question should be about what can be seen. */

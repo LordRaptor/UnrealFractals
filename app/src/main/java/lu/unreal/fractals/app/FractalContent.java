@@ -68,17 +68,34 @@ interface FractalContent {
     }
 
     /**
-     * This content, with everything that it has in common with that of the fractal from which the user comes. So a design can be
-     * continued as another fractal.
-     *
-     * @param other of another module
+     * What can go along to another fractal, so that a design can be continued there. Null if there is nothing. Its {@code equals}
+     * tells whether it was changed since.
      */
-    default FractalContent takeOver(FractalContent other) {
+    default Object shared() {
+        return null;
+    }
+
+    /**
+     * This content, with what the other one shares. Only called if both share something.
+     *
+     * @param other       of another module
+     * @param isContinued whether both had the same before, so that parts with the same id still are the same part
+     */
+    default FractalContent takeOver(FractalContent other, boolean isContinued) {
+        return this;
+    }
+
+    /**
+     * The same parameters, seen as in the other content: with its side and its viewport.
+     *
+     * @param other of the same module
+     */
+    default FractalContent withViewOf(FractalContent other) {
         return this;
     }
 
     /** Whether the parameters are the same, and at most the viewports or the side being shown are not. */
     default boolean differsOnlyInView(FractalContent other) {
-        return equals(other);
+        return getClass().equals(other.getClass()) && equals(other.withViewOf(this));
     }
 }

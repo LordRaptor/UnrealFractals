@@ -57,8 +57,9 @@ record MandelbrotContent(boolean isMap, Parameter c, Viewport otherViewport) imp
     }
 
     @Override
-    public boolean differsOnlyInView(FractalContent other) {
-        return other instanceof MandelbrotContent content && content.c.equals(c);
+    public MandelbrotContent withViewOf(FractalContent other) {
+        MandelbrotContent that = (MandelbrotContent) other;
+        return new MandelbrotContent(that.isMap, c, that.otherViewport);
     }
 
     @Override

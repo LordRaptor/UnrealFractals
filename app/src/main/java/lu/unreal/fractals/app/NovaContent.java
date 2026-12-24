@@ -9,8 +9,10 @@ import lu.unreal.fractals.fractal.newton.NovaFractal;
 import lu.unreal.fractals.fractal.newton.NovaMapFormula;
 import lu.unreal.fractals.fractal.newton.NovaMapFractal;
 import lu.unreal.fractals.fractal.newton.NovaStart;
+import lu.unreal.fractals.fractal.newton.Root;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * The roots and A of a Newton fractal with a marked point c, and the map of all c.
@@ -167,10 +169,22 @@ record NovaContent(boolean isMap, RootList roots, Factor factor, double epsilon,
         return new NovaContent(!isMap, roots, factor, epsilon, c, start, left);
     }
 
+    /** The map only keeps its start if it is the same root there, and not another one that happens to have this id. */
     @Override
-    public boolean differsOnlyInView(FractalContent other) {
-        return other instanceof NovaContent that && equals(
-                new NovaContent(isMap, that.roots, that.factor, that.epsilon, that.c, that.start, otherViewport));
+    public NovaContent takeOver(FractalContent other, boolean isContinued) {
+        NovaContent changed = (NovaContent) RootsContent.super.takeOver(other, isContinued);
+        boolean isSameRoot = isContinued || position(start.root()).equals(changed.position(start.root()));
+        return start.other() != null || isSameRoot ? changed : changed.withStart(Start.ofRoot(FIRST_ID));
+    }
+
+    private Optional<Root> position(int id) {
+        return roots.find(id).map(RootEntry::position);
+    }
+
+    @Override
+    public NovaContent withViewOf(FractalContent other) {
+        NovaContent that = (NovaContent) other;
+        return new NovaContent(that.isMap, roots, factor, epsilon, c, start, that.otherViewport);
     }
 
     @Override

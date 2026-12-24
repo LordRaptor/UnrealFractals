@@ -22,9 +22,17 @@ interface RootsContent extends FractalContent {
     RootsContent withEpsilon(double newEpsilon);
 
     /** The roots with their colors, and A. */
+    record Shared(RootList roots, Factor factor) {
+    }
+
     @Override
-    default FractalContent takeOver(FractalContent other) {
-        return other instanceof RootsContent content ? withRoots(content.roots()).withFactor(content.factor()) : this;
+    default Shared shared() {
+        return new Shared(roots(), factor());
+    }
+
+    @Override
+    default RootsContent takeOver(FractalContent other, boolean isContinued) {
+        return other.shared() instanceof Shared(RootList roots, Factor factor) ? withRoots(roots).withFactor(factor) : this;
     }
 
     @Override

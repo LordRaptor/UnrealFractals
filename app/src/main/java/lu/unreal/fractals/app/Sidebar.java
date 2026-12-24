@@ -72,7 +72,11 @@ final class Sidebar extends BorderPane {
     private Node fractalSection() {
         ComboBox<FractalModule> chooser = Settings.choice("fractal", model, model.modules().all(), FractalModule::displayName,
                 model::module, module -> model.chooseFractal(module, settings.newScene(module.start())));
-        chooser.setTooltip(new Tooltip("Every fractal stays as you leave it while the app is open"));
+        chooser.setTooltip(new Tooltip("""
+                Every fractal stays as you leave it while the app is open.
+                Between Newton and Nova, the roots with their colors and A go along, but only
+                if the other one has no file and no unsaved changes, or if its roots, colors
+                and A are still those that last went along."""));
         return section("fractal", "Fractal", chooser, new SideSwitch(model));
     }
 

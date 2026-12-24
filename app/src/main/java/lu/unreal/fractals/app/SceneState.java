@@ -151,6 +151,11 @@ record SceneState(Design design, FrameShape frameShape, Quality previewQuality, 
                 && frameShape == other.frameShape;
     }
 
+    /** This view, colors and settings, but with the parameters that the fractal has in the other scene. */
+    SceneState withParametersOf(SceneState other) {
+        return withDesign(design.withContent(other.design.content().withViewOf(design.content())));
+    }
+
     /** @param newDesign can show the other side, which has settings of its own */
     SceneState withDesign(Design newDesign) {
         boolean sameSide = newDesign.content().definition().fractal().equals(definition().fractal());

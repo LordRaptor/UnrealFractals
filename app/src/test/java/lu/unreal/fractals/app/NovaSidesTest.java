@@ -317,6 +317,224 @@ class NovaSidesTest {
         assertAsks(true, "it is as in the file again");
     }
 
+    // Nothing is taken over where it would replace something
+
+    /** Seven more than in a new scene, which exist nowhere else. */
+    private RootList addOwnRoots(RootsModel ofFractal) {
+        assertTrue(ofFractal.addRandomRoots(7, new Random(1)));
+        assertEquals(10, ofFractal.roots().entries().size());
+        return ofFractal.roots();
+    }
+
+    private Path saveAs(String name) {
+        dialogs.file = folder.resolve(name);
+        assertTrue(document.saveAs());
+        return dialogs.file;
+    }
+
+    @Test
+    void aNewSceneDoesNotReplaceTheRootsOfTheOther() {
+        choose(NewtonModule.INSTANCE);
+        RootList own = addOwnRoots(newton);
+        choose(NovaModule.INSTANCE);
+        assertEquals(own, nova.roots());
+        document.newScene();
+        choose(NewtonModule.INSTANCE);
+        assertEquals(own, newton.roots());
+        assertTrue(document.isModified());
+        assertAsks(true, "the ten roots are not saved");
+        choose(NovaModule.INSTANCE);
+        assertEquals(own, nova.roots(), "there was nothing in the new scene");
+    }
+
+    @Test
+    void aFractalThatIsShownForTheFirstTimeDoesNotReplaceThem() {
+        RootList own = addOwnRoots(nova);
+        choose(MandelbrotModule.INSTANCE);
+        choose(NewtonModule.INSTANCE);
+        choose(NovaModule.INSTANCE);
+        assertEquals(own, nova.roots());
+        assertTrue(document.isModified());
+        assertAsks(true, "the ten roots are not saved");
+        choose(NewtonModule.INSTANCE);
+        assertEquals(own, newton.roots(), "there was nothing in it");
+    }
+
+    @Test
+    void savingDoesNotWriteOtherRootsIntoTheFile() throws Exception {
+        addOwnRoots(nova);
+        Path file = saveAs("nova.json");
+        String saved = Files.readString(file);
+        choose(MandelbrotModule.INSTANCE);
+        choose(NewtonModule.INSTANCE);
+        choose(NovaModule.INSTANCE);
+        assertFalse(document.isModified());
+        assertTrue(document.save());
+        assertEquals(saved, Files.readString(file));
+    }
+
+    @Test
+    void aFileThatIsOpenedDoesNotReplaceTheRootsOfTheOther() {
+        nova.moveRoot(1, 3, 3);
+        Path file = saveAs("nova.json");
+        document.newScene();
+        choose(NewtonModule.INSTANCE);
+        RootList own = addOwnRoots(newton);
+        choose(NovaModule.INSTANCE);
+        dialogs.file = file;
+        document.open();
+        assertEquals(new Root(3, 3), nova.roots().positions().getFirst());
+        choose(NewtonModule.INSTANCE);
+        assertEquals(own, newton.roots());
+        assertAsks(true, "the ten roots are not saved");
+        choose(NovaModule.INSTANCE);
+        assertEquals(3, nova.roots().entries().size(), "both stay as they are");
+        assertFalse(document.isModified());
+    }
+
+    @Test
+    void aRenderThatIsOpenedDoesNotReplaceTheRootsOfTheOther() {
+        var render = model.state().renderSettings(OptionalInt.empty());
+        choose(NewtonModule.INSTANCE);
+        RootList own = addOwnRoots(newton);
+        choose(NovaModule.INSTANCE);
+        assertTrue(document.openRender(render, model.coloring()));
+        assertEquals(3, nova.roots().entries().size());
+        choose(NewtonModule.INSTANCE);
+        assertEquals(own, newton.roots());
+    }
+
+    /** Undo leads back to where nothing had been passed on yet, so the roots only exist in the Newton fractal again. */
+    @Test
+    void afterUndoTheRootsAreNotTakenForThoseThatWerePassedOn() {
+        choose(NewtonModule.INSTANCE);
+        RootList own = addOwnRoots(newton);
+        choose(NovaModule.INSTANCE);
+        model.undo();
+        choose(MandelbrotModule.INSTANCE);
+        choose(NovaModule.INSTANCE);
+        nova.removeRoot(1);
+        RootList ofNova = nova.roots();
+        choose(NewtonModule.INSTANCE);
+        assertEquals(own, newton.roots());
+        choose(NovaModule.INSTANCE);
+        assertEquals(ofNova, nova.roots());
+    }
+
+    /** Undo can lead to a step from before a scene was opened, when both still had the roots that are now in the file. */
+    @Test
+    void undoDoesNotBringBackWhatWasForgottenWithTheLastScene() {
+        saveAs("nova.json");
+        choose(NewtonModule.INSTANCE);
+        RootList own = addOwnRoots(newton);
+        document.open();
+        assertEquals(NovaModule.INSTANCE, model.module());
+        model.undo();
+        assertEquals(own, newton.roots());
+        choose(NovaModule.INSTANCE);
+        assertEquals(NovaContent.START, nova.content());
+        assertFalse(document.isModified());
+    }
+
+    /** The step before the last change of the fractal had other roots in both, and they still belong together. */
+    @Test
+    void rootsStillGoAlongAfterUndoAndRedo() {
+        saveAs("nova.json");
+        choose(NewtonModule.INSTANCE);
+        saveAs("newton.json");
+        newton.moveRoot(1, 3, 3);
+        choose(NovaModule.INSTANCE);
+        model.undo();
+        newton.moveRoot(1, 4, 4);
+        choose(NovaModule.INSTANCE);
+        assertEquals(new Root(4, 4), nova.roots().positions().getFirst());
+        nova.moveRoot(1, 5, 5);
+        model.undo();
+        model.undo();
+        model.redo();
+        model.redo();
+        choose(NewtonModule.INSTANCE);
+        assertEquals(new Root(5, 5), newton.roots().positions().getFirst());
+    }
+
+    /** What came along replaces only the roots in what counts as unchanged, and not where the user looked around. */
+    @Test
+    void lookingAroundBeforeIsNotWorthASecondQuestion() {
+        choose(NewtonModule.INSTANCE);
+        model.setViewport(new Viewport(0.5, 0, 3));
+        choose(NovaModule.INSTANCE);
+        nova.moveRoot(1, 3, 3);
+        choose(NewtonModule.INSTANCE);
+        assertEquals(new Root(3, 3), newton.roots().positions().getFirst());
+        assertAsks(true, "only about the Nova fractal");
+        newton.moveRoot(1, 4, 4);
+        assertEquals(2, questions().size(), "now there is something in both");
+    }
+
+    /** The same the other way round, with the sides that Nova has and a start that is lost with its root. */
+    @Test
+    void lookingAroundOnBothSidesIsNotWorthASecondQuestion() {
+        model.setViewport(new Viewport(-0.5, 0, 1));
+        nova.showOtherSide();
+        model.setViewport(new Viewport(0, 0, 1));
+        choose(NewtonModule.INSTANCE);
+        newton.removeRoot(1);
+        choose(NovaModule.INSTANCE);
+        assertEquals(Start.ofRoot(2), nova.content().start());
+        assertAsks(true, "only about the Newton fractal");
+        model.undo();
+        assertAsks(true, "still only about that");
+        model.undo();
+        assertAsks(false, "the root is back");
+        choose(NovaModule.INSTANCE);
+        nova.showOtherSide();
+        model.setViewport(new Viewport(-0.5, 0, 0.1));
+        assertAsks(true, "a place was found on the map");
+    }
+
+    // Where the map starts
+
+    /** A root that is added later is another one, although it may have the color of the one that was deleted. */
+    @Test
+    void theMapDoesNotStartAtARootThatHasNothingToDoWithTheOldOne() {
+        nova.startAtRoot(3);
+        choose(NewtonModule.INSTANCE);
+        newton.removeRoot(3);
+        newton.addRoot(new Root(7, 7));
+        choose(NovaModule.INSTANCE);
+        assertEquals(new Root(7, 7), nova.roots().positions().getLast());
+        assertEquals(new CriticalPoint(1, 0, true), nova.startPoint(), "the first one");
+
+        nova.startAtRoot(2);
+        choose(NewtonModule.INSTANCE);
+        newton.moveRoot(2, 4, 4);
+        choose(NovaModule.INSTANCE);
+        assertEquals(new CriticalPoint(4, 4, true), nova.startPoint(), "it was only moved");
+    }
+
+    /** Roots of two scenes can have the same ids without being the same. */
+    @Test
+    void theMapDoesNotStartAtARootOfAnotherScene() {
+        nova.startAtRoot(2);
+        var render = model.state().renderSettings(OptionalInt.empty());
+        document.newScene();
+        dialogs.answer = UnsavedChanges.DISCARD;
+        choose(NewtonModule.INSTANCE);
+        newton.removeRoot(2);
+        newton.moveRoot(1, 5, 5);
+        newton.moveRoot(3, 6, 6);
+        saveAs("newton.json");
+        document.newScene();
+        dialogs.file = folder.resolve("newton.json");
+        document.open();
+        assertTrue(document.openRender(render, model.coloring()));
+        assertEquals(Start.ofRoot(2), nova.content().start());
+        choose(NewtonModule.INSTANCE);
+        choose(NovaModule.INSTANCE);
+        assertEquals(new Root(5, 5), nova.roots().positions().getFirst());
+        assertEquals(new CriticalPoint(5, 5, true), nova.startPoint());
+    }
+
     /** The question must be about what would be lost, and not about something that it brings along itself. */
     @Test
     void theQuestionShowsTheOtherFractalAsItWasLeft() {
