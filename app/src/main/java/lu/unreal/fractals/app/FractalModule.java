@@ -14,8 +14,13 @@ interface FractalModule {
     /** For the user, to choose the fractal. */
     String displayName();
 
-    /** What its contents can be calculated as. Scenes and renders of these can be opened. */
+    /** What its contents can be calculated as, one for each side. Scenes and renders of these can be opened. */
     List<Fractal<?>> fractals();
+
+    /** For the user, to choose between the {@link #fractals}. Empty if there is only one. */
+    default List<String> sideNames() {
+        return List.of();
+    }
 
     /** For a new scene. */
     FractalContent start();

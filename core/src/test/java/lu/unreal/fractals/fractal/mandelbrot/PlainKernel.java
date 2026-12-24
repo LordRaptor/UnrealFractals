@@ -9,8 +9,16 @@ import lu.unreal.fractals.fractal.escape.EscapeTime;
 
 import java.util.List;
 
-/** The loop of {@link MandelbrotKernel} without its shortcuts, to compare the results and the speed. */
-record PlainKernel(int limit) implements TileKernel {
+/**
+ * The loop of {@link QuadraticKernel} without any shortcut, to compare the results and the speed.
+ *
+ * @param c the parameter of a Julia set, or null for the Mandelbrot set
+ */
+record PlainKernel(JuliaFractal.Parameter c, int limit) implements TileKernel {
+
+    PlainKernel(int limit) {
+        this(null, limit);
+    }
 
     @Override
     public List<Channel> channels() {
@@ -27,13 +35,15 @@ record PlainKernel(int limit) implements TileKernel {
 
     private void row(TileRegion region, int row, short[] iterations, float[] zRes, float[] zIms) {
         final int limit = this.limit;
-        double cIm = region.grid().im(region.y() + row);
+        double im = region.grid().im(region.y() + row);
+        double cIm = c == null ? im : c.im();
         for (int column = 0; column < region.width(); column++) {
-            double cRe = region.grid().re(region.x() + column);
-            double zRe = 0;
-            double zIm = 0;
-            double reSquared = 0;
-            double imSquared = 0;
+            double re = region.grid().re(region.x() + column);
+            double cRe = c == null ? re : c.re();
+            double zRe = c == null ? 0 : re;
+            double zIm = c == null ? 0 : im;
+            double reSquared = zRe * zRe;
+            double imSquared = zIm * zIm;
             int n = 0;
             while (true) {
                 zIm = 2 * zRe * zIm + cIm;

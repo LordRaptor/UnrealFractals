@@ -41,6 +41,12 @@ public final class RenderEngine implements AutoCloseable {
         return new RenderEngine("preview", Runtime.getRuntime().availableProcessors(), Thread.NORM_PRIORITY);
     }
 
+    /** An engine for a small picture next to the preview. With few threads at low priority, it never delays that. */
+    public static RenderEngine forSmallPreview() {
+        return new RenderEngine("small-preview", Math.max(1, Runtime.getRuntime().availableProcessors() / 4),
+                Thread.MIN_PRIORITY);
+    }
+
     /** An engine for long work, at low priority and with one processor left over, so that the app stays usable. */
     public static RenderEngine forExport() {
         return new RenderEngine("export", exportThreads(), Thread.MIN_PRIORITY);

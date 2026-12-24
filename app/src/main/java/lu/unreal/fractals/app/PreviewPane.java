@@ -10,10 +10,6 @@ import javafx.geometry.Rectangle2D;
 import javafx.geometry.VPos;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
-import javafx.scene.image.ImageView;
-import javafx.scene.image.PixelBuffer;
-import javafx.scene.image.PixelFormat;
-import javafx.scene.image.WritableImage;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
@@ -21,7 +17,6 @@ import javafx.scene.shape.Rectangle;
 import javafx.stage.Window;
 import lu.unreal.fractals.engine.PreviewRequest;
 
-import java.nio.IntBuffer;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -35,9 +30,6 @@ import java.util.Map;
  */
 final class PreviewPane extends Region {
 
-    /** A picture magnified more than this is not worth showing until its replacement arrives. */
-    private static final double LARGEST_PLACEHOLDER = 1e6;
-
     private final ExplorerModel model;
     private final LivePreview preview;
     /** Those of the fractal being shown. */
@@ -46,7 +38,7 @@ final class PreviewPane extends Region {
     private PreviewRequest requested;
     private SceneColoring colored;
 
-    private final ImageView picture = new ImageView();
+    private final PictureView picture = new PictureView();
     /** Darkens what is left and right of the frame, or above and below it. */
     private final Rectangle dimBefore = createRectangle("frame-outside");
     private final Rectangle dimAfter = createRectangle("frame-outside");
@@ -66,7 +58,6 @@ final class PreviewPane extends Region {
         setMinSize(0, 0);
         setFocusTraversable(true);
 
-        picture.setManaged(false);
         overlay.setPickOnBounds(false); // only its contents receive the mouse
         overlay.getChildren().addAll(controls.handles(), draggedRectangle, zoomRectangle);
         emptyHint.setId("empty-hint");
@@ -138,7 +129,7 @@ final class PreviewPane extends Region {
         if (!hasCanvas()) {
             return;
         }
-        placePicture();
+        picture.place(model.geometry(), model.state().definition().fractal());
         placeFrame();
         controls.placeHandles(model.geometry());
         layoutInArea(emptyHint, 0, 0, getWidth(), getHeight(), 0, HPos.CENTER, VPos.CENTER);
@@ -164,30 +155,9 @@ final class PreviewPane extends Region {
     }
 
     private void showPicture(PaintedFrame frame) {
-        if (frame == null) {
-            return;
-        }
-        // The image uses the array itself instead of a copy. All colors are opaque, so they count as premultiplied.
-        picture.setImage(new WritableImage(new PixelBuffer<>(frame.width(), frame.height(),
-                IntBuffer.wrap(frame.argb()), PixelFormat.getIntArgbPreInstance())));
-        requestLayout();
-    }
-
-    /** Until a new picture arrives, the old one is moved and scaled to where it belongs now, unless it is of another fractal. */
-    private void placePicture() {
-        PaintedFrame frame = preview.frameProperty().get();
-        if (frame == null) {
-            return;
-        }
-        Rectangle2D place = model.geometry().place(frame.grid());
-        boolean sameFractal = frame.source().definition().fractal().equals(model.state().definition().fractal());
-        boolean usable = sameFractal && Math.max(place.getWidth(), place.getHeight()) < LARGEST_PLACEHOLDER;
-        picture.setVisible(usable);
-        if (usable) {
-            picture.setX(place.getMinX());
-            picture.setY(place.getMinY());
-            picture.setFitWidth(place.getWidth());
-            picture.setFitHeight(place.getHeight());
+        if (frame != null) {
+            picture.show(frame);
+            requestLayout();
         }
     }
 

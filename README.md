@@ -2,8 +2,8 @@
 
 [![Build](https://github.com/LordRaptor/UnrealFractals/actions/workflows/build.yml/badge.svg)](https://github.com/LordRaptor/UnrealFractals/actions/workflows/build.yml)
 
-An interactive fractal explorer for Newton fractals and the Mandelbrot set: place and drag the roots of a polynomial and watch the
-fractal change, or zoom into the edge of the set, then export it in high resolution, for example as a large print.
+An interactive fractal explorer for Newton fractals, the Mandelbrot set and Julia sets: place and drag the roots of a polynomial and
+watch the fractal change, or drag a point over the Mandelbrot set and watch its Julia set, then export it in high resolution, for example as a large print.
 
 ![The window of the app, with a Newton fractal of eight roots](docs/explorer.png)
 
@@ -27,7 +27,8 @@ signed, so Windows or an antivirus program may warn about it or block it; `./gra
 2. Double-click anywhere to add a root. Click the colored square of a root in the sidebar to change its color.
 3. Zoom with the mouse wheel and drag the background to move around.
 4. Press Ctrl+S to keep the scene, or Ctrl+E to export an image.
-5. Choose **Mandelbrot** under **Fractal** at the top of the sidebar, and zoom into the edge of the black area.
+5. Choose **Mandelbrot / Julia** under **Fractal** at the top of the sidebar, and drag the point c along the edge of the black area.
+   The small picture shows its Julia set; double-click anywhere to open the one of that point.
 
 ## Controls
 
@@ -38,6 +39,10 @@ signed, so Windows or an antivirus program may warn about it or block it; `./gra
 | Move a root | Drag its handle |
 | Select a root | Click its handle or its row in the sidebar |
 | Delete the selected root | Delete |
+| Change c of the Julia set | Drag its handle on the Mandelbrot set, or drag on the small one in the sidebar |
+| Open the Julia set of a point | Double-click the point on the Mandelbrot set |
+| Change between the Mandelbrot and the Julia set | Click the small picture, or the buttons under **Fractal** |
+| Zoom the small Mandelbrot set | Mouse wheel over it |
 | Zoom at the pointer | Mouse wheel |
 | Zoom to a rectangle | Shift + drag; Escape cancels |
 | Pan | Drag an empty place |
@@ -70,12 +75,20 @@ turns black, A is so close to 0 or to the edge of the disc that the roots are no
 
 ## Choosing a fractal
 
-**Fractal** at the top of the sidebar changes between **Newton** and **Mandelbrot**. While the app is open, each keeps its view, colors, quality and
+**Fractal** at the top of the sidebar changes between **Newton** and **Mandelbrot / Julia**. While the app is open, each keeps its view, colors, quality and
 file as you left them, and undo also brings back the other fractal. A scene file contains only the one that is shown, and each fractal needs a file of its own. When you close the app,
-it asks about unsaved changes of both. If you only looked around in a new scene, it does not ask, unless you zoomed into the Mandelbrot set
-at least 10 times or changed its iteration limit. **New scene** and opening a file cannot be undone, but they only replace one fractal.
+it asks about unsaved changes of both. If you only looked around in a new scene, it does not ask, unless you moved c, or zoomed
+into the Mandelbrot or the Julia set at least 10 times or changed the iteration limit there.
+The same goes for **New scene**, for opening a file and for opening a render. **New scene** and opening a file cannot be undone, but they only replace one fractal.
 
-The **Mandelbrot set** has no roots or other parameters: it is explored by zooming and by its colors. Black are the points that do not
+The **Mandelbrot set** is a map: every point c of it stands for a **Julia set**. Both repeat z² + c; the map starts at 0 everywhere and asks which c
+let it escape, and a Julia set keeps c and asks which starting points do. The handle, a ring with four lines, marks c. The section **Julia set of c** has its numbers, some
+well-known values, and a small picture of the other side, which follows while you drag c. On the Julia side, that picture is the map: drag on it to change c, and zoom it to
+place c precisely. The good places are on the edge of the black area. Folding the section stops the small picture.
+
+Each side keeps its own view and quality; the colors are the same for both. A scene file contains both sides, and undo covers c and the side.
+
+Black are the points that do not
 escape within the iteration limit. If details look filled up after zooming in, raise **Iteration limit** under **Preview quality**, and under
 **Final render** for the image. Zooming ends at about 10^13, where the numbers are not exact enough any more.
 
@@ -124,7 +137,8 @@ To add a color model, write a class that implements `ColorModel` and add it to t
 the sidebar and the format of the scene files follow from the settings that it describes.
 
 To add a fractal, write a `Fractal` in `core`, with its kernel, parameters and color models, and a `FractalModule` in `app`, with
-what the user edits and the controls for it. `NewtonModule` is the example with everything, and `MandelbrotModule` a very small one. Add the module
+what the user edits and the controls for it. `NewtonModule` is the example with everything, and `MandelbrotModule` that of a pair of
+a map and its pictures: what implements `MarkedPoint` can use the handle, the small picture and the buttons for the sides as they are. Add the module
 to the list in `FractalModules`, and it can be chosen in the sidebar. The controls of all fractals stay connected while another one is shown, so they
 must read their content with `ExplorerModel.stateOf`.
 

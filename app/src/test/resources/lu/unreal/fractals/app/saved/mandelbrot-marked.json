@@ -1,0 +1,70 @@
+{
+  "format": "fractal-explorer-scene",
+  "version": 1,
+  "fractal": "mandelbrot",
+  "parameters": {},
+  "viewport": {
+    "centerRe": -0.7453,
+    "centerIm": 0.1127,
+    "height": 0.01
+  },
+  "frame": "window",
+  "previewQuality": {
+    "iterationLimit": 2000,
+    "supersampling": 1,
+    "useFinalQuality": false
+  },
+  "finalQuality": {
+    "iterationLimit": 5000,
+    "supersampling": 2
+  },
+  "outputSize": {
+    "width": 1920,
+    "height": 1080
+  },
+  "coloring": {
+    "model": "palette",
+    "settings": {
+      "colors": [
+        "#00073c",
+        "#1e5abe",
+        "#ebf5fa",
+        "#faaa28",
+        "#781e1e"
+      ],
+      "length": 80.0,
+      "growth": "square-root",
+      "shift": 0.0,
+      "inside": "#000000"
+    },
+    "otherSettings": {
+      "grayscale": {
+        "length": 80.0,
+        "growth": "square-root",
+        "shift": 0.0,
+        "inverted": false,
+        "inside": "#000000"
+      }
+    }
+  },
+  "otherSide": {
+    "fractal": "julia",
+    "parameters": {
+      "cRe": -0.7463,
+      "cIm": 0.1102
+    },
+    "viewport": {
+      "centerRe": 0.25,
+      "centerIm": -0.125,
+      "height": 0.75
+    },
+    "previewQuality": {
+      "iterationLimit": 800,
+      "supersampling": 2
+    },
+    "finalQuality": {
+      "iterationLimit": 4000,
+      "supersampling": 3
+    }
+  }
+}

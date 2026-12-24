@@ -383,6 +383,7 @@ class SwitchingFractalsTest extends WindowTest {
     void aFinalRenderOfAnotherFractalGoesOnAndCanBeOpened() throws Exception {
         Fx.run(() -> {
             layout();
+            newton.moveRoot(1, 2, 0);
             model.setOutputSize(new ImageSize(1600, 1000));
             view.exports().start(new ExportModel.Request(new RenderFolders.Choice(renderFolder, "roots", "", null),
                     model.state().renderSettings(OptionalInt.empty()), model.state().coloringWithParts()));

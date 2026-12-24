@@ -15,6 +15,22 @@ about two minutes. The runs are short, on a desktop in normal use, and differenc
   neither finds anything, and there looking for cycles costs nothing that can be measured.
 - The result is the same with and without them, because only exactly repeated values count as a cycle. A test compares both.
 
+## Julia sets
+
+They share the loop with the Mandelbrot set; only what is set up per pixel differs. Old and new Mandelbrot kernel in three alternating runs at limit 1000: no
+difference beyond that between runs (last pair, old / new: 11.5 / 11.2, 559 / 575, 69 / 67, 258 / 250 ms).
+
+The start view of three Julia sets at 1200x800, with `-PjmhInclude=JuliaBenchmark`. The computer was busy with other things, so this is the fastest of four short runs, each with all six cases:
+
+| Set | Limit 1000, with shortcut | without | Limit 5000, with shortcut | without |
+|---|---|---|---|---|
+| Spirals, c = -0.8 + 0.156i | 14 ms | 12 ms | 15 ms | 12 ms |
+| Rabbit, c = -0.1226 + 0.7449i | 7 ms | 48 ms | 11 ms | 237 ms |
+| San Marco, c = -0.75 | 87 ms | 77 ms | 436 ms | 371 ms |
+
+- Looking for cycles makes sets with large areas inside up to 20 times as fast. Where it finds nothing, it may cost a little; the difference is smaller than that between runs.
+- San Marco is the slowest of the well-known values: its orbits settle so slowly that no cycle is found in time. There is no formula to recognize such points early.
+
 ## Iteration limits
 
 The preview starts with 1000 and the final render with 5000. With 1000, the slowest place above takes under half a second at full

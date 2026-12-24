@@ -206,8 +206,11 @@ final class UserSettings implements AutoCloseable {
 
     /** A scene that starts with this content, and with what was last used for a final render. */
     SceneState newScene(FractalContent content) {
-        return SceneState.startingWith(content).withOutputSize(outputSize)
+        SceneState scene = SceneState.startingWith(content).withOutputSize(outputSize)
                 .withFinalQuality(finalQuality(content.definition().fractal()));
+        FractalContent.OtherSide other = content.otherSide();
+        return other == null ? scene : scene.withOtherSide(new SceneState.Qualities(scene.otherSide().preview(),
+                finalQuality(other.definition().fractal())));
     }
 
     /** What new scenes start with, as is the {@link #finalQuality}. */

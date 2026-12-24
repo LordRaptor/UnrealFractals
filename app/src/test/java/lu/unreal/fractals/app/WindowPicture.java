@@ -1,5 +1,7 @@
 package lu.unreal.fractals.app;
 
+import javafx.event.Event;
+import javafx.geometry.Point2D;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;
 import javafx.scene.SnapshotParameters;
@@ -12,6 +14,9 @@ import javafx.scene.control.MenuButton;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.image.WritableImage;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.input.PickResult;
 import javafx.scene.transform.Transform;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -27,6 +32,7 @@ import lu.unreal.fractals.scene.ImageSize;
 import lu.unreal.fractals.scene.Quality;
 
 import java.util.List;
+import java.util.Locale;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -83,6 +89,7 @@ final class WindowPicture {
             newton.selectRoot(40);
         }, (model, view) -> ((ScrollPane) view.scene().lookup("#sections")).setVvalue(1));
         saveMandelbrot(directory);
+        saveJulia(directory);
         saveColorPopup(new File(directory, "color-popup.png"), 0x2A9D8F);
         saveColorPopup(new File(directory, "color-popup-palette.png"), 0xFF8000);
         saveExport(directory);
@@ -118,6 +125,34 @@ final class WindowPicture {
             model.setColorModel(model.coloring().models().getLast());
         }, (model, view) -> { });
         savePaletteMenu(new File(directory, "mandelbrot-palette-menu.png"));
+    }
+
+    /** Both sides of the pair. The small pictures are waited for, too. */
+    private static void saveJulia(File directory) throws Exception {
+        BiConsumer<ExplorerModel, ExplorerView> hover = (model, view) -> {
+            CanvasGeometry geometry = model.geometry();
+            MandelbrotModel c = new MandelbrotModel(model);
+            PreviewPane pane = view.previewPane();
+            Point2D place = pane.localToScene(geometry.x(c.re()), geometry.y(c.im()));
+            Event.fireEvent(pane, new MouseEvent(MouseEvent.MOUSE_MOVED, place.getX(), place.getY(), 0, 0, MouseButton.NONE,
+                    0, false, false, false, false, false, false, false, false, false, true,
+                    new PickResult(view.scene().getRoot(), place.getX(), place.getY())));
+        };
+        save(new File(directory, "julia-map.png"), WindowPicture::showMandelbrot, hover);
+        for (MandelbrotControls.Known known : MandelbrotControls.KNOWN) {
+            String name = known.name().toLowerCase(Locale.ROOT).replace(' ', '-');
+            save(new File(directory, "julia-" + name + ".png"), model -> {
+                showMandelbrot(model);
+                model.setPreviewQuality(new Quality(1000, 2));
+                new MandelbrotModel(model).open(known.re(), known.im());
+                model.setPreviewQuality(new Quality(1000, 2));
+            }, (model, view) -> { });
+        }
+        save(new File(directory, "julia-zoomed-map.png"), model -> {
+            showMandelbrot(model);
+            model.setViewport(new Viewport(-0.7453, 0.1127, 0.01));
+            new MandelbrotModel(model).open(-0.7463, 0.1102);
+        }, (model, view) -> { });
     }
 
     private static void savePaletteMenu(File file) throws Exception {
@@ -286,6 +321,9 @@ final class WindowPicture {
             return frame != null && frame.isFinal() && frame.request().equals(model.previewRequestProperty().get())
                     && frame.coloring() == model.sceneColoring();
         });
+        if (Fx.call(view::controls) instanceof MandelbrotControls controls) {
+            Fx.waitFor("the small picture is final", () -> controls.otherSide().isFinal());
+        }
     }
 
     private static void write(File file, Scene scene) throws Exception {

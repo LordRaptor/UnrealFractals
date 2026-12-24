@@ -12,6 +12,7 @@ import lu.unreal.fractals.engine.TileKernel;
 import lu.unreal.fractals.engine.Viewport;
 import lu.unreal.fractals.fractal.Fractal;
 import lu.unreal.fractals.fractal.FractalDefinition;
+import lu.unreal.fractals.fractal.mandelbrot.JuliaFractal;
 import lu.unreal.fractals.fractal.newton.NewtonFormula;
 import lu.unreal.fractals.fractal.newton.NewtonFractal;
 import lu.unreal.fractals.fractal.newton.Root;
@@ -33,6 +34,7 @@ import java.util.Random;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -185,6 +187,27 @@ class SceneCodecTest {
                 newton.frameShape(), newton.previewQuality(), false, newton.finalQuality(), newton.outputSize(),
                 Coloring.defaults(new Spiral().colorModels()));
         assertEquals(spiral, both.read(both.write(spiral)));
+    }
+
+    @Test
+    void theOtherSideIsOptional() throws Exception {
+        FractalScene one = scene(List.of(new Root(3, 4)));
+        assertFalse(codec.write(one).contains("otherSide"));
+        SceneCodec both = new SceneCodec(List.of(NewtonFractal.INSTANCE, JuliaFractal.INSTANCE));
+        FractalScene two = new FractalScene(one.definition(), one.viewport(), one.frameShape(), one.previewQuality(), true,
+                one.finalQuality(), one.outputSize(), one.coloring(), new FractalScene.OtherSide(
+                JuliaFractal.of(new JuliaFractal.Parameter(-0.1 - 0.2, 1.0 / 3)), new Viewport(0.1, -1e-17, 1e-9),
+                new Quality(777, 2), new Quality(65_535, 4)));
+        String text = both.write(two);
+        assertEquals(two, both.read(text));
+        assertEquals("\"otherSide.parameters.cRe\" must be a number from -1000.0 to 1000.0",
+                assertThrows(FileFormatException.class, () -> both.read(text.replace("-0.30000000000000004", "1e4")))
+                        .getMessage());
+        for (String field : List.of("viewport", "previewQuality", "finalQuality", "fractal")) {
+            int last = text.lastIndexOf('"' + field + '"');
+            String damaged = text.substring(0, last) + "\"x" + text.substring(last + 1);
+            assertThrows(FileFormatException.class, () -> both.read(damaged), field);
+        }
     }
 
     @Test

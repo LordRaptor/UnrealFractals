@@ -1,12 +1,7 @@
 package lu.unreal.fractals.fractal.mandelbrot;
 
-import lu.unreal.fractals.engine.Cancellation;
-import lu.unreal.fractals.engine.SampleGrid;
-import lu.unreal.fractals.engine.TileData;
 import lu.unreal.fractals.engine.TileKernel;
-import lu.unreal.fractals.engine.TileRegion;
 import lu.unreal.fractals.engine.Viewport;
-import lu.unreal.fractals.fractal.escape.EscapeTime;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Mode;
@@ -17,11 +12,6 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.TearDown;
 
-import java.util.List;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 /** Time to calculate a whole 1200x800 image on all processors, without coloring, and what the shortcuts of the kernel save. */
@@ -29,10 +19,6 @@ import java.util.concurrent.TimeUnit;
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MILLISECONDS)
 public class MandelbrotBenchmark {
-
-    private static final int WIDTH = 1200;
-    private static final int HEIGHT = 800;
-    private static final int TILE = 64;
 
     /** Places that need different things, see docs/benchmarks/mandelbrot.md. */
     public enum Place {
@@ -58,16 +44,16 @@ public class MandelbrotBenchmark {
     @Param({"1000", "5000"})
     int limit;
 
-    private ExecutorService workers;
+    private Workers workers;
 
     @Setup
     public void setUp() {
-        workers = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors());
+        workers = new Workers();
     }
 
     @TearDown
     public void tearDown() {
-        workers.shutdownNow();
+        workers.close();
     }
 
     @Benchmark
@@ -81,16 +67,6 @@ public class MandelbrotBenchmark {
     }
 
     private int calculate(TileKernel kernel) throws Exception {
-        SampleGrid grid = place.viewport.grid(WIDTH, HEIGHT);
-        List<Callable<TileData>> tasks = grid.tiles(TILE).stream().<Callable<TileData>>map(region -> () -> {
-            TileData data = new TileData(kernel.channels(), region.width(), region.height());
-            kernel.compute(region, data, Cancellation.NEVER);
-            return data;
-        }).toList();
-        int check = 0;
-        for (Future<TileData> tile : workers.invokeAll(tasks)) {
-            check += tile.get().shorts(EscapeTime.ITERATIONS)[0];
-        }
-        return check;
+        return workers.calculate(kernel, place.viewport);
     }
 }

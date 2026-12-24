@@ -54,6 +54,15 @@ The marker c can be dragged; the small picture follows. Double-clicking the pict
 The other side of the same scene. Dragging on the small map changes c, and the large picture follows live. The map can be zoomed
 with the wheel, because the interesting values lie on the edge of the set.
 
+As built in step 3:
+- A click without moving opens the small picture on both sides, so a click on the small map does not move c; dragging does.
+- The wheel only zooms the small map if the mouse was moved over it since the sidebar last scrolled. Otherwise it scrolls the sidebar, whose scrolling would stop at the map if not.
+- The small map shows the same part as the map when it was left, and zooming it changes that. So c can be placed as precisely as wanted. A small Julia set is always shown as a whole.
+- The handle also has four lines, like a target, to recognize it without colors. Its text appears while the pointer is over it. The status bar shows c.
+- A menu has six well-known values of c. The first is also what a new scene starts with.
+- Colors are shared by both sides, view and quality are not. Quality is not covered by undo, as everywhere, but comes back with its side.
+- In an untitled scene, moving c counts as work on both sides, as does a tenfold zoom or another iteration limit on either. Changing the side alone does not.
+
 ### Nova
 ![The map of c of a Nova fractal](mockups/nova.png)
 
@@ -80,7 +89,7 @@ If fewer than that number fit into the limit of 64, the rest is left out and the
 - While the app is open, every fractal remembers everything when another one is chosen: roots, c, coloring and view. A scene file contains only the current
   fractal, with both sides **(call)**. The question about unsaved changes also appears if only another fractal was changed.
   As built: each fractal has a file of its own, so Ctrl+S never replaces the scene of another one. Saving to the file of another fractal is refused. Closing the app asks for every changed fractal and shows
-  it first; a new scene, or opening one, asks only about what would be lost, and only forgets the undo steps of the fractal that it replaces. Whether a mere change of the view in an untitled
+  it first; a new scene, or opening one or a render, follows the same rule but asks only about what would be lost, and only forgets the undo steps of the fractal that it replaces. Whether a mere change of the view in an untitled
   scene is worth a question is decided by the module: never for Newton, but for Mandelbrot from a tenfold zoom on or with another iteration limit, because there the place is the work. A fractal that is opened for the first time takes over the aspect ratio and the output size;
   after that, these are remembered per fractal too. The settings of the user keep the quality of the final render for each fractal.
 - Undo also covers changing the fractal, the side, c and epsilon **(call)**. Epsilon is new there, since step 1.
@@ -161,12 +170,22 @@ As built in step 1:
 - Since step 2, a window makes the controls of each fractal when it is first shown and keeps them. They stay connected to the model, but read the content of their own module
   (`ExplorerModel.stateOf`), which is remembered while another is shown. So nothing has to be disconnected, and a section looks the same when it comes back. The mouse, the menu, Delete, the hint and the help
   ask the controls that are shown; `ExplorerView.showControls` is the only place that switches. Changes to a fractal that is not shown are ignored.
-- The small picture uses the existing `PreviewRenderer` in a second, low-priority instance with few threads.
+- The small picture uses the existing `PreviewRenderer` in a second, low-priority instance with few threads. As built: a quarter of the processors. It is made when it is first
+  seen, stops while its section is folded or another fractal is shown, and ends with the window (`FractalControls.close`).
+
+As built in step 3, a pair of a map and its pictures is one module and one content:
+
+- The content knows which side is shown, the marked point, and the viewport of the other side (`FractalContent.otherSide`), so undo covers all of them. The quality of the
+  other side is in `SceneState.otherSide`.
+- `ExplorerModel.showOtherSide` turns any such content. `SideSwitch` has a button for each `FractalModule.sideNames`.
+- `MarkedPoint` is what a pair implements to use `PointHandle`, `PointMouseHandler` and `OtherSidePicture`. These know no fractal, so Nova and the map of a root can use them.
 
 ### Files
 - Scenes and renders saved until now open unchanged and give the same picture.
 - New scenes also store the marked point and the viewport of the other side, next to the parameters and not among them: moving the marker on a map must neither
   recalculate the map nor make a stored render of it look changed.
+- As built: the optional field `otherSide` has the fractal, parameters, viewport and both qualities of the other side. It is left out if there is nothing special about them, so files of
+  1.2.0 are written again as they were. That is why the usual c, −0.8 + 0.156i, must never change. The format version stays the same.
 - An older version of the app must refuse what it does not know instead of showing something wrong. It does so for unknown fractals but ignores unknown fields.
   Therefore every side has an id of its own.
 

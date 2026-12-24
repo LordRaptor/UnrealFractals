@@ -86,7 +86,7 @@ final class RootHandles extends Pane {
         void show(RootEntry entry, CanvasGeometry geometry) {
             double x = geometry.x(entry.position().re());
             double y = geometry.y(entry.position().im());
-            double margin = 2 * RootHitTest.GRAB_RADIUS;
+            double margin = 2 * CanvasGeometry.GRAB_RADIUS;
             boolean near = x > -margin && y > -margin && x < geometry.width() + margin && y < geometry.height() + margin;
             setVisible(near); // positions far outside could be too large for the graphics card
             if (near) {

@@ -4,6 +4,7 @@ import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import lu.unreal.fractals.coloring.Coloring;
 import lu.unreal.fractals.json.FileFormatException;
+import lu.unreal.fractals.scene.Quality;
 import lu.unreal.fractals.scene.SceneCodec;
 import lu.unreal.fractals.storage.RenderSettings;
 
@@ -82,7 +83,7 @@ final class SceneDocument {
         Path file = chosen.get();
         try {
             // Only the file tells which fractal will be replaced.
-            if (mayDiscard(model.modules().of(read(file).definition()))) {
+            if (mayLeave(model.modules().of(read(file).definition()))) {
                 replace(read(file), file); // again, because the answer may have been to save to this file
             }
         } catch (IOException | FileFormatException e) {
@@ -103,10 +104,11 @@ final class SceneDocument {
         try {
             SceneState scene = SceneState.of(model.modules(), render, coloring, model.state().previewQuality());
             FractalModule module = model.modules().of(scene.definition());
-            if (!mayDiscard(module)) {
+            if (!mayLeave(module)) {
                 return false;
             }
-            replace(scene.withPreviewQuality(model.stateOf(module).previewQuality()), null);
+            Quality previewQuality = model.stateOf(module).side(render.definition().fractal()).previewQuality();
+            replace(scene.withPreviewQuality(previewQuality), null);
             return true;
         } catch (FileFormatException e) {
             dialogs().showError("The scene could not be loaded", describe(e));
@@ -166,7 +168,10 @@ final class SceneDocument {
         return modules.stream().allMatch(this::mayLeave);
     }
 
-    /** Looking around in the starting scene is usually not worth saving, which its module decides. */
+    /**
+     * Asks before the scene of one fractal is lost, whatever the reason. Looking around in a scene without a file is usually
+     * not worth saving, which its module decides.
+     */
     private boolean mayLeave(FractalModule module) {
         Saved before = savedOfAll.get(module);
         SceneState now = model.stateOf(module);

@@ -27,6 +27,7 @@ public final class SceneCodec {
 
     static final String FORMAT = "fractal-explorer-scene";
     static final int VERSION = 1;
+    private static final String OTHER_SIDE = "otherSide";
 
     private final Gson gson = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private final List<Fractal<?>> fractals;
@@ -49,7 +50,26 @@ public final class SceneCodec {
         json.add("finalQuality", DescriptionJson.write(scene.finalQuality()));
         json.add("outputSize", DescriptionJson.write(scene.outputSize()));
         json.add("coloring", DescriptionJson.write(scene.coloring()));
+        if (scene.otherSide() != null) {
+            json.add(OTHER_SIDE, write(scene.otherSide()));
+        }
         return gson.toJson(json) + "\n";
+    }
+
+    private static JsonObject write(FractalScene.OtherSide side) {
+        JsonObject json = new JsonObject();
+        DescriptionJson.addDefinition(json, side.definition());
+        json.add("viewport", DescriptionJson.write(side.viewport()));
+        json.add("previewQuality", DescriptionJson.write(side.previewQuality()));
+        json.add("finalQuality", DescriptionJson.write(side.finalQuality()));
+        return json;
+    }
+
+    private FractalScene.OtherSide readOtherSide(JsonFields json) throws FileFormatException {
+        return new FractalScene.OtherSide(DescriptionJson.readDefinition(json, fractals),
+                DescriptionJson.readViewport(json.object("viewport")),
+                DescriptionJson.readQuality(json.object("previewQuality")),
+                DescriptionJson.readQuality(json.object("finalQuality")));
     }
 
     public FractalScene read(String text) throws FileFormatException {
@@ -71,7 +91,8 @@ public final class SceneCodec {
         Coloring coloring = DescriptionJson.readColoring(json.object("coloring"), definition);
         return new FractalScene(definition, viewport, shape, DescriptionJson.readQuality(preview),
                 preview.flag("useFinalQuality"), DescriptionJson.readQuality(json.object("finalQuality")),
-                DescriptionJson.readSize(json.object("outputSize")), coloring);
+                DescriptionJson.readSize(json.object("outputSize")), coloring,
+                json.has(OTHER_SIDE) ? readOtherSide(json.object(OTHER_SIDE)) : null);
     }
 
     /** Replaces the file only after everything was written, so that a failure never damages an existing scene. */
