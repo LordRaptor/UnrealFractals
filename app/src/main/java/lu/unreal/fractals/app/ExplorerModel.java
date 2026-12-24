@@ -328,6 +328,25 @@ final class ExplorerModel {
         }
     }
 
+    /**
+     * Shows the other side of a fractal, as it was left. Together with the change of the content, this is one step for undo.
+     *
+     * @param content has two sides, and does not need to be the one being shown. As with {@link #changeContent}, it is for
+     *                the module, and nothing happens while another fractal is shown
+     */
+    void showOtherSide(FractalContent content) {
+        FractalModule module = modules.of(content.definition());
+        if (!module.equals(module())) {
+            return;
+        }
+        endGesture();
+        FractalContent.OtherSide next = content.otherSide();
+        List<Integer> colors = content.parts().stream().<Integer>map(ColoredPart::rgb).toList();
+        FractalContent turned = module.read(next.definition(), colors)
+                .withOtherSide(new FractalContent.OtherSide(content.definition(), viewport()));
+        changeDesign(new Design(turned, next.viewport(), coloring()));
+    }
+
     /** @param id of a part of the content; selects nothing if there is no such part */
     void selectPart(int id) {
         selectedPart.set(content().parts().stream().anyMatch(part -> part.id() == id) ? id : ColoredPart.NONE);

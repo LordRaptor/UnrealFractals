@@ -4,6 +4,7 @@ import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import lu.unreal.fractals.coloring.Coloring;
 import lu.unreal.fractals.json.FileFormatException;
+import lu.unreal.fractals.scene.Quality;
 import lu.unreal.fractals.scene.SceneCodec;
 import lu.unreal.fractals.storage.RenderSettings;
 
@@ -106,7 +107,8 @@ final class SceneDocument {
             if (!mayDiscard(module)) {
                 return false;
             }
-            replace(scene.withPreviewQuality(model.stateOf(module).previewQuality()), null);
+            Quality previewQuality = model.stateOf(module).side(render.definition().fractal()).previewQuality();
+            replace(scene.withPreviewQuality(previewQuality), null);
             return true;
         } catch (FileFormatException e) {
             dialogs().showError("The scene could not be loaded", describe(e));

@@ -1,5 +1,6 @@
 package lu.unreal.fractals.app;
 
+import lu.unreal.fractals.engine.Viewport;
 import lu.unreal.fractals.fractal.FractalDefinition;
 
 import java.util.List;
@@ -27,4 +28,38 @@ interface FractalContent {
 
     /** The parameters in one line, to recognize a stored render. */
     String summary();
+
+    /** What the status bar says about it, or an empty text. */
+    default String status() {
+        return "";
+    }
+
+    /**
+     * What a fractal with two sides shows on the other one. Such a pair is a map and the picture for a point of it: the
+     * content holds both, and which of them is shown.
+     *
+     * @param viewport where it was left
+     */
+    record OtherSide(FractalDefinition<?> definition, Viewport viewport) {
+    }
+
+    /** The side that is not shown, or null if there is only one. */
+    default OtherSide otherSide() {
+        return null;
+    }
+
+    /** What {@link #otherSide} is if a file says nothing about it. Must stay as it is, because those files look like that. */
+    default OtherSide usualOtherSide() {
+        return otherSide();
+    }
+
+    /** @param side of the same fractal as {@link #otherSide} */
+    default FractalContent withOtherSide(OtherSide side) {
+        throw new UnsupportedOperationException("There is only one side");
+    }
+
+    /** Whether the parameters are the same, and at most the viewports or the side being shown are not. */
+    default boolean differsOnlyInView(FractalContent other) {
+        return equals(other);
+    }
 }
