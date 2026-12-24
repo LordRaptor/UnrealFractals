@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # never stop a release halfway
 jobs:
   windows:
     runs-on: windows-latest
@@ -21,8 +21,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew build :app:installDist
       - run: ./scripts/smoke-test-app.ps1
-      - run: ./gradlew :app:appImage
-      - run: ./scripts/smoke-test-app.ps1 -Image
+      - run: ./scripts/build-release.ps1 -Version 0.0.1 # what the release job does, with any number
       - uses: actions/upload-artifact@v7
         with:
           name: fractal-explorer-windows
@@ -44,3 +43,27 @@ jobs:
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew :core:build
+  # Publishes a new version if the commits since the last one call for it. Their messages decide which; see the README.
+  release:
+    if: github.event_name == 'push'
+    needs: [windows, core-linux]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # semantic-release reads all commits and tags
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+      - run: npm ci --prefix .github/release --ignore-scripts
+      - run: node .github/release/node_modules/semantic-release/bin/semantic-release.js
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

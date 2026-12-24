@@ -9,6 +9,11 @@ fractal change, then export it in high resolution, for example as a large print.
 
 ## Starting it
 
+Download the newest `fractal-explorer-...-windows.zip` from the [releases](https://github.com/LordRaptor/newton-fractals/releases),
+unpack it and start `Fractal Explorer.exe`. It needs no Java.
+
+To build it yourself instead:
+
 With JDK 25 installed, run `./gradlew :app:run` in this folder (`gradlew.bat :app:run` in cmd). Gradle is downloaded by the
 wrapper.
 
@@ -97,6 +102,18 @@ the sidebar and the format of the scene files follow from the settings that it d
 
 The [design](docs/superpowers/specs/2026-12-23-fractal-explorer-design.md) explains how it all works, and the
 [roadmap](docs/roadmap.md) what was done and what may come later. The render system is meant to work for other fractals too.
+
+## Releases
+
+Every change on `master` that passes all checks can become a release: [semantic-release](https://semantic-release.gitbook.io) reads
+the commit messages since the last one, chooses the version, writes the notes and attaches the Windows app.
+
+| Message starts with | New version |
+|---|---|
+| `fix:` or `perf:` | 1.0.0 → 1.0.1 |
+| `feat:` | 1.0.0 → 1.1.0 |
+| any of them, with a line `BREAKING CHANGE: ...` at the end | 1.0.0 → 2.0.0 |
+| `docs:`, `test:`, `refactor:`, `build:`, `ci:`, `chore:` | none |
 
 ## Projects
 
