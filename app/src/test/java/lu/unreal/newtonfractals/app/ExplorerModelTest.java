@@ -1,6 +1,7 @@
 package lu.unreal.newtonfractals.app;
 
 import lu.unreal.newtonfractals.app.ExplorerModel.Limit;
+import lu.unreal.newtonfractals.coloring.ChoiceSetting;
 import lu.unreal.newtonfractals.coloring.ColorModel;
 import lu.unreal.newtonfractals.coloring.ColorSetting;
 import lu.unreal.newtonfractals.coloring.NumberSetting;
@@ -371,7 +372,7 @@ class ExplorerModelTest {
     @Test
     void anOlderPictureGetsTheNewColorsOfItsOwnRoots() {
         model.setColorSetting(model.coloring().model(), strength(), 0.0);
-        RootList calculated = model.roots();
+        PictureSource calculated = model.state().pictureSource();
         model.setRootColor(1, 0x111111);
         model.removeRoot(1);
         model.setRootColor(3, 0x333333);
@@ -379,11 +380,43 @@ class ExplorerModelTest {
         TileData data = new TileData(model.coloring().model().channels(), 3, 1);
         System.arraycopy(new byte[]{0, 1, 2}, 0, data.bytes(NewtonKernel.ROOT), 0, 3);
         int[] argb = new int[3];
-        model.sceneColoring().forRoots(calculated).color(data, argb);
-        List<Integer> original = calculated.colors();
+        model.sceneColoring().forPicture(calculated).color(data, argb);
+        List<Integer> original = calculated.roots().colors();
         assertEquals(0xFF000000 | original.get(0), argb[0], "a root that is gone keeps its color");
         assertEquals(0xFF000000 | original.get(1), argb[1]);
         assertEquals(0xFF333333, argb[2]);
+    }
+
+    @Test
+    void theClassicModelsCanUseTheColorsOfTheRoots() {
+        model.setColorModel(smooth());
+        ChoiceSetting source = (ChoiceSetting) setting(smooth(), "colorsFrom");
+        assertTrue(model.setColorSetting(smooth(), source, source.options().getLast()));
+        PreviewRequest request = model.previewRequestProperty().get();
+        model.setRootColor(1, 0x123456);
+        assertEquals(request, model.previewRequestProperty().get());
+        TileData data = new TileData(smooth().channels(), 1, 1);
+        data.floats(NewtonKernel.MAX_ABS)[0] = (float) Math.PI; // the brightest ring
+        int[] argb = new int[1];
+        model.sceneColoring().forPicture(model.state().pictureSource()).color(data, argb);
+        assertEquals(0xFF123456, argb[0]);
+    }
+
+    /** The number of iterations that is normal depends on A, so a late picture needs the A that it was calculated with. */
+    @Test
+    void anOlderPictureIsColoredForItsOwnFormula() {
+        model.setFactor(0.5, 0);
+        PictureSource calculated = model.state().pictureSource();
+        TileData data = new TileData(model.coloring().model().channels(), 1, 1);
+        data.shorts(NewtonKernel.ITERATIONS)[0] = 25;
+        int[] expected = new int[1];
+        model.sceneColoring().forPicture(calculated).color(data, expected);
+        model.setFactor(1, 0);
+        int[] argb = new int[1];
+        model.sceneColoring().forPicture(calculated).color(data, argb);
+        assertEquals(expected[0], argb[0]);
+        model.sceneColoring().forPicture(model.state().pictureSource()).color(data, argb);
+        assertTrue((argb[0] & 0xFF) < (expected[0] & 0xFF), "25 iterations are many for A = 1");
     }
 
     /** Opening a scene gives new identities to roots that may be at the same places as before. */

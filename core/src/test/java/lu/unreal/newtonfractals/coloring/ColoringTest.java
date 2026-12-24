@@ -5,8 +5,10 @@ import lu.unreal.newtonfractals.coloring.ChoiceSetting.Option;
 import lu.unreal.newtonfractals.coloring.NumberSetting.Slider;
 import lu.unreal.newtonfractals.engine.Channel;
 import lu.unreal.newtonfractals.engine.TileColoring;
+import lu.unreal.newtonfractals.fractal.FractalDefinition;
 import lu.unreal.newtonfractals.json.FileFormatException;
 import lu.unreal.newtonfractals.json.JsonFields;
+import lu.unreal.newtonfractals.storage.TestFractal;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -33,6 +35,8 @@ class ColoringTest {
     private static final ColorModel FIRST = new Model("first", SIZE, TINT, PARTS);
     private static final ColorModel SECOND = new Model("second", SIZE, BRIGHT, EDGE);
     private static final List<ColorModel> MODELS = List.of(FIRST, SECOND);
+    private static final FractalDefinition<?> FRACTAL =
+            new FractalDefinition<>(new TestFractal(1, region -> { }, MODELS), 0);
 
     private final Coloring defaults = Coloring.defaults(MODELS);
 
@@ -54,7 +58,7 @@ class ColoringTest {
 
         /** Colors everything with the size, to see that the right values arrive. */
         @Override
-        public TileColoring createColoring(SettingValues values) {
+        public TileColoring createColoring(SettingValues values, FractalDefinition<?> definition) {
             int color = values.get(SIZE).intValue();
             return (data, argb) -> Arrays.fill(argb, color);
         }
@@ -84,9 +88,17 @@ class ColoringTest {
         assertNotEquals(defaults, defaults.withModel(SECOND));
     }
 
+    @Test
+    void refusesAFractalWithOtherModels() {
+        var other = new FractalDefinition<>(new TestFractal(), 0);
+        assertThrows(IllegalArgumentException.class, () -> defaults.createColoring(other));
+        assertThrows(IllegalArgumentException.class, () -> defaults.checkBelongsTo(other));
+        defaults.checkBelongsTo(FRACTAL);
+    }
+
     private static int color(Coloring coloring) {
         int[] argb = new int[1];
-        coloring.createColoring().color(null, argb);
+        coloring.createColoring(FRACTAL).color(null, argb);
         return argb[0];
     }
 
@@ -126,6 +138,16 @@ class ColoringTest {
         assertEquals(defaults.withModel(SECOND), read("{\"model\":\"second\",\"settings\":{}}", 3));
         assertEquals(defaults, read("""
                 {"model":"first","settings":{"later":1},"otherSettings":{"third":{"size":-1}}}""", 3));
+    }
+
+    /** A model may have begun to use the colors of the parts after the file was written. */
+    @Test
+    void theColorsOfThePartsInAFileReachEveryModel() throws Exception {
+        Model third = new Model("third", PARTS);
+        Coloring read = Coloring.read(JsonFields.parse("""
+                {"model":"third","settings":{},"otherSettings":{"first":{"parts":["#000001","#000002"]}}}"""),
+                List.of(FIRST, SECOND, third), 2);
+        assertEquals(List.of(1, 2), read.values().get(PARTS));
     }
 
     @Test

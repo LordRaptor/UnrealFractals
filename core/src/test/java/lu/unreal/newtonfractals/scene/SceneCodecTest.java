@@ -164,6 +164,10 @@ class SceneCodecTest {
         Coloring read = codec.read(text).coloring();
         assertEquals(List.of(0x52A7FF, 0xFF52A0), read.partColors());
         assertEquals(expected, read.withPartColors(List.of()));
+        for (ColorModel model : read.models().subList(0, 3)) {
+            assertEquals(read, read.withModel(model).withPartColors(List.of(0x52A7FF, 0xFF52A0)).withModel(read.model()),
+                    "every model has the colors of the roots");
+        }
     }
 
     @Test
@@ -262,7 +266,7 @@ class SceneCodecTest {
         }
 
         @Override
-        public TileColoring createColoring(SettingValues values) {
+        public TileColoring createColoring(SettingValues values, FractalDefinition<?> definition) {
             throw new UnsupportedOperationException();
         }
     };

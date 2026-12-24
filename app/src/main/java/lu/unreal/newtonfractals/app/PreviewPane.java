@@ -133,7 +133,7 @@ final class PreviewPane extends Region {
         PreviewRequest wanted = model.previewRequestProperty().get();
         if (!wanted.equals(requested)) {
             requested = wanted;
-            preview.show(wanted, model.roots());
+            preview.show(wanted, model.state().pictureSource());
         }
     }
 

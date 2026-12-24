@@ -67,7 +67,7 @@ record SceneState(Design design, double epsilon, FrameShape frameShape, Quality 
         return new RenderSettings(definition(), design.viewport(), finalQuality, outputSize, dpi);
     }
 
-    private FractalDefinition<NewtonFormula> definition() {
+    FractalDefinition<NewtonFormula> definition() {
         return new FractalDefinition<>(NewtonFractal.INSTANCE, formula());
     }
 
@@ -93,6 +93,11 @@ record SceneState(Design design, double epsilon, FrameShape frameShape, Quality 
             case THREE_TO_TWO -> AspectRatio.of(3, 2);
             case SIXTEEN_TO_NINE -> AspectRatio.of(16, 9);
         };
+    }
+
+    /** What a picture of this scene is calculated with. */
+    PictureSource pictureSource() {
+        return new PictureSource(design.roots(), definition());
     }
 
     SceneColoring sceneColoring() {

@@ -108,8 +108,9 @@ between threads; any scratch memory belongs to the call.
   edited in the list of the parts.
 - Scenes and `coloring.json` store the chosen model's identifier and settings, and those of the other models. Settings that
   are missing have their default. An unknown chosen model or an invalid value is an error with a message.
-- The sample values and the settings are all that colors may depend on, not even on the iteration limit, so that tiles fit
-  together and the preview matches the final image.
+- Colors may depend on the sample values, the settings and the parameters of the fractal, but not on the picture as a whole
+  or the iteration limit, so that tiles fit together and the preview matches the final image. The parameters are those that
+  the values were calculated with: a stored render uses its own, and a late preview picture those from before the change.
 - One stored render can be exported with several models, each to its own PNG, from the same tiles.
 
 ### Viewport
@@ -175,7 +176,8 @@ replace them before the next supersampling, there is never more than one supersa
 
 Painting always takes the newest channels and the newest colors, one painting at a time and never on the JavaFX thread.
 Changes that arrive meanwhile are covered together by the next one. The root index of a picture refers to the roots it was
-calculated with, whose current colors are found by the identity of the root.
+calculated with, whose current colors are found by the identity of the root. A color model that uses the parameters, such
+as A, also gets those of the picture.
 
 Targets **(call)**, for degree 8 or lower, A = 1, 1200x800, the default viewport and default preview quality on the
 user's machine: at least 30 updates per second while dragging, and full resolution within 500 ms of pausing. The
@@ -234,9 +236,20 @@ root has one color.
 The first version ships at least these three; more can follow at any time.
 - **By root (default):** each root has its own color, editable in the sidebar, shaded by iterations and/or maxAbs. The
   shade is `x / (1 + x)` with `x = (value / middle) ^ contrast`. It depends on ratios, so fast and slow fractals both have
-  visible shades with the same settings. Settings: what to shade by, strength, contrast, middle iterations, middle distance.
+  visible shades with the same settings. Settings: what to shade by, strength, contrast, middle iterations, middle distance,
+  and whether to even out A.
+- **Evening out A (on by default):** near a root of multiplicity m, a step multiplies the distance to the root by
+  q = |1 - A/m|, unless m = 1 and A = 1, where it squares it. So all samples need about ln(epsilon) / ln(q) iterations at the
+  end, 15 for A = 0.5 and over 100 for A = 1.9, which would darken the whole picture. By root therefore subtracts how many
+  more iterations the end takes than for a simple root with A = 1: from a quarter of the typical distance between roots to
+  where the kernel stops, with each step squaring or multiplying by q, whichever is slower. The distance between roots makes
+  it work for scenes of any size. For A far below 1, what is left is also scaled by sqrt(2|A|/m), because the way to
+  the root takes more steps too. The result changes continuously with A, and nothing changes for simple roots with A = 1.
 - **Classic Periodic** and **Classic Smooth:** hue from the angle of the final z, with the old formulas for saturation
-  and brightness, including their adjustable constants. Both also have a hue shift. Angles just below a full circle, and
+  and brightness, including their adjustable constants. The hue is only one way to get colors, so "Colors from" can be set to
+  the roots instead: then the hue is that of the root's color, and its saturation and value (as in HSV) are multiplied by those
+  of the formula. Where the formula gives 1 and 1, the color of the root itself appears. With the angle, both also have a
+  hue shift. Angles just below a full circle, and
   those of a z within 1e-4 of 0, count as 0; otherwise a root at 0 or on the positive real axis would flicker.
   This has two limits: different roots closer to 0 than 1e-4 have the same hue, and with a large epsilon the final z can be
   further than that from a root at 0, which then still flickers.

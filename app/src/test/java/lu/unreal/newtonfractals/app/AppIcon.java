@@ -62,7 +62,7 @@ final class AppIcon {
         TileData data = new TileData(kernel.channels(), samples, samples);
         kernel.compute(new TileRegion(scene.viewport().grid(samples, samples), 0, 0, samples, samples), data, Cancellation.NEVER);
         int[] colors = new int[samples * samples];
-        scene.coloring().createColoring().color(data, colors);
+        scene.coloring().createColoring(scene.definition()).color(data, colors);
         int[] averaged = average(average(colors, samples / 4), size);
         BufferedImage icon = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < size; y++) {

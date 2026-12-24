@@ -116,7 +116,7 @@ final class GatedFractal implements Fractal<Integer> {
         }
 
         @Override
-        public TileColoring createColoring(SettingValues values) {
+        public TileColoring createColoring(SettingValues values, FractalDefinition<?> definition) {
             return (data, colors) -> java.util.Arrays.fill(colors, argb);
         }
     }

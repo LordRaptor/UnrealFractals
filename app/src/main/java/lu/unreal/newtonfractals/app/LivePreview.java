@@ -32,8 +32,8 @@ final class LivePreview implements AutoCloseable {
     private final PreviewRenderer renderer = new PreviewRenderer(engine, new Listener());
     private final ExecutorService recolorer = Executors.newSingleThreadExecutor(
             Thread.ofPlatform().name("recoloring").daemon().factory());
-    /** What each kernel was made for. An older picture may still be calculated while the roots already changed. */
-    private final Map<TileKernel, RootList> roots = Collections.synchronizedMap(new WeakHashMap<>());
+    /** What each kernel was made for. An older picture may still be calculated while the scene already changed. */
+    private final Map<TileKernel, PictureSource> sources = Collections.synchronizedMap(new WeakHashMap<>());
     private final Executor uiThread;
 
     private final ReadOnlyObjectWrapper<PaintedFrame> frame = new ReadOnlyObjectWrapper<>();
@@ -81,11 +81,11 @@ final class LivePreview implements AutoCloseable {
     /**
      * Starts calculating this and returns at once.
      *
-     * @param roots those that the kernel of the request was made for
+     * @param source what the kernel of the request was made for
      */
-    void show(PreviewRequest request, RootList roots) {
+    void show(PreviewRequest request, PictureSource source) {
         if (!closed) {
-            this.roots.put(request.kernel(), roots);
+            sources.put(request.kernel(), source);
             renderer.update(request);
         }
     }
@@ -121,7 +121,7 @@ final class LivePreview implements AutoCloseable {
             PaintedFrame painted = null;
             Throwable problem = null;
             try {
-                painted = PaintedFrame.paint(values, colors, roots.get(values.request().kernel()));
+                painted = PaintedFrame.paint(values, colors, sources.get(values.request().kernel()));
             } catch (Throwable e) {
                 problem = e;
             }

@@ -229,9 +229,7 @@ public final class StoredRender {
     }
 
     private static void requireMatch(RenderSettings settings, Coloring coloring) {
-        if (!coloring.models().equals(settings.definition().fractal().colorModels())) {
-            throw new IllegalArgumentException("The coloring belongs to another fractal");
-        }
+        coloring.checkBelongsTo(settings.definition());
     }
 
     /**

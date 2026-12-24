@@ -6,6 +6,7 @@ import lu.unreal.newtonfractals.engine.TileColoring;
 import lu.unreal.newtonfractals.engine.TileData;
 import lu.unreal.newtonfractals.engine.TileRegion;
 import lu.unreal.newtonfractals.engine.Viewport;
+import lu.unreal.newtonfractals.fractal.FractalDefinition;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Mode;
@@ -26,9 +27,11 @@ public class ColoringBenchmark {
     private static final int SIZE = 512;
 
     /** By root with both kinds of shading reads the most channels, so it has a case of its own. */
-    @Param({"by-root", "by-root both", "classic-periodic", "classic-smooth", "grayscale"})
+    @Param({"by-root", "by-root both", "classic-periodic", "classic-periodic roots", "classic-smooth",
+            "classic-smooth roots", "grayscale"})
     String model;
 
+    private FractalDefinition<?> definition;
     private Coloring settings;
     private TileColoring coloring;
     private TileData data;
@@ -36,7 +39,10 @@ public class ColoringBenchmark {
 
     @Setup
     public void setUp() {
-        NewtonKernel kernel = new NewtonKernel(EvaluationBenchmark.parameters(8, 1, 0));
+        NewtonParameters parameters = EvaluationBenchmark.parameters(8, 1, 0);
+        definition = new FractalDefinition<>(NewtonFractal.INSTANCE, new NewtonFormula(parameters.roots(), parameters.aRe(),
+                parameters.aIm(), parameters.epsilon()));
+        NewtonKernel kernel = new NewtonKernel(parameters);
         data = new TileData(kernel.channels(), SIZE, SIZE);
         kernel.compute(new TileRegion(Viewport.DEFAULT.grid(SIZE, SIZE), 0, 0, SIZE, SIZE), data, Cancellation.NEVER);
         settings = Coloring.defaults(NewtonFractal.INSTANCE.colorModels());
@@ -45,7 +51,10 @@ public class ColoringBenchmark {
         if (model.endsWith("both")) {
             settings = settings.with(ByRootModel.INSTANCE, ByRootModel.SHADE_BY, ByRootModel.BY_BOTH);
         }
-        coloring = settings.createColoring();
+        if (model.endsWith("roots")) {
+            settings = settings.with(settings.model(), ClassicColoring.COLORS_FROM, ClassicColoring.FROM_ROOTS);
+        }
+        coloring = settings.createColoring(definition);
     }
 
     @Benchmark
@@ -57,6 +66,6 @@ public class ColoringBenchmark {
     /** What every change of a setting costs in addition: the lookup tables. */
     @Benchmark
     public TileColoring create() {
-        return settings.createColoring();
+        return settings.createColoring(definition);
     }
 }
