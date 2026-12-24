@@ -5,4 +5,4 @@ gradlew text eol=lf
 *.ico binary
 *.png binary
 # Files as an earlier version saved them.
-app/src/test/resources/lu/unreal/newtonfractals/app/saved/** -text
+app/src/test/resources/lu/unreal/fractals/app/saved/** -text

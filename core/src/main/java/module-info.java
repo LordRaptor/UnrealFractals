@@ -1,17 +1,17 @@
-module lu.unreal.newtonfractals.core {
+module lu.unreal.fractals.core {
     requires transitive com.google.gson;
 
-    exports lu.unreal.newtonfractals.coloring;
-    exports lu.unreal.newtonfractals.engine;
-    exports lu.unreal.newtonfractals.export;
-    exports lu.unreal.newtonfractals.files;
-    exports lu.unreal.newtonfractals.fractal;
-    exports lu.unreal.newtonfractals.fractal.escape;
-    exports lu.unreal.newtonfractals.fractal.mandelbrot;
-    exports lu.unreal.newtonfractals.fractal.newton;
-    exports lu.unreal.newtonfractals.job;
-    exports lu.unreal.newtonfractals.json;
-    exports lu.unreal.newtonfractals.math;
-    exports lu.unreal.newtonfractals.scene;
-    exports lu.unreal.newtonfractals.storage;
+    exports lu.unreal.fractals.coloring;
+    exports lu.unreal.fractals.engine;
+    exports lu.unreal.fractals.export;
+    exports lu.unreal.fractals.files;
+    exports lu.unreal.fractals.fractal;
+    exports lu.unreal.fractals.fractal.escape;
+    exports lu.unreal.fractals.fractal.mandelbrot;
+    exports lu.unreal.fractals.fractal.newton;
+    exports lu.unreal.fractals.job;
+    exports lu.unreal.fractals.json;
+    exports lu.unreal.fractals.math;
+    exports lu.unreal.fractals.scene;
+    exports lu.unreal.fractals.storage;
 }

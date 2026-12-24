@@ -23,7 +23,7 @@ tasks.register('exportSpeed', JavaExec) {
     group = 'verification'
     description = 'Measures calculating and exporting a large print. Needs about 0.6 GB in build/export-speed.'
     classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'lu.unreal.newtonfractals.export.ExportSpeed'
+    mainClass = 'lu.unreal.fractals.export.ExportSpeed'
     args providers.gradleProperty('exportDirectory')
             .getOrElse(layout.buildDirectory.dir('export-speed').get().asFile.path)
     maxHeapSize = providers.gradleProperty('exportHeap').getOrNull()

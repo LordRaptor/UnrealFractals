@@ -24,7 +24,7 @@ jobs:
       - run: ./scripts/build-release.ps1 -Version 0.0.1 # what the release job does, with any number
       - uses: actions/upload-artifact@v7
         with:
-          name: fractal-explorer-windows
+          name: unreal-fractals-windows
           path: app/build/app-image/
           if-no-files-found: error
       - uses: actions/upload-artifact@v7

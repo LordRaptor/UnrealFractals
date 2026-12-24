@@ -7,17 +7,17 @@ param(
     # Tests the app image instead of the installed app, and hides every installed Java from it.
     [switch] $Image,
     # Tests an app image in another folder.
-    [string] $ImageFolder = (Join-Path $PSScriptRoot '..\app\build\app-image\Fractal Explorer')
+    [string] $ImageFolder = (Join-Path $PSScriptRoot '..\app\build\app-image\Unreal Fractals')
 )
 $ErrorActionPreference = 'Stop'
 if ($Image) {
-    $app = Join-Path $ImageFolder 'Fractal Explorer.exe' | Resolve-Path
+    $app = Join-Path $ImageFolder 'Unreal Fractals.exe' | Resolve-Path
 } else {
     $app = Join-Path $PSScriptRoot '..\app\build\install\app\bin\app.bat' | Resolve-Path
 }
 $errorLog = New-TemporaryFile
 $outputLog = New-TemporaryFile
-$appData = Join-Path ([IO.Path]::GetTempPath()) "fractal-explorer-smoke-test-$([guid]::NewGuid())"
+$appData = Join-Path ([IO.Path]::GetTempPath()) "unreal-fractals-smoke-test-$([guid]::NewGuid())"
 $null = New-Item -ItemType Directory $appData
 
 function Get-Descendant([int] $ParentId) {
@@ -48,17 +48,17 @@ while (-not $window -and -not $launcher.HasExited -and (Get-Date) -lt $deadline)
     Start-Sleep -Milliseconds 250
     $window = @($launcher.Id) + @(Get-Descendant $launcher.Id | ForEach-Object { $_.ProcessId }) |
         ForEach-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue } |
-        Where-Object { $_.MainWindowTitle -eq 'Fractal Explorer' } | Select-Object -First 1
+        Where-Object { $_.MainWindowTitle -eq 'Unreal Fractals' } | Select-Object -First 1
 }
 
 $problem = $null
 if (-not $window) {
-    $problem = 'The Fractal Explorer window did not appear.'
+    $problem = 'The Unreal Fractals window did not appear.'
 } else {
     $null = $window.CloseMainWindow()
     if (-not $launcher.WaitForExit(15000)) { $problem = 'The app did not end after its window was closed.' }
     elseif ($launcher.ExitCode -ne 0) { $problem = "The app ended with exit code $($launcher.ExitCode)." }
-    elseif (-not (Test-Path (Join-Path $appData 'Fractal Explorer\*'))) {
+    elseif (-not (Test-Path (Join-Path $appData 'Unreal Fractals\*'))) {
         $problem = 'The app did not save its settings in the folder for this test.'
     }
 }

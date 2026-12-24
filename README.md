@@ -1,6 +1,6 @@
-# Newton Fractals
+# Unreal Fractals
 
-[![Build](https://github.com/LordRaptor/newton-fractals/actions/workflows/build.yml/badge.svg)](https://github.com/LordRaptor/newton-fractals/actions/workflows/build.yml)
+[![Build](https://github.com/LordRaptor/UnrealFractals/actions/workflows/build.yml/badge.svg)](https://github.com/LordRaptor/UnrealFractals/actions/workflows/build.yml)
 
 An interactive fractal explorer for Newton fractals and the Mandelbrot set: place and drag the roots of a polynomial and watch the
 fractal change, or zoom into the edge of the set, then export it in high resolution, for example as a large print.
@@ -9,16 +9,16 @@ fractal change, or zoom into the edge of the set, then export it in high resolut
 
 ## Starting it
 
-Download the newest `fractal-explorer-...-windows.zip` from the [releases](https://github.com/LordRaptor/newton-fractals/releases),
-unpack it and start `Fractal Explorer.exe`. It needs no Java.
+Download the newest `unreal-fractals-...-windows.zip` from the [releases](https://github.com/LordRaptor/UnrealFractals/releases),
+unpack it and start `Unreal Fractals.exe`. It needs no Java.
 
 To build it yourself instead:
 
 With JDK 25 installed, run `./gradlew :app:run` in this folder (`gradlew.bat :app:run` in cmd). Gradle is downloaded by the
 wrapper.
 
-`./gradlew :app:appImage` makes a Windows app that needs no Java: start `Fractal Explorer.exe` in
-`app/build/app-image/Fractal Explorer`. The whole folder can be moved, but the .exe needs the files next to it. It is not
+`./gradlew :app:appImage` makes a Windows app that needs no Java: start `Unreal Fractals.exe` in
+`app/build/app-image/Unreal Fractals`. The whole folder can be moved, but the .exe needs the files next to it. It is not
 signed, so Windows or an antivirus program may warn about it or block it; `./gradlew :app:run` works without it.
 
 ## First steps
@@ -112,7 +112,7 @@ Requires JDK 25. The commands work as written in PowerShell; in cmd, use `gradle
 | `./gradlew :core:jmh` | Runs the benchmarks (not part of `build`) |
 | `./gradlew :app:previewSpeed` | Measures the preview in the real window, about a minute and a half; see [the results](docs/benchmarks/preview.md) |
 | `./gradlew :core:exportSpeed` | Measures calculating and exporting a large print, about a minute and 0.6 GB; see [the results](docs/benchmarks/export.md) |
-| `./gradlew :app:appImage` | Makes `Fractal Explorer.exe` with its own Java runtime, about 90 MB |
+| `./gradlew :app:appImage` | Makes `Unreal Fractals.exe` with its own Java runtime, about 90 MB |
 | `./gradlew :app:appIcon` | Draws the icon again from the scenes in `app/src/icon` |
 | `./gradlew :app:windowPictures` | Saves pictures of the window in `app/build/window-pictures` |
 | `./gradlew :app:installDist` | Puts a runnable copy in `app/build/install/app`; needs JDK 25 on the machine, and works only on the operating system it was built on |

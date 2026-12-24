@@ -1,7 +1,7 @@
-module lu.unreal.newtonfractals.app {
+module lu.unreal.fractals.app {
     requires javafx.controls;
-    requires lu.unreal.newtonfractals.core;
+    requires lu.unreal.fractals.core;
 
     // JavaFX creates the application class by reflection.
-    exports lu.unreal.newtonfractals.app to javafx.graphics;
+    exports lu.unreal.fractals.app to javafx.graphics;
 }
