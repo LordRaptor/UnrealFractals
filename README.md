@@ -54,9 +54,10 @@ not calculate anything again.
 
 ## Exporting
 
-**Export image** asks for the size in pixels, centimeters or inches, the quality, and a folder. The frame in the preview shows
-exactly what the image will contain. The render then runs in the background while you go on exploring. It can be paused,
-cancelled and continued at any time, also after closing the app: finished parts stay in the folder.
+**Export image** asks for the size, the quality, and a folder. Choose a common resolution, such as that of your screen or 4K, or
+type a size in pixels, centimeters or inches. The picture is never stretched: a wider image shows more at the sides. The frame in
+the preview shows exactly what the image will contain. The render then runs in the background while you go on exploring. It can
+be paused, cancelled and continued at any time, also after closing the app: finished parts stay in the folder.
 
 Every render has a folder of its own, with the image in `images`. The other files are what was calculated. With them,
 **File > Open render** can write the same picture in other colors within seconds, continue where a render stopped, or load its

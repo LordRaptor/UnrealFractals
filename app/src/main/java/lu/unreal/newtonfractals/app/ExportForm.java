@@ -206,6 +206,13 @@ final class ExportForm {
         return true;
     }
 
+    /** Takes the size of a screen. That is a number of pixels, so it is shown as such. */
+    void setResolution(ImageSize size) {
+        settings.setSizeUnit(PrintSize.Unit.PIXELS);
+        model.setOutputSize(size);
+        update();
+    }
+
     /** What was typed, unless the number of pixels was changed elsewhere since then. */
     private PrintSize print() {
         ImageSize pixels = model.state().outputSize();

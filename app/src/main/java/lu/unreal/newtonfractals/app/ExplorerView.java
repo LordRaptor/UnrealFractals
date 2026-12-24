@@ -15,6 +15,7 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 import javafx.stage.WindowEvent;
 import lu.unreal.newtonfractals.fractal.newton.NewtonFractal;
 
@@ -50,15 +51,15 @@ final class ExplorerView implements AutoCloseable {
     ExplorerView(ExplorerModel model, UserSettings settings, Dialogs dialogs, FileViewer files) {
         this.model = model;
         this.settings = settings;
-        this.dialogs = dialogs != null ? dialogs : new WindowDialogs(() -> scene().getWindow());
+        this.dialogs = dialogs != null ? dialogs : new WindowDialogs(this::window);
         document = new SceneDocument(model, this.dialogs, settings);
         Background background = Background.create();
         exports = new ExportModel(background, List.of(NewtonFractal.INSTANCE));
         exportForm = new ExportForm(model, exports, settings, background, document::fileName, LocalDate::now);
-        exportDialog = new ExportDialog(model, exportForm, this.dialogs, () -> scene().getWindow());
+        exportDialog = new ExportDialog(model, exportForm, this.dialogs, this::window);
         openRenderDialog = new OpenRenderDialog(model, exports,
                 new StoredRenders(background, List.of(NewtonFractal.INSTANCE)), settings, this.dialogs, files,
-                this::loadScene, () -> scene().getWindow());
+                this::loadScene, this::window);
         preview = new LivePreview(model.sceneColoring(), Platform::runLater);
         previewPane = new PreviewPane(model, preview);
         RootMouseHandler.install(previewPane, model);
@@ -67,7 +68,7 @@ final class ExplorerView implements AutoCloseable {
         BorderPane root = new BorderPane(previewPane);
         root.setTop(new MainMenu(model, document, new MainMenu.Actions(this::undo, this::redo, this::exportImage,
                 this::openRender, this.dialogs::showControls, this::exit)));
-        root.setRight(new Sidebar(model, settings, this::exportImage, new JobPanel(exports, files)));
+        root.setRight(new Sidebar(model, settings, this::window, this::exportImage, new JobPanel(exports, files)));
         root.setBottom(new StatusBar(model, preview, previewPane));
 
         scene = new Scene(root, 1280, 860);
@@ -152,6 +153,11 @@ final class ExplorerView implements AutoCloseable {
 
     Scene scene() {
         return scene;
+    }
+
+    /** The main window, or null as long as there is none. */
+    private Window window() {
+        return scene == null ? null : scene.getWindow();
     }
 
     SceneDocument document() {

@@ -91,7 +91,7 @@ final class WindowPicture {
             view.attachTo(created);
             created.show();
             addFiveRoots(model);
-            model.setOutputSize(new ImageSize(7087, 4724));
+            model.setOutputSize(new ImageSize(3840, 2160));
             return created;
         });
         waitForPicture(model, view);

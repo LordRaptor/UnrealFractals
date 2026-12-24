@@ -352,6 +352,9 @@ A render is a directory:
   does not block the window, so the view can still be changed.
 - Start is offered only when the disk has answered for the current input. The dialog never leaves the screen; its content scrolls
   if necessary, but not its buttons.
+- The size can be chosen from common resolutions, in the dialog and in the sidebar. The first is that of the screen in real
+  pixels. The box always shows what the size is now, or "Custom". The height of the view is kept, with one scale for both
+  directions, so another shape shows more or less at the sides.
 - Every render gets a folder of its own below a chosen one, which is `Newton Fractals` in the pictures of the user at first. Its
   name is suggested from the name of the scene and the date. If the render to be made already exists there, or was the last one
   made or opened, its folder is suggested instead, and the button says "Continue rendering" or "Write image".

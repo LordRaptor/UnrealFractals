@@ -10,12 +10,14 @@ import javafx.scene.control.TitledPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
+import javafx.stage.Window;
 import lu.unreal.newtonfractals.engine.Viewport;
 import lu.unreal.newtonfractals.fractal.newton.NewtonParameters;
 import lu.unreal.newtonfractals.scene.FrameShape;
 import lu.unreal.newtonfractals.scene.ImageSize;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 import static lu.unreal.newtonfractals.app.Settings.decimalField;
 import static lu.unreal.newtonfractals.app.Settings.integerField;
@@ -31,8 +33,11 @@ final class Sidebar extends BorderPane {
     private final ExplorerModel model;
     private final UserSettings settings;
 
-    /** @param jobPanel shows the final render in progress */
-    Sidebar(ExplorerModel model, UserSettings settings, Runnable exportImage, Node jobPanel) {
+    /**
+     * @param window   the main window; can supply null as long as there is none
+     * @param jobPanel shows the final render in progress
+     */
+    Sidebar(ExplorerModel model, UserSettings settings, Supplier<Window> window, Runnable exportImage, Node jobPanel) {
         this.model = model;
         this.settings = settings;
         getStyleClass().add("sidebar");
@@ -52,7 +57,7 @@ final class Sidebar extends BorderPane {
         export.setTooltip(new Tooltip("Ctrl+E"));
         VBox exporting = new VBox(export, jobPanel);
         exporting.getStyleClass().add("export");
-        VBox bottom = new VBox(finalRenderSection(), exporting);
+        VBox bottom = new VBox(finalRenderSection(window), exporting);
         bottom.getStyleClass().add("final-render");
         setBottom(bottom);
     }
@@ -123,7 +128,7 @@ final class Sidebar extends BorderPane {
         return section("preview-quality", "Preview quality", quality, atFinalQuality);
     }
 
-    private Node finalRenderSection() {
+    private Node finalRenderSection(Supplier<Window> window) {
         NumberField width = integerField("output-width", model, () -> model.state().outputSize().width(),
                 value -> setOutputSize(value, model.state().outputSize().height()));
         NumberField height = integerField("output-height", model, () -> model.state().outputSize().height(),
@@ -131,7 +136,9 @@ final class Sidebar extends BorderPane {
         for (NumberField field : List.of(width, height)) {
             field.setTooltip(new Tooltip("Pixels, 1 to " + ImageSize.MAX_SIDE));
         }
-        TitledPane section = section("final-render", "", rows(row("Width", width), row("Height", height)),
+        ResolutionBox resolution = new ResolutionBox("output-screen", model, window, model::setOutputSize);
+        TitledPane section = section("final-render", "",
+                rows(row("Resolution", resolution), row("Width", width), row("Height", height)),
                 rows(Settings.quality("final-", model, () -> model.state().finalQuality(), model::setFinalQuality)));
         // Also useful while the section is folded.
         section.textProperty().bind(model.stateProperty().map(

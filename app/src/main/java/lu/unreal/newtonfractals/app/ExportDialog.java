@@ -98,7 +98,8 @@ final class ExportDialog {
         dpi.setTooltip(new Tooltip("Dots per inch on paper, 1 to " + RenderSettings.MAX_DPI));
         useShape = Settings.button("export-use-shape", "Use the shape of the view", form::useShapeOfView);
 
-        GridPane size = Settings.rows(row("Unit", unit), row("Width", width), row("Height", height), row("Resolution (DPI)", dpi));
+        GridPane size = Settings.rows(row("Resolution", new ResolutionBox("export-screen", model, owner, form::setResolution)),
+                row("Unit", unit), row("Width", width), row("Height", height), row("Dots per inch", dpi));
         dpiLabel = (Label) size.getChildren().stream().filter(node -> node instanceof Label label && label.getLabelFor() == dpi)
                 .findFirst().orElseThrow();
         Node quality = Settings.rows(Settings.quality("export-", model, () -> model.state().finalQuality(),

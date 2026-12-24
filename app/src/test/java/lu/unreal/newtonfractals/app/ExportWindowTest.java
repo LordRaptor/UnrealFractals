@@ -9,6 +9,7 @@ import javafx.scene.control.ColorPicker;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
@@ -41,6 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** From the export dialog to the finished image and back, with the real dialogs of the app. */
@@ -203,6 +205,93 @@ class ExportWindowTest extends WindowTest {
             assertEquals(Math.round(100 / model.viewRatio()), model.state().outputSize().height());
             find(EXPORT, "export-height", TextField.class).setText("-3");
             assertTrue(has(find(EXPORT, "export-height", Node.class), "invalid"));
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    private ComboBox<Resolution> resolution() {
+        return find(EXPORT, "export-screen", ComboBox.class);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void choose(int width, int height) {
+        ComboBox<Resolution> box = resolution();
+        box.setValue(box.getItems().stream().filter(item -> new ImageSize(width, height).equals(item.size()))
+                .findFirst().orElseThrow());
+    }
+
+    /** The text in the closed box. */
+    private static String shown(ComboBox<?> box) {
+        box.getScene().getRoot().applyCss();
+        box.getScene().getRoot().layout();
+        return box.getChildrenUnmodifiable().stream().filter(ListCell.class::isInstance).map(ListCell.class::cast)
+                .findFirst().orElseThrow().getText();
+    }
+
+    @Test
+    void offersCommonResolutions() throws Exception {
+        openExportDialog();
+        Fx.run(() -> {
+            @SuppressWarnings("unchecked")
+            ComboBox<Resolution> inSidebar = find("#output-screen", ComboBox.class);
+            assertSame(Resolution.CUSTOM, resolution().getValue());
+            assertEquals("Custom", shown(resolution()));
+            Viewport before = model.viewport();
+            boolean undoable = model.canUndoProperty().get();
+            for (int[] size : new int[][]{{2560, 1440}, {3440, 1440}, {1080, 1920}}) {
+                choose(size[0], size[1]);
+                assertEquals(new ImageSize(size[0], size[1]), model.state().outputSize());
+                assertEquals(String.valueOf(size[0]), find(EXPORT, "export-width", TextField.class).getText());
+                assertEquals(String.valueOf(size[1]), text("#output-height"));
+                assertEquals((double) size[0] / size[1], model.geometry().aspectRatio().value(), "the frame follows at once");
+                assertEquals(resolution().getValue(), inSidebar.getValue());
+                assertEquals(resolution().getValue().label(), shown(resolution()));
+            }
+            assertEquals(before, model.viewport());
+            assertEquals(undoable, model.canUndoProperty().get(), "the size is not part of undo");
+
+            find(EXPORT, "export-width", TextField.class).setText("1920");
+            assertSame(Resolution.CUSTOM, resolution().getValue());
+            find(EXPORT, "export-height", TextField.class).setText("1080");
+            assertEquals(new ImageSize(1920, 1080), resolution().getValue().size());
+            resolution().setValue(Resolution.CUSTOM);
+            assertEquals(new ImageSize(1920, 1080), resolution().getValue().size(), "it is not custom");
+            assertEquals(new ImageSize(1920, 1080), model.state().outputSize());
+            button(EXPORT, "export-use-shape").fire();
+            assertEquals(model.state().outputSize().height() == 1080, resolution().getValue() != Resolution.CUSTOM);
+            choose(1920, 1200);
+            model.load(SceneState.startingWith(SceneState.START_ROOTS).withOutputSize(new ImageSize(2560, 1600)));
+            assertEquals(new ImageSize(2560, 1600), resolution().getValue().size());
+        });
+    }
+
+    @Test
+    void theResolutionOfTheScreenStaysChosen() throws Exception {
+        openExportDialog();
+        Fx.run(() -> {
+            Resolution screen = resolution().getItems().getFirst();
+            Screen real = Screens.of(stage);
+            assertEquals(Screens.pixels(real), screen.size());
+            assertTrue(screen.label().startsWith("This screen"));
+            resolution().setValue(screen);
+            assertEquals(screen.size(), model.state().outputSize());
+            model.zoomAt(100, 100, 1.5);
+            assertSame(screen, resolution().getValue());
+        });
+    }
+
+    /** Otherwise the fields would show 32.51 x 18.29 cm. */
+    @Test
+    void choosingAResolutionSwitchesToPixels() throws Exception {
+        openExportDialog();
+        Fx.run(() -> {
+            @SuppressWarnings("unchecked")
+            ComboBox<PrintSize.Unit> unit = find(EXPORT, "export-unit", ComboBox.class);
+            unit.setValue(PrintSize.Unit.CENTIMETERS);
+            choose(3840, 2160);
+            assertEquals(PrintSize.Unit.PIXELS, unit.getValue());
+            assertEquals("3840", find(EXPORT, "export-width", TextField.class).getText());
+            assertFalse(find(EXPORT, "export-dpi", Node.class).isVisible());
         });
     }
 
