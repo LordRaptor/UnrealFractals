@@ -139,7 +139,7 @@ final class WindowPicture {
                     new PickResult(view.scene().getRoot(), place.getX(), place.getY())));
         };
         save(new File(directory, "julia-map.png"), WindowPicture::showMandelbrot, hover);
-        for (MandelbrotControls.Known known : MandelbrotControls.KNOWN) {
+        for (PointSection.Known known : MandelbrotControls.KNOWN) {
             String name = known.name().toLowerCase(Locale.ROOT).replace(' ', '-');
             save(new File(directory, "julia-" + name + ".png"), model -> {
                 showMandelbrot(model);

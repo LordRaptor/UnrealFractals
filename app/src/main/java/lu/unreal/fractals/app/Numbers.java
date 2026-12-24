@@ -49,6 +49,11 @@ final class Numbers {
         return Double.toString(value).replace(".0E", "E").replace('E', 'e');
     }
 
+    /** A complex number that reads back as exactly the same one. */
+    static String exact(double re, double im) {
+        return exact(re) + (im < 0 ? " - " : " + ") + exact(Math.abs(im)) + "i";
+    }
+
     /** Rounds to a power of ten that is at most a tenth of the resolution, which cannot be seen but is easier to read. */
     static double round(double value, double resolution) {
         int decimals = (int) Math.ceil(-Math.log10(resolution)) + 1;

@@ -1,6 +1,7 @@
 package lu.unreal.fractals.app;
 
 import javafx.event.EventHandler;
+import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TitledPane;
@@ -37,6 +38,11 @@ interface FractalControls {
      * uses. Called once.
      */
     EventHandler<MouseEvent> mouseHandler(PreviewPane pane);
+
+    /** For what is under the mouse, or null. Call {@link PreviewPane#updateCursor} when it changes. */
+    default Cursor cursor() {
+        return null;
+    }
 
     /** What to do if there is nothing to see, in the middle of the picture. Otherwise an empty text. */
     default String hint() {

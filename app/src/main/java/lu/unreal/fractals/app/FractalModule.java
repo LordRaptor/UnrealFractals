@@ -11,6 +11,8 @@ import java.util.List;
  */
 interface FractalModule {
 
+    double WORTH_KEEPING_ZOOM = 10;
+
     /** For the user, to choose the fractal. */
     String displayName();
 
@@ -41,6 +43,21 @@ interface FractalModule {
      */
     default boolean isViewWorthKeeping(SceneState before, SceneState now) {
         return false;
+    }
+
+    /**
+     * For {@link #isViewWorthKeeping} of a fractal in which finding a place is work, on either side: a zoom of 10, or another
+     * iteration limit. A first look around is not worth a question.
+     */
+    default boolean wasAPlaceFound(SceneState before, SceneState now) {
+        return fractals().stream().anyMatch(side -> wasAPlaceFound(side, before.side(side), now.side(side)));
+    }
+
+    private static boolean wasAPlaceFound(Fractal<?> fractal, SceneState.Side before, SceneState.Side now) {
+        boolean zoomed = !now.viewport().equals(before.viewport())
+                && now.viewport().height() * WORTH_KEEPING_ZOOM <= fractal.startViewport().height();
+        return zoomed || now.previewQuality().iterationLimit() != before.previewQuality().iterationLimit()
+                || now.finalQuality().iterationLimit() != before.finalQuality().iterationLimit();
     }
 
     /**

@@ -413,7 +413,7 @@ class JuliaWindowTest extends WindowTest {
             MenuButton known = find("#known-values", MenuButton.class);
             for (int i = 0; i < known.getItems().size(); i++) {
                 known.getItems().get(i).fire();
-                MandelbrotControls.Known value = MandelbrotControls.KNOWN.get(i);
+                PointSection.Known value = MandelbrotControls.KNOWN.get(i);
                 assertEquals(new Parameter(value.re(), value.im()), c.content().c());
             }
             assertEquals("Dendrite: 0 + 1i", known.getItems().getLast().getText());

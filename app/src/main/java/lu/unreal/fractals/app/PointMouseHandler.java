@@ -18,6 +18,7 @@ final class PointMouseHandler implements EventHandler<MouseEvent> {
     private final PreviewPane pane;
     private final MarkedPoint point;
     private final Consumer<Boolean> hovered;
+    private final PlaceTest covered;
     private final ExplorerModel model;
     private boolean dragging;
     private boolean near;
@@ -25,11 +26,15 @@ final class PointMouseHandler implements EventHandler<MouseEvent> {
     private double offsetX;
     private double offsetY;
 
-    /** @param hovered is told whether the handle can be grabbed at the place of the mouse */
-    PointMouseHandler(PreviewPane pane, MarkedPoint point, Consumer<Boolean> hovered) {
+    /**
+     * @param hovered is told whether the handle can be grabbed at the place of the mouse
+     * @param covered tells whether something else is above the handle at a place of the canvas
+     */
+    PointMouseHandler(PreviewPane pane, MarkedPoint point, Consumer<Boolean> hovered, PlaceTest covered) {
         this.pane = pane;
         this.point = point;
         this.hovered = hovered;
+        this.covered = covered;
         model = point.explorer();
         model.gestureProperty().subscribe((before, active) -> {
             if (!active && dragging) {
@@ -43,7 +48,16 @@ final class PointMouseHandler implements EventHandler<MouseEvent> {
         model.handlesVisibleProperty().subscribe(this::updateHover);
     }
 
-    /** Looks again whether the handle is under the pointer. Leaves the cursor alone while another fractal is shown. */
+    boolean isDragging() {
+        return dragging;
+    }
+
+    /** Null if the handle is not under the pointer. */
+    Cursor cursor() {
+        return dragging ? Cursor.CLOSED_HAND : near ? Cursor.OPEN_HAND : null;
+    }
+
+    /** Looks again whether the handle is under the pointer. */
     private void updateHover() {
         if (dragging) {
             return;
@@ -78,12 +92,12 @@ final class PointMouseHandler implements EventHandler<MouseEvent> {
     }
 
     private void pressed(MouseEvent event) {
-        if (!point.isMapShown() || event.getButton() != MouseButton.PRIMARY || event.isShiftDown()) {
+        if (!point.isHandleShown() || event.getButton() != MouseButton.PRIMARY || event.isShiftDown()) {
             return;
         }
         CanvasGeometry geometry = model.geometry();
         boolean hit = isNear(event.getX(), event.getY());
-        if (event.getClickCount() == 2) {
+        if (event.getClickCount() == 2 && point.isMapShown()) {
             event.consume();
             pane.requestFocus();
             showHovered(false);
@@ -106,13 +120,13 @@ final class PointMouseHandler implements EventHandler<MouseEvent> {
     private void showHovered(boolean isNear) {
         near = isNear;
         hovered.accept(near && !dragging);
-        pane.setCursor(!near ? null : dragging ? Cursor.CLOSED_HAND : Cursor.OPEN_HAND);
+        pane.updateCursor();
     }
 
     private boolean isNear(double x, double y) {
         CanvasGeometry geometry = model.geometry();
-        return model.module().equals(point.module()) && point.isMapShown() && model.handlesVisibleProperty().get()
-                && Math.hypot(geometry.x(point.re()) - x, geometry.y(point.im()) - y)
-                <= CanvasGeometry.GRAB_RADIUS;
+        return model.module().equals(point.module()) && point.isHandleShown() && model.handlesVisibleProperty().get()
+                && Math.hypot(geometry.x(point.re()) - x, geometry.y(point.im()) - y) <= CanvasGeometry.GRAB_RADIUS
+                && !covered.isTrueAt(x, y);
     }
 }

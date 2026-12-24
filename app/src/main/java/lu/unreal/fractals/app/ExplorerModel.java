@@ -335,16 +335,11 @@ final class ExplorerModel {
      *                the module, and nothing happens while another fractal is shown
      */
     void showOtherSide(FractalContent content) {
-        FractalModule module = modules.of(content.definition());
-        if (!module.equals(module())) {
+        if (!modules.of(content.definition()).equals(module())) {
             return;
         }
         endGesture();
-        FractalContent.OtherSide next = content.otherSide();
-        List<Integer> colors = content.parts().stream().<Integer>map(ColoredPart::rgb).toList();
-        FractalContent turned = module.read(next.definition(), colors)
-                .withOtherSide(new FractalContent.OtherSide(content.definition(), viewport()));
-        changeDesign(new Design(turned, next.viewport(), coloring()));
+        changeDesign(new Design(content.turned(viewport()), content.otherSide().viewport(), coloring()));
     }
 
     /** @param id of a part of the content; selects nothing if there is no such part */

@@ -52,6 +52,11 @@ record MandelbrotContent(boolean isMap, Parameter c, Viewport otherViewport) imp
     }
 
     @Override
+    public MandelbrotContent turned(Viewport left) {
+        return new MandelbrotContent(!isMap, c, left);
+    }
+
+    @Override
     public boolean differsOnlyInView(FractalContent other) {
         return other instanceof MandelbrotContent content && content.c.equals(c);
     }
@@ -63,10 +68,6 @@ record MandelbrotContent(boolean isMap, Parameter c, Viewport otherViewport) imp
 
     @Override
     public String status() {
-        return "c = " + text(c);
-    }
-
-    static String text(Parameter c) {
-        return Numbers.exact(c.re()) + (c.im() < 0 ? " - " : " + ") + Numbers.exact(Math.abs(c.im())) + "i";
+        return "c = " + Numbers.exact(c.re(), c.im());
     }
 }

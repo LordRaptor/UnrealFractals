@@ -58,6 +58,15 @@ interface FractalContent {
         throw new UnsupportedOperationException("There is only one side");
     }
 
+    /**
+     * The same, but with the other side being shown. The parts keep their identities.
+     *
+     * @param left the viewport of the side that is shown now
+     */
+    default FractalContent turned(Viewport left) {
+        throw new UnsupportedOperationException("There is only one side");
+    }
+
     /** Whether the parameters are the same, and at most the viewports or the side being shown are not. */
     default boolean differsOnlyInView(FractalContent other) {
         return equals(other);

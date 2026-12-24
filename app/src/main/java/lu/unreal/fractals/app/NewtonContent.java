@@ -13,7 +13,7 @@ import java.util.List;
  *
  * @param epsilon see {@link NewtonParameters}
  */
-record NewtonContent(RootList roots, Factor factor, double epsilon) implements FractalContent {
+record NewtonContent(RootList roots, Factor factor, double epsilon) implements RootsContent {
 
     /** The roots of z^3 - 1. */
     static final List<Root> START_ROOTS =
@@ -26,15 +26,18 @@ record NewtonContent(RootList roots, Factor factor, double epsilon) implements F
         return new NewtonContent(RootList.of(roots), Factor.ONE, NewtonParameters.DEFAULT_EPSILON);
     }
 
-    NewtonContent withRoots(RootList newRoots) {
+    @Override
+    public NewtonContent withRoots(RootList newRoots) {
         return new NewtonContent(newRoots, factor, epsilon);
     }
 
-    NewtonContent withFactor(Factor newFactor) {
+    @Override
+    public NewtonContent withFactor(Factor newFactor) {
         return new NewtonContent(roots, newFactor, epsilon);
     }
 
-    NewtonContent withEpsilon(double newEpsilon) {
+    @Override
+    public NewtonContent withEpsilon(double newEpsilon) {
         return new NewtonContent(roots, factor, newEpsilon);
     }
 
@@ -45,19 +48,7 @@ record NewtonContent(RootList roots, Factor factor, double epsilon) implements F
     }
 
     @Override
-    public List<RootEntry> parts() {
-        return roots.entries();
-    }
-
-    @Override
-    public String whyEmpty() {
-        return roots.isEmpty() ? "There are no roots, so the image would be empty." : "";
-    }
-
-    @Override
     public String summary() {
-        int count = roots.entries().size();
-        return (count == 1 ? "1 root" : count + " roots") + ", A = " + Numbers.exact(factor.re())
-                + (factor.im() == 0 ? "" : (factor.im() < 0 ? " - " : " + ") + Numbers.exact(Math.abs(factor.im())) + "i");
+        return describeRoots();
     }
 }
