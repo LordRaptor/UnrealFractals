@@ -5,6 +5,7 @@ import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.MenuButton;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TitledPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.input.KeyCode;
@@ -62,9 +63,13 @@ class JuliaWindowTest extends WindowTest {
     }
 
     private void wheelOverSmall(double x, double y, double distance) {
+        wheelOverSmall(x, y, distance, false);
+    }
+
+    private void wheelOverSmall(double x, double y, double distance, boolean inertia) {
         Point2D scene = small().localToScene(x, y);
         Event.fireEvent(small(), new ScrollEvent(ScrollEvent.SCROLL, scene.getX(), scene.getY(), 0, 0, false, false, false,
-                false, false, false, 0, distance, 0, distance, ScrollEvent.HorizontalTextScrollUnits.NONE, 0,
+                false, false, inertia, 0, distance, 0, distance, ScrollEvent.HorizontalTextScrollUnits.NONE, 0,
                 ScrollEvent.VerticalTextScrollUnits.NONE, 0, 0,
                 new PickResult(view.scene().getRoot(), scene.getX(), scene.getY())));
     }
@@ -224,10 +229,13 @@ class JuliaWindowTest extends WindowTest {
     void theWheelZoomsTheSmallMap() throws Exception {
         Fx.run(() -> {
             layout();
+            aimAtSmall(100, 50);
             wheelOverSmall(100, 50, 120);
             assertEquals(MandelbrotContent.START, model.content(), "only the map can be zoomed");
             c.showOtherSide();
+            find("#sections", ScrollPane.class).setVvalue(0);
             layout();
+            aimAtSmall(100, 50);
             Viewport before = c.otherSide().viewport();
             CanvasGeometry geometry = new CanvasGeometry(before, AspectRatio.MATCH_WINDOW, small().getWidth(),
                     small().getHeight(), 1);
@@ -248,6 +256,144 @@ class JuliaWindowTest extends WindowTest {
             assertTrue(model.viewport().height() < 1e-9, "the same map");
         });
         waitForFinalPicture();
+    }
+
+    /** Moves the mouse over the small picture to this place. */
+    private void aimAtSmall(double x, double y) {
+        mouse(small(), MouseEvent.MOUSE_ENTERED, x - 20, y, 0, false, true);
+        mouse(small(), MouseEvent.MOUSE_MOVED, x, y, 0, false, true);
+    }
+
+    /** Scrolling moves the map under the resting pointer. That must neither stop the scrolling nor zoom the map. */
+    @Test
+    void scrollingTheSidebarDoesNotZoomTheMapThatComesUnderThePointer() throws Exception {
+        Fx.run(() -> {
+            c.showOtherSide();
+            c.moveTo(-1, 0);
+            model.undo();
+            layout();
+            ScrollPane sidebar = find("#sections", ScrollPane.class);
+            aimAtSmall(100, 100);
+            sidebar.setVvalue(0.1);
+            layout();
+            Viewport map = c.otherSide().viewport();
+            Point2D resting = small().localToScene(100, 100);
+            for (int i = 0; i < 3; i++) {
+                double before = sidebar.getVvalue();
+                Point2D here = small().sceneToLocal(resting);
+                mouse(small(), MouseEvent.MOUSE_ENTERED, here.getX(), here.getY(), 0, false, true);
+                mouse(small(), MouseEvent.MOUSE_MOVED, here.getX() + 1, here.getY(), 0, false, true);
+                wheelOverSmall(here.getX(), here.getY(), -10);
+                layout();
+                assertTrue(sidebar.getVvalue() > before, "it goes on scrolling, also if the hand is not quite steady");
+            }
+            assertEquals(map, c.otherSide().viewport());
+            assertTrue(model.canRedoProperty().get());
+
+            aimAtSmall(100, 100);
+            wheelOverSmall(100, 100, -10, true);
+            layout();
+            assertEquals(map, c.otherSide().viewport(), "this scrolling has begun elsewhere and only runs out");
+            sidebar.setVvalue(0.1);
+            layout();
+            aimAtSmall(100, 100);
+            double before = sidebar.getVvalue();
+            wheelOverSmall(100, 100, 40);
+            Viewport zoomed = c.otherSide().viewport();
+            assertTrue(zoomed.height() < map.height());
+            wheelOverSmall(100, 100, 40, true);
+            assertTrue(c.otherSide().viewport().height() < zoomed.height(), "this has begun here");
+            assertEquals(before, sidebar.getVvalue());
+        });
+    }
+
+    @Test
+    void aDoubleClickOnTheSmallPictureOpensItOnlyOnce() throws Exception {
+        Fx.run(() -> {
+            layout();
+            for (int clicks = 1; clicks <= 3; clicks++) {
+                mouse(small(), MouseEvent.MOUSE_PRESSED, 40, 40, clicks, false, true);
+                mouse(small(), MouseEvent.MOUSE_RELEASED, 40, 40, clicks, false, true);
+            }
+            assertFalse(c.isMapShown());
+            model.undo();
+            assertTrue(c.isMapShown());
+            assertFalse(model.canUndoProperty().get());
+        });
+    }
+
+    /** The end can come from elsewhere, for example when a dialog opens. What the mouse does after that is not for c. */
+    @Test
+    void anInterruptedDragOfTheHandleLeavesThePointThere() throws Exception {
+        Fx.run(() -> {
+            double x = x();
+            double y = y();
+            mouse(pane, MouseEvent.MOUSE_PRESSED, x, y, 1, false, true);
+            mouse(pane, MouseEvent.MOUSE_DRAGGED, x + 40, y, 1, false, false);
+            MandelbrotContent then = c.content();
+            assertNotEquals(MandelbrotContent.START, then);
+            model.endGesture();
+            mouse(pane, MouseEvent.MOUSE_DRAGGED, x + 90, y + 50, 1, false, false);
+            mouse(pane, MouseEvent.MOUSE_RELEASED, x + 90, y + 50, 1, false, false);
+            assertEquals(then, c.content());
+            assertEquals(MandelbrotFractal.INSTANCE.startViewport(), model.viewport());
+        });
+    }
+
+    @Test
+    void anInterruptedDragOnTheSmallMapLeavesThePointThere() throws Exception {
+        Fx.run(() -> {
+            c.showOtherSide();
+            layout();
+            MandelbrotContent before = c.content();
+            mouse(small(), MouseEvent.MOUSE_PRESSED, 30, 30, 1, false, true);
+            mouse(small(), MouseEvent.MOUSE_DRAGGED, 50, 60, 1, false, false);
+            MandelbrotContent then = c.content();
+            assertNotEquals(before, then);
+            model.endGesture();
+            mouse(small(), MouseEvent.MOUSE_DRAGGED, 90, 90, 1, false, false);
+            mouse(small(), MouseEvent.MOUSE_RELEASED, 90, 90, 1, false, false);
+            assertEquals(then, c.content());
+
+            mouse(small(), MouseEvent.MOUSE_PRESSED, 30, 30, 1, false, true);
+            model.endGesture();
+            mouse(small(), MouseEvent.MOUSE_RELEASED, 30, 30, 1, false, true);
+            assertEquals(then, c.content(), "not a click either");
+        });
+    }
+
+    /** The pointer rests while the handle comes and goes. */
+    @Test
+    void theHandleOnlyLooksHoveredWhileItIsUnderThePointer() throws Exception {
+        Fx.run(() -> {
+            layout();
+            Node hint = find(".handle-hint", Node.class);
+            double x = x();
+            double y = y();
+            drag(pane, x, y, x + 40, y, x + 80, y);
+            assertTrue(hint.isVisible());
+            press(pane, KeyCode.Z, true, false);
+            assertFalse(hint.isVisible(), "it is back where it was");
+            assertNull(pane.getCursor());
+            press(pane, KeyCode.Y, true, false);
+            assertTrue(hint.isVisible());
+            assertNotNull(pane.getCursor());
+            model.setViewport(new Viewport(0, 0, 1));
+            assertFalse(hint.isVisible(), "another view");
+            model.undo();
+            assertTrue(hint.isVisible());
+            c.showOtherSide();
+            assertFalse(hint.isVisible(), "the other side");
+            assertNull(pane.getCursor());
+            layout();
+            assertFalse(hint.isVisible());
+            c.showOtherSide();
+            assertTrue(hint.isVisible());
+            chooseFractal(NewtonModule.INSTANCE);
+            assertNull(pane.getCursor());
+            chooseFractal(MandelbrotModule.INSTANCE);
+            assertTrue(hint.isVisible());
+        });
     }
 
     @Test

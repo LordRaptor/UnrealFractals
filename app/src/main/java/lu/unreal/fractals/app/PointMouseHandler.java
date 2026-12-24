@@ -2,6 +2,7 @@ package lu.unreal.fractals.app;
 
 import javafx.event.EventHandler;
 import javafx.event.EventType;
+import javafx.geometry.Point2D;
 import javafx.scene.Cursor;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -19,6 +20,7 @@ final class PointMouseHandler implements EventHandler<MouseEvent> {
     private final Consumer<Boolean> hovered;
     private final ExplorerModel model;
     private boolean dragging;
+    private boolean near;
     /** From the pointer to the middle of the handle, so that it does not jump when it is grabbed at its edge. */
     private double offsetX;
     private double offsetY;
@@ -32,9 +34,25 @@ final class PointMouseHandler implements EventHandler<MouseEvent> {
         model.gestureProperty().subscribe((before, active) -> {
             if (!active && dragging) {
                 dragging = false;
-                showHovered(false);
+                updateHover();
             }
         });
+        // The handle can also come and go while the pointer rests.
+        model.stateProperty().subscribe(this::updateHover);
+        model.geometryProperty().subscribe(this::updateHover);
+        model.handlesVisibleProperty().subscribe(this::updateHover);
+    }
+
+    /** Looks again whether the handle is under the pointer. Leaves the cursor alone while another fractal is shown. */
+    private void updateHover() {
+        if (dragging) {
+            return;
+        }
+        Point2D pointer = pane.pointerProperty().get();
+        boolean nowNear = pointer != null && isNear(pointer.getX(), pointer.getY());
+        if (nowNear != near) {
+            showHovered(nowNear);
+        }
     }
 
     @Override
@@ -51,9 +69,9 @@ final class PointMouseHandler implements EventHandler<MouseEvent> {
         } else if (type == MouseEvent.MOUSE_RELEASED && dragging && event.getButton() == MouseButton.PRIMARY) {
             event.consume();
             model.endGesture();
-            showHovered(isNear(event));
+            showHovered(isNear(event.getX(), event.getY()));
         } else if (type == MouseEvent.MOUSE_MOVED) {
-            showHovered(isNear(event));
+            showHovered(isNear(event.getX(), event.getY()));
         } else if (type == MouseEvent.MOUSE_EXITED) {
             showHovered(dragging);
         }
@@ -64,17 +82,17 @@ final class PointMouseHandler implements EventHandler<MouseEvent> {
             return;
         }
         CanvasGeometry geometry = model.geometry();
-        boolean near = isNear(event);
+        boolean hit = isNear(event.getX(), event.getY());
         if (event.getClickCount() == 2) {
             event.consume();
             pane.requestFocus();
             showHovered(false);
-            if (near) {
+            if (hit) {
                 point.showOtherSide();
             } else {
                 point.open(geometry.roundedRe(event.getX()), geometry.roundedIm(event.getY()));
             }
-        } else if (near) {
+        } else if (hit) {
             event.consume();
             pane.requestFocus();
             model.beginGesture();
@@ -85,15 +103,16 @@ final class PointMouseHandler implements EventHandler<MouseEvent> {
         }
     }
 
-    private void showHovered(boolean near) {
+    private void showHovered(boolean isNear) {
+        near = isNear;
         hovered.accept(near && !dragging);
         pane.setCursor(!near ? null : dragging ? Cursor.CLOSED_HAND : Cursor.OPEN_HAND);
     }
 
-    private boolean isNear(MouseEvent event) {
+    private boolean isNear(double x, double y) {
         CanvasGeometry geometry = model.geometry();
-        return point.isMapShown() && model.handlesVisibleProperty().get()
-                && Math.hypot(geometry.x(point.re()) - event.getX(), geometry.y(point.im()) - event.getY())
+        return model.module().equals(point.module()) && point.isMapShown() && model.handlesVisibleProperty().get()
+                && Math.hypot(geometry.x(point.re()) - x, geometry.y(point.im()) - y)
                 <= CanvasGeometry.GRAB_RADIUS;
     }
 }

@@ -2,6 +2,7 @@ package lu.unreal.fractals.app;
 
 import javafx.application.Platform;
 import javafx.beans.value.ObservableValue;
+import javafx.geometry.Point2D;
 import javafx.scene.Cursor;
 import javafx.scene.Scene;
 import javafx.scene.input.MouseButton;
@@ -27,6 +28,8 @@ import lu.unreal.fractals.scene.FractalScene;
 final class OtherSidePicture extends Region implements AutoCloseable {
 
     private static final double HEIGHT = 190;
+    /** A hand on the wheel moves the mouse a little. Only more than this means that the pointer was brought here. */
+    private static final double UNSTEADY = 3;
 
     private final MarkedPoint point;
     private final ExplorerModel model;
@@ -45,6 +48,14 @@ final class OtherSidePicture extends Region implements AutoCloseable {
     private FractalDefinition<?> definition;
     private int iterationLimit;
     private TileKernel kernel;
+
+    /** Whether the mouse was moved here since this was last scrolled to another place. Only then the wheel is meant for this. */
+    private boolean aimed;
+    /** Whether the last turn of the wheel zoomed. On a touchpad, scrolling runs out, which belongs to what it began as. */
+    private boolean zooming;
+    /** In the scene: where this is, and where the pointer was when it was first seen here. */
+    private Point2D place = Point2D.ZERO;
+    private Point2D firstSeen;
 
     private boolean pressed;
     /** From the pointer to the middle of the handle, if that was grabbed. */
@@ -73,6 +84,17 @@ final class OtherSidePicture extends Region implements AutoCloseable {
         addEventHandler(MouseEvent.MOUSE_DRAGGED, this::dragged);
         addEventHandler(MouseEvent.MOUSE_RELEASED, this::released);
         addEventHandler(ScrollEvent.SCROLL, this::scrolled);
+        addEventHandler(MouseEvent.MOUSE_ENTERED, this::pointerMoved);
+        addEventHandler(MouseEvent.MOUSE_MOVED, this::pointerMoved);
+        localToSceneTransformProperty().subscribe(transform -> {
+            Point2D newPlace = transform.transform(Point2D.ZERO);
+            if (!newPlace.equals(place)) {
+                place = newPlace;
+                aimed = false;
+                zooming = false;
+                firstSeen = null;
+            }
+        });
         model.gestureProperty().subscribe((before, isActive) -> pressed &= isActive);
     }
 
@@ -177,6 +199,7 @@ final class OtherSidePicture extends Region implements AutoCloseable {
 
     private void pressed(MouseEvent event) {
         event.consume();
+        aimed = true;
         if (event.getButton() != MouseButton.PRIMARY) {
             return;
         }
@@ -205,15 +228,27 @@ final class OtherSidePicture extends Region implements AutoCloseable {
         event.consume();
         if (pressed && event.getButton() == MouseButton.PRIMARY) {
             model.endGesture();
-            if (event.isStillSincePress()) {
+            if (event.isStillSincePress() && event.getClickCount() == 1) { // the second click would go back again
                 point.showOtherSide();
             }
         }
     }
 
-    /** Over a picture that cannot be zoomed, the wheel scrolls the sidebar. */
+    private void pointerMoved(MouseEvent event) {
+        Point2D pointer = new Point2D(event.getSceneX(), event.getSceneY());
+        if (firstSeen == null) {
+            firstSeen = pointer;
+        }
+        aimed |= pointer.distance(firstSeen) > UNSTEADY;
+    }
+
+    /**
+     * Scrolls the sidebar over a picture that cannot be zoomed, and also if this has only come under the resting pointer while
+     * scrolling.
+     */
     private void scrolled(ScrollEvent event) {
-        if (point.isMapShown()) {
+        zooming = !point.isMapShown() && (event.isInertia() ? zooming : aimed);
+        if (!zooming) {
             return;
         }
         event.consume();
