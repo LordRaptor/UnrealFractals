@@ -94,6 +94,7 @@ final class ExplorerView implements AutoCloseable {
     /** Makes this the content of a window, which then asks about unsaved changes before it closes. */
     void attachTo(Stage stage) {
         stage.titleProperty().bind(document.titleProperty());
+        stage.getIcons().setAll(AppIcons.all());
         stage.setScene(scene);
         stage.setOnCloseRequest(event -> {
             if (!mayClose(stage)) {

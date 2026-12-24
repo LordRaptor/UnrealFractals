@@ -62,6 +62,18 @@ registerWindowTool('windowPictures', 'WindowPicture', 'Saves pictures of the win
         [layout.buildDirectory.dir('window-pictures').get().asFile.path])
 registerWindowTool('previewSpeed', 'PreviewSpeed', 'Measures update rate and latency of the preview.', [])
 
+// The icon is drawn by the app's own code from the scenes in src/icon. Its files are part of the repository; run this after
+// changing a scene, and look at build/icon-overview.png.
+tasks.register('appIcon', JavaExec) {
+    group = 'build'
+    description = 'Draws the icon of the app again from the scenes in src/icon.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'lu.unreal.newtonfractals.app.AppIcon'
+    args file('src/icon'), file('src/main/resources/lu/unreal/newtonfractals/app/icon'), file('src/icon/icon.ico'),
+            layout.buildDirectory.file('icon-overview.png').get().asFile
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}
+
 // A folder with "Fractal Explorer.exe" and its own small Java runtime, for people without Java. Works on any system that
 // has jpackage, but only makes an app for that system.
 tasks.register('appImage', Exec) {
@@ -69,11 +81,15 @@ tasks.register('appImage', Exec) {
     description = 'Builds the app with its own Java runtime in build/app-image.'
     def modules = files(tasks.named('jar'), configurations.runtimeClasspath)
     def destination = layout.buildDirectory.dir('app-image').get().asFile
-    inputs.files(modules)
+    def icon = file('src/icon/icon.ico')
+    inputs.files(modules, icon)
     outputs.dir(destination)
     def java = javaToolchains.launcherFor(java.toolchain)
     doFirst {
-        // jpackage refuses to replace an existing app.
+        // jpackage refuses to replace an existing app, whose .exe it has made read-only.
+        if (destination.exists()) {
+            destination.eachFileRecurse { it.setWritable(true) }
+        }
         if (destination.exists() && !destination.deleteDir()) {
             throw new GradleException("Could not delete $destination. Close the app if it is running from there.")
         }
@@ -83,5 +99,8 @@ tasks.register('appImage', Exec) {
                 '--module', "${application.mainModule.get()}/${application.mainClass.get()}",
                 '--java-options', '--enable-native-access=javafx.graphics',
                 '--dest', destination
+        if (System.getProperty('os.name').startsWith('Windows')) {
+            args '--icon', icon
+        }
     }
 }
