@@ -1,6 +1,7 @@
 package lu.unreal.newtonfractals.app;
 
 import javafx.geometry.Dimension2D;
+import lu.unreal.newtonfractals.fractal.mandelbrot.MandelbrotFractal;
 import lu.unreal.newtonfractals.fractal.newton.NewtonFractal;
 import lu.unreal.newtonfractals.scene.ImageSize;
 import lu.unreal.newtonfractals.scene.Quality;
@@ -80,6 +81,22 @@ class UserSettingsTest {
         try (UserSettings settings = load()) {
             assertEquals(new Quality(77, 4), settings.finalQuality(DiscFractal.INSTANCE));
             assertEquals(new Quality(900, 3), settings.finalQuality(NewtonFractal.INSTANCE));
+        }
+    }
+
+    @Test
+    void aDamagedQualityOfOneFractalDoesNotAffectTheOthers() throws Exception {
+        Path file = folder.resolve("new").resolve("settings.json");
+        Files.createDirectories(file.getParent());
+        for (String damaged : new String[]{"7", "{}", "{\"iterationLimit\": 0, \"supersampling\": 3}"}) {
+            Files.writeString(file, "{\"finalQualities\": {\"a\": " + damaged + ", \"newton\": {\"iterationLimit\": 900, "
+                    + "\"supersampling\": 3}, \"mandelbrot\": " + damaged + ", \"disc\": {\"iterationLimit\": 800, "
+                    + "\"supersampling\": 4}, \"z\": " + damaged + "}}");
+            try (UserSettings settings = load()) {
+                assertEquals(new Quality(900, 3), settings.finalQuality(NewtonFractal.INSTANCE));
+                assertEquals(new Quality(800, 4), settings.finalQuality(DiscFractal.INSTANCE));
+                assertEquals(new Quality(5000, 2), settings.finalQuality(MandelbrotFractal.INSTANCE));
+            }
         }
     }
 

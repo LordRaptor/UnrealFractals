@@ -364,7 +364,11 @@ class SwitchingFractalsTest extends WindowTest {
             press(pane, KeyCode.O, true, false);
             assertEquals(NewtonModule.INSTANCE, model.module());
             assertEquals(1, newton.factor().re());
-            assertFalse(model.canUndoProperty().get());
+            model.undo();
+            assertEquals(DiscModule.INSTANCE, model.module());
+            assertFalse(model.canUndoProperty().get(), "the steps of the replaced scene are gone");
+            model.redo();
+            assertEquals(1, newton.factor().re());
 
             newton.setFactor(0.9, 0);
             dialogs.calls.clear();

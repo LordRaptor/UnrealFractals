@@ -1,7 +1,10 @@
 package lu.unreal.newtonfractals.app;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
+import java.util.List;
+import java.util.function.Predicate;
 
 /**
  * Undo and redo for an immutable state.
@@ -41,6 +44,26 @@ final class History<S> {
         }
         current = next;
         redo.clear();
+    }
+
+    /**
+     * Continues with another state, and forgets every older one that it replaces. The rest can still be reached with undo.
+     * There is nothing to redo afterwards, as after any change.
+     */
+    void replace(S next, Predicate<S> replaced) {
+        finishStep();
+        undo.push(current);
+        List<S> kept = new ArrayList<>(undo.size());
+        for (S state : undo) {
+            // Without what was in between, the same state can follow itself, and that would be a step that does nothing.
+            if (!replaced.test(state) && (kept.isEmpty() || !kept.getLast().equals(state))) {
+                kept.add(state);
+            }
+        }
+        undo.clear();
+        undo.addAll(kept);
+        redo.clear();
+        current = next;
     }
 
     /** The next change is a new step, whatever its group. */

@@ -1,7 +1,9 @@
 package lu.unreal.newtonfractals.app;
 
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
 
@@ -13,6 +15,8 @@ final class FakeDialogs implements Dialogs {
     boolean stopRender;
     /** The next file or folder to choose; null cancels. */
     Path file;
+    /** Chosen one after the other when saving, before {@link #file} is. */
+    final Deque<Path> firstFiles = new ArrayDeque<>();
 
     @Override
     public Optional<Path> chooseFileToOpen(Path folder) {
@@ -23,7 +27,7 @@ final class FakeDialogs implements Dialogs {
     @Override
     public Optional<Path> chooseFileToSave(Path folder, String name) {
         calls.add("save in " + folder + " as " + name);
-        return Optional.ofNullable(file);
+        return Optional.ofNullable(firstFiles.isEmpty() ? file : firstFiles.poll());
     }
 
     @Override

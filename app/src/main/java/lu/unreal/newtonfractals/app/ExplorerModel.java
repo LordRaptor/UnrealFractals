@@ -73,7 +73,7 @@ final class ExplorerModel {
 
     /** How each fractal was when it was last shown, also the one shown now. Those that were never shown are missing. */
     private final Map<FractalModule, SceneState> remembered = new HashMap<>();
-    private History<Design> history;
+    private final History<Design> history;
     private final ReadOnlyBooleanWrapper canUndo = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper canRedo = new ReadOnlyBooleanWrapper();
     /** The drag in progress, or null. */
@@ -288,11 +288,15 @@ final class ExplorerModel {
 
     // Scenes
 
-    /** Replaces the whole scene, but nothing of other fractals. This cannot be undone. */
+    /**
+     * Replaces the whole scene of one fractal, and shows it. This cannot be undone, and the older steps of this fractal are
+     * forgotten, because they belong to another scene. Those of other fractals stay.
+     */
     void load(SceneState scene) {
         endGesture();
         selectedPart.set(ColoredPart.NONE);
-        history = new History<>(scene.design());
+        FractalModule module = modules.of(scene.definition());
+        history.replace(scene.design(), design -> modules.of(design.content().definition()).equals(module));
         show(scene);
     }
 

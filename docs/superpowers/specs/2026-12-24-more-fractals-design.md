@@ -79,8 +79,9 @@ If fewer than that number fit into the limit of 64, the rest is left out and the
   that side, for example center −0.6 and height 2.7 for Mandelbrot.
 - While the app is open, every fractal remembers everything when another one is chosen: roots, c, coloring and view. A scene file contains only the current
   fractal, with both sides **(call)**. The question about unsaved changes also appears if only another fractal was changed.
-  As built: each fractal has a file of its own, so Ctrl+S never replaces the scene of another one. Closing the app asks for every changed fractal and shows
-  it first; a new scene, or opening one, asks only about what would be lost. A fractal that is opened for the first time takes over the aspect ratio and the output size;
+  As built: each fractal has a file of its own, so Ctrl+S never replaces the scene of another one. Saving to the file of another fractal is refused. Closing the app asks for every changed fractal and shows
+  it first; a new scene, or opening one, asks only about what would be lost, and only forgets the undo steps of the fractal that it replaces. Whether a mere change of the view in an untitled
+  scene is worth a question is decided by the module: never for Newton, but for Mandelbrot from a tenfold zoom on or with another iteration limit, because there the place is the work. A fractal that is opened for the first time takes over the aspect ratio and the output size;
   after that, these are remembered per fractal too. The settings of the user keep the quality of the final render for each fractal.
 - Undo also covers changing the fractal, the side, c and epsilon **(call)**. Epsilon is new there, since step 1.
 - *New scene* keeps the current fractal and resets it.

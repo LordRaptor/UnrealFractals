@@ -98,18 +98,20 @@ final class UserSettings implements AutoCloseable {
                         json.object("window").number("height", 1, MAX_WINDOW_SIDE)),
                 () -> maximized = json.object("window").flag("maximized"),
                 () -> foldedSections = Set.copyOf(json.strings("foldedSections")));
-        for (Reader reader : readers) {
-            try {
-                reader.read();
-            } catch (FileFormatException | IllegalArgumentException e) {
-                // keeps the default
-            }
+        readers.forEach(UserSettings::read);
+    }
+
+    private void readFinalQualities(JsonFields json) {
+        for (String fractal : json.names()) {
+            read(() -> finalQualities.put(fractal, DescriptionJson.readQuality(json.object(fractal))));
         }
     }
 
-    private void readFinalQualities(JsonFields json) throws FileFormatException {
-        for (String fractal : json.names()) {
-            finalQualities.put(fractal, DescriptionJson.readQuality(json.object(fractal)));
+    private static void read(Reader reader) {
+        try {
+            reader.read();
+        } catch (FileFormatException | IllegalArgumentException e) {
+            // keeps the default
         }
     }
 

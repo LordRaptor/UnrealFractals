@@ -29,6 +29,16 @@ interface FractalModule {
     FractalContent read(FractalDefinition<?> definition, List<Integer> partColors);
 
     /**
+     * Whether a scene that was never saved is worth a question before it is lost, although only the view, the quality or the
+     * size of the image was changed. Other changes always are.
+     *
+     * @param before as it was at the start
+     */
+    default boolean isViewWorthKeeping(SceneState before, SceneState now) {
+        return false;
+    }
+
+    /**
      * Called once per window, when a content of this module is shown for the first time. The controls are kept while another
      * fractal is shown. They may go on following the model, but must read the content from {@link ExplorerModel#stateOf},
      * because that of {@link ExplorerModel#content} can then be of another module.

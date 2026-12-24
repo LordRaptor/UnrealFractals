@@ -71,8 +71,9 @@ turns black, A is so close to 0 or to the edge of the disc that the roots are no
 ## Choosing a fractal
 
 **Fractal** at the top of the sidebar changes between **Newton** and **Mandelbrot**. While the app is open, each keeps its view, colors, quality and
-file as you left them, and undo also brings back the other fractal. A scene file contains only the one that is shown. When you close the app,
-it asks about unsaved changes of both.
+file as you left them, and undo also brings back the other fractal. A scene file contains only the one that is shown, and each fractal needs a file of its own. When you close the app,
+it asks about unsaved changes of both. If you only looked around in a new scene, it does not ask, unless you zoomed into the Mandelbrot set
+at least 10 times or changed its iteration limit. **New scene** and opening a file cannot be undone, but they only replace one fractal.
 
 The **Mandelbrot set** has no roots or other parameters: it is explored by zooming and by its colors. Black are the points that do not
 escape within the iteration limit. If details look filled up after zooming in, raise **Iteration limit** under **Preview quality**, and under

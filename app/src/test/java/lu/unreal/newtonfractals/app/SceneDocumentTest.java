@@ -89,7 +89,7 @@ class SceneDocumentTest {
         document.save();
         newton.moveRoot(1, 2, 2);
         assertTrue(document.save());
-        assertEquals(List.of("save in null as scene.json"), dialogs.calls);
+        assertEquals(List.of("save in null as newton.json"), dialogs.calls);
         dialogs.file = folder.resolve("b.json");
         document.saveAs();
         assertEquals("save in " + folder.toAbsolutePath() + " as a.json", dialogs.calls.getLast());
@@ -108,10 +108,17 @@ class SceneDocumentTest {
         newton.moveRoot(1, 2, 2);
         SceneState changed = model.state();
         document.newScene();
-        document.open();
         assertFalse(document.mayDiscard());
-        assertEquals(List.of("unsaved Untitled", "unsaved Untitled", "unsaved Untitled"), dialogs.calls);
+        assertEquals(List.of("unsaved Untitled", "unsaved Untitled"), dialogs.calls);
         assertEquals(changed, model.state());
+
+        dialogs.file = folder.resolve("other.json");
+        ExplorerModel other = new ExplorerModel();
+        new SceneDocument(other, dialogs, UserSettings.temporary(Path.of("renders"))).save();
+        document.open();
+        assertEquals("unsaved Untitled", dialogs.calls.getLast());
+        assertEquals(changed, model.state());
+        dialogs.file = null;
 
         dialogs.answer = UnsavedChanges.SAVE; // but then no file is chosen
         document.newScene();
