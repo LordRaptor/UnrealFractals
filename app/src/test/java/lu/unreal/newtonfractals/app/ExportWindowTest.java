@@ -1,13 +1,16 @@
 package lu.unreal.newtonfractals.app;
 
+import javafx.event.ActionEvent;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.ColorPicker;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
+import javafx.scene.paint.Color;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
 import lu.unreal.newtonfractals.app.JobStatus.Phase;
@@ -137,6 +140,41 @@ class ExportWindowTest extends WindowTest {
         assertEquals(List.of("open " + image, "select " + image), files.calls);
         assertTrue(image.startsWith(renderFolder));
         assertEquals(120, ImageIO.read(image.toFile()).getWidth());
+    }
+
+    /** What somebody does who sees the app for the first time, only with the mouse and keyboard. */
+    @Test
+    void aFirstVisit() throws Exception {
+        Fx.run(() -> {
+            assertTrue(text("#roots-hint").contains("double-click"));
+            doubleClick(200, 150);
+            assertEquals(4, model.roots().entries().size());
+            drag(pane, 200, 150, 230, 180, 260, 160);
+            assertEquals(model.geometry().re(260), model.roots().positions().getLast().re(), 0.001);
+            scroll(400, 300, 0, 40);
+            assertTrue(model.viewport().height() < 4);
+            ColorPicker color = find("#root-4-color", ColorPicker.class);
+            color.setValue(Color.web("#123456"));
+            color.fireEvent(new ActionEvent());
+            assertEquals(0x123456, model.roots().colors().getLast());
+        });
+        waitForFinalPicture();
+        SceneState made = model.state();
+        export();
+        Fx.run(() -> {
+            press(pane, KeyCode.DELETE); // the new root is still selected
+            assertEquals(3, model.roots().entries().size());
+            press(pane, KeyCode.Z, true, false);
+            assertEquals(made.formula(), model.state().formula());
+        });
+        dialogs.answer = Dialogs.UnsavedChanges.DISCARD;
+        Fx.run(() -> press(pane, KeyCode.N, true, false));
+        assertEquals(3, model.roots().entries().size());
+        openRenders(1);
+        Fx.run(() -> button(OPEN_RENDER, "render-load-scene").fire());
+        assertEquals(made.formula(), model.state().formula());
+        assertEquals(made.coloringWithRoots(), model.state().coloringWithRoots());
+        assertEquals(made.design().viewport(), model.viewport());
     }
 
     @Test

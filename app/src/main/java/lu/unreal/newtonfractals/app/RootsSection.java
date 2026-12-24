@@ -43,9 +43,14 @@ final class RootsSection extends VBox {
         scroller.setId("root-list");
         scroller.setFitToWidth(true);
         scroller.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        sharedHint.getStyleClass().add("hint");
-        sharedHint.setWrapText(true);
-        sharedHint.setMinHeight(USE_PREF_SIZE);
+        // What the picture can do is not visible in it.
+        Label mouseHint = new Label("In the picture, drag a root to move it, or double-click to add one. F1 shows more.");
+        mouseHint.setId("roots-hint");
+        for (Label hint : List.of(sharedHint, mouseHint)) {
+            hint.getStyleClass().add("hint");
+            hint.setWrapText(true);
+            hint.setMinHeight(USE_PREF_SIZE);
+        }
 
         Button add = Settings.button("add-root", "+ Add root", model::addRootInView);
         add.setTooltip(new Tooltip("Or double-click in the picture"));
@@ -54,7 +59,7 @@ final class RootsSection extends VBox {
         handles.selectedProperty().bindBidirectional(model.handlesVisibleProperty());
         HBox buttons = new HBox(add, handles);
         buttons.getStyleClass().add("buttons");
-        getChildren().addAll(scroller, sharedHint, buttons);
+        getChildren().addAll(mouseHint, scroller, sharedHint, buttons);
 
         model.stateProperty().subscribe(state -> showRoots(state.design().roots()));
         model.selectedRootProperty().subscribe(selected -> showSelected(selected.intValue()));
@@ -117,7 +122,7 @@ final class RootsSection extends VBox {
             this.entry = entry;
             int id = entry.id();
             getStyleClass().add("root-row");
-            color = new ColorButton("root-" + id + "-color", "Color of this root", () -> this.entry.rgb(),
+            color = new ColorButton("root-" + id + "-color", "Change the color of this root", () -> this.entry.rgb(),
                     rgb -> model.setRootColor(id, rgb));
             re = coordinate("re", Root::re, value -> new Root(value, this.entry.position().im()));
             im = coordinate("im", Root::im, value -> new Root(this.entry.position().re(), value));

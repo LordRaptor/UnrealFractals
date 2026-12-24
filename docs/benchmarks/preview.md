@@ -1,25 +1,8 @@
-Measured again on the same day, after root handles, sidebar and undo were added, with the picture and with one root being
-dragged at 1200x800:
-
-| | Degree 3, picture | Degree 3, root | Degree 8, picture | Degree 8, root |
-|---|---|---|---|---|
-| New pictures per second | 90 | 85 | 102 | 45 |
-| Resolution while dragging | 1/2 | 1/2 | 1/4 | 1/2 |
-| Latency, median / 95% below | 16 / 24 ms | 14 / 24 ms | 14 / 20 ms | 35 / 49 ms |
-| Full resolution after the last change, median | 191 ms | 188 ms | 256 ms | 238 ms |
-
-Dragging the picture is as fast as before. At degree 8 the root happened to be dragged at the better of two resolutions that
-both meet the target, so its pictures are fewer but sharper. With 64 roots there are about 27 pictures per second at 1/8.
-
-Measured once more on the same day, after color models and recoloring were added: 89 and 85 pictures per second at degree 3
-with the picture and a root, 117 and 44 at degree 8, and full resolution after 188, 190, 257 and 230 ms. Nothing became
-slower beyond the variation between runs. For dragging a color setting, see [coloring](coloring.md).
-
 # Preview measurements
 
 Measured on 2026-12-23: Intel Core i7-7700 (4 cores, 8 threads, 3.6 GHz), NVIDIA GeForce RTX 3080 Ti, 1920x1080 display
 at 144 Hz, Windows 10, JavaFX 25.0.5. Roots of 1, A = 1, default view and preview quality. Reproduce with
-`gradlew :app:previewSpeed`, which takes about a minute; add `-PuiScale=1.5` to imitate a display that Windows scales to
+`gradlew :app:previewSpeed`, which takes about a minute and a half; add `-PuiScale=1.5` to imitate a display that Windows scales to
 150%.
 
 The tool opens the real window and pans a little before every screen update, as a drag does. Every change calculates the
@@ -61,3 +44,37 @@ At 1800x1200 the targets do not apply, but only the slowest pauses at degree 8 m
 - **Preview tiles: 32 pixels**, unchanged. 64 pixels gave slightly more pictures (92 per second) in a single run, within
   the variation between runs. 16 pixels gave no gain at degree 3 and more switching at degree 8.
 - **First resolution: 1/4**, unchanged. It is the one that degree 8 settles on, and degree 3 moves on after one picture.
+
+## Later measurements
+
+Measured again on the same day, after root handles, sidebar and undo were added, with the picture and with one root being
+dragged at 1200x800:
+
+| | Degree 3, picture | Degree 3, root | Degree 8, picture | Degree 8, root |
+|---|---|---|---|---|
+| New pictures per second | 90 | 85 | 102 | 45 |
+| Resolution while dragging | 1/2 | 1/2 | 1/4 | 1/2 |
+| Latency, median / 95% below | 16 / 24 ms | 14 / 24 ms | 14 / 20 ms | 35 / 49 ms |
+| Full resolution after the last change, median | 191 ms | 188 ms | 256 ms | 238 ms |
+
+Dragging the picture is as fast as before. At degree 8 the root happened to be dragged at the better of two resolutions that
+both meet the target, so its pictures are fewer but sharper. With 64 roots there are about 27 pictures per second at 1/8.
+
+Measured once more on the same day, after color models and recoloring were added: 89 and 85 pictures per second at degree 3
+with the picture and a root, 117 and 44 at degree 8, and full resolution after 188, 190, 257 and 230 ms. Nothing became
+slower beyond the variation between runs. For dragging a color setting, see [coloring](coloring.md).
+
+On 2026-12-24, after the export was added to the app, once more at 1200x800. The last two columns are while a final render of
+20,000x14,000 pixels at 2x2 samples ran in the background:
+
+| | Degree 3, picture | Degree 3, root | Degree 8, picture | Degree 8, root | Degree 3, picture, rendering | Degree 3, root, rendering |
+|---|---|---|---|---|---|---|
+| New pictures per second | 70 | 82 | 97 | 104 | 85 | 75 |
+| Resolution while dragging | 1/2 | 1/2 | 1/4 | 1/4 | 1/2 | 1/2 |
+| Latency, median / 95% below | 23 / 40 ms | 20 / 28 ms | 17 / 24 ms | 15 / 24 ms | 20 / 28 ms | 23 / 38 ms |
+| Full resolution after the last change, median | 187 ms | 191 ms | 281 ms | 244 ms | not measured | not measured |
+
+Exploring is about as fluid during a render as without one, far above the target of 30 pictures per second. A few pictures took
+up to 0.2 seconds. The low priority of the render works so well that it hardly advances while something is dragged: it finished
+18 and 20 tiles in 4 seconds. The priorities and the number of threads
+stay as they are.

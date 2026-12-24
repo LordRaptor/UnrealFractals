@@ -248,28 +248,30 @@ No roots: an empty dark canvas with a hint. One root: works normally.
 ## 6. Application
 
     +--------------------------------------------+----------------------+
-    |                                            | Roots                |
+    |                                            | v Roots (2 of 64)    |
     |                                            |  # 1.000 + 0.000i  x |
-    |              fractal preview               |  # -0.500 + 0.866i x |
-    |                                            |  [+ add]             |
-    |        (o)            (o)                  | Polynomial           |
-    |                                            |  z^3 - 1             |
-    |               (o)                          | A  re [1.0] im [0.0] |
-    |                                            |  [drag pad]  [reset] |
-    |                                            | Viewport             |
-    |                                            |  center, height      |
-    |                                            |  [reset]             |
-    |                                            | Preview quality      |
-    |                                            |  iterations, samples |
-    |                                            | Final render         |
-    |                                            |  size, iterations,   |
-    |                                            |  samples             |
-    |                                            | Color model [v]      |
-    |                                            |  model settings      |
-    |                                            | [Export...]          |
+    |                                            |  # -0.500 + 0.866i x |
+    |              fractal preview               |  [+ Add root]        |
+    |                                            | v Factor A           |
+    |        (o)            (o)                  |  re, im, drag pad    |
+    |                                            | v Coloring           |
+    |               (o)                          |  model, its settings |
+    |                                            | > Viewport           |
+    |                                            | > Preview quality    |
+    |                                            | > Polynomial         |
+    |                                            +----------------------+
+    |                                            | > Final render: size |
+    |                                            | [Export image...]    |
+    |                                            | Rendering            |
+    |                                            | [=====>       ]      |
+    |                                            | 66 of 532 tiles      |
+    |                                            | [Pause] [Cancel]     |
     +--------------------------------------------+----------------------+
-    | cursor -0.21 + 0.43i   zoom 12x   full resolution, 84 ms         |
+    | cursor -0.21 + 0.43i   zoom 12x   full resolution, 84 ms          |
     +-------------------------------------------------------------------+
+
+The sections of the sidebar fold, because together they are much longer than the window. The final render and the job panel
+stay visible below them. The app remembers which sections are folded.
 
 Mouse and keyboard mapping **(call)**:
 
@@ -284,6 +286,8 @@ Mouse and keyboard mapping **(call)**:
 | Undo / redo | Ctrl+Z / Ctrl+Y or Ctrl+Shift+Z; one drag, one burst of the wheel or the input in one field is one step |
 | New / open / save / save as | Ctrl+N / Ctrl+O / Ctrl+S / Ctrl+Shift+S, also in a menu bar |
 | Reset viewport | Home |
+| Export image / open render | Ctrl+E / Ctrl+Shift+O |
+| List of these inputs | F1 |
 
 - Roots and A can be edited as numbers in the sidebar. A can also be dragged on a small pad, with live updates.
 - The viewport can be typed as numbers, so an exact region can be set, copied or returned to. Zooming and panning update
@@ -297,7 +301,7 @@ Mouse and keyboard mapping **(call)**:
   **(call)**.
 - The window title shows the file name and a star for unsaved changes, which the app asks about before discarding them.
   Moving the view is also a change. Exiting or starting anew does not ask if a scene that was never saved differs from the
-  starting scene only in its viewport or quality.
+  starting scene only in its viewport, quality or output size.
 - Starting scene: the roots of z^3 - 1, with A = 1.
 
 ## 7. Export and stored renders
@@ -342,6 +346,28 @@ A render is a directory:
 - Color settings are not in the hash.
 - Pause, cancel, closing the app or a crash lose only unfinished tiles. Reopening the directory offers to continue.
 
+### In the app
+- **The export dialog edits the scene's own size, final quality and colors.** They are the values in the sidebar, so closing the
+  dialog keeps them, and undo treats them as anywhere else. While it is open, the preview shows the frame of the image. It
+  does not block the window, so the view can still be changed.
+- Every render gets a folder of its own below a chosen one, which is `Newton Fractals` in the pictures of the user at first. Its
+  name is suggested from the name of the scene and the date. If the render to be made already exists there, or was the last one
+  made or opened, its folder is suggested instead, and the button says "Continue rendering" or "Write image".
+- The app is stricter than `core`: it only starts a render in a new or empty folder. Names that Windows reserves are refused.
+- The DPI of an image can differ from those the render was started with, because they do not affect the calculation.
+- The job panel in the sidebar shows the only job there can be. Calculating can be paused; the image is written right
+  afterwards. It never replaces another one, but gets a number. Damaged tiles that are found then can be repaired from there.
+- "Open render" lists the renders of a folder with their state. One can be continued, exported in other colors, or loaded as
+  a scene.
+- Closing the app during a job asks, stops it and waits until the current tiles are given up. A paused job does not ask.
+- Folders, window size, folded sections and export settings are kept in `Fractal Explorer/settings.json` in the folder for
+  application data of the user (`%APPDATA%`, or `fractal-explorer` in `$XDG_CONFIG_HOME` or `~/.config`). Whatever cannot be read there has its default.
+
+### Windows app
+`gradlew :app:appImage` makes a folder with `Fractal Explorer.exe` and its own Java runtime, using `jpackage`. There is no
+installer, and the file is not signed. The icon is drawn by the kernel and coloring of the app from two scenes in
+`app/src/icon`: one for large sizes, and one with fewer details for 16 to 32 pixels.
+
 ### Image output
 - The PNG is written **only when every tile is present**, to a temporary file and then renamed.
 - Coloring and writing work in horizontal bands, so memory use depends on image width, not area. A band consists of blocks
@@ -349,7 +375,7 @@ A render is a directory:
 - The PNG is streamed by a small encoder in `core`, since the usual `ImageIO` route needs the whole image in memory.
   It records DPI when given.
 - Samples are colored first, then averaged over each output pixel in linear light **(call)**.
-- Recoloring an existing render writes a new PNG without recalculating, and asks before replacing one.
+- Recoloring an existing render writes a new PNG without recalculating. `core` replaces an existing one only when told to.
 
 The export dialog estimates disk use. For scale, 60x40 cm at 300 DPI is 7087x4724 pixels. With 2x supersampling that is
 about 134 million samples, or 2.0 GB before compression at 15 bytes each. The old format needed 38 bytes each.
