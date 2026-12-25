@@ -211,6 +211,29 @@ class RootEditingTest extends WindowTest {
         });
     }
 
+    /** On the map, another root is selected after each, so that a key held too long would delete all of them. */
+    @Test
+    void holdingDeleteRemovesOnlyOneRoot() throws Exception {
+        Fx.run(() -> {
+            newton.showOtherSide();
+            for (int i = 0; i < 5; i++) {
+                hold(pane, KeyCode.DELETE, false, false);
+            }
+            assertEquals(2, count());
+            press(pane, KeyCode.DELETE);
+            assertEquals(2, count(), "this was only the release");
+            press(pane, KeyCode.DELETE);
+            assertEquals(1, count());
+            newton.showOtherSide();
+            newton.selectRoot(newton.roots().entries().getFirst().id());
+            NumberField field = field("root-" + newton.selectedRoot() + "-re");
+            field.requestFocus();
+            hold(field, KeyCode.DELETE, false, false);
+            hold(pane, KeyCode.DELETE, false, false);
+            assertEquals(1, count(), "it began while typing");
+        });
+    }
+
     @Test
     void theListIsLinkedToTheHandles() throws Exception {
         Fx.run(() -> {
