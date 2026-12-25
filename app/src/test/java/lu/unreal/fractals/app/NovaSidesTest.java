@@ -298,7 +298,8 @@ class NovaSidesTest {
         newton.moveRoot(1, 3, 3);
         choose(NovaModule.INSTANCE);
         nova.moveTo(0, 0);
-        assertEquals(2, questions().size(), "now there is something in both");
+        assertEquals(List.of("unsaved [Nova: not saved yet, Newton: not saved yet]"), questions(),
+                "now there is something in both");
         nova.moveTo(-0.46, 0.03);
         assertAsks(true, "only the Newton fractal is changed again");
     }
@@ -312,7 +313,7 @@ class NovaSidesTest {
         newton.moveRoot(1, 3, 3);
         choose(NovaModule.INSTANCE);
         assertTrue(document.isModified());
-        assertEquals(2, questions().size());
+        assertEquals(List.of("unsaved [Nova: nova.json, Newton: not saved yet]"), questions());
         model.undo();
         assertAsks(true, "it is as in the file again");
     }
@@ -468,7 +469,8 @@ class NovaSidesTest {
         assertEquals(new Root(3, 3), newton.roots().positions().getFirst());
         assertAsks(true, "only about the Nova fractal");
         newton.moveRoot(1, 4, 4);
-        assertEquals(2, questions().size(), "now there is something in both");
+        assertEquals(List.of("unsaved [Newton: not saved yet, Nova: not saved yet]"), questions(),
+                "now there is something in both");
     }
 
     /** The same the other way round, with the sides that Nova has and a start that is lost with its root. */

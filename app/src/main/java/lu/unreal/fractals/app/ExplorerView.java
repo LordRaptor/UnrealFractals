@@ -81,7 +81,7 @@ final class ExplorerView implements AutoCloseable {
                 () -> this.dialogs.showControls(controls.help()), this::exit));
         menu.show(controls);
         root.setTop(menu);
-        sidebar = new Sidebar(model, settings, this::window, this::exportImage, new JobPanel(exports, files));
+        sidebar = new Sidebar(model, document, settings, this::window, this::exportImage, new JobPanel(exports, files));
         sidebar.show(controls);
         root.setRight(sidebar);
         root.setBottom(new StatusBar(model, preview, previewPane));

@@ -109,14 +109,14 @@ class SceneDocumentTest {
         SceneState changed = model.state();
         document.newScene();
         assertFalse(document.mayDiscard());
-        assertEquals(List.of("unsaved Untitled", "unsaved Untitled"), dialogs.calls);
+        assertEquals(List.of("unsaved your Newton scene", "unsaved your Newton scene"), dialogs.calls);
         assertEquals(changed, model.state());
 
         dialogs.file = folder.resolve("other.json");
         ExplorerModel other = new ExplorerModel();
         new SceneDocument(other, dialogs, UserSettings.temporary(Path.of("renders"))).save();
         document.open();
-        assertEquals("unsaved Untitled", dialogs.calls.getLast());
+        assertEquals("unsaved your Newton scene", dialogs.calls.getLast());
         assertEquals(changed, model.state());
         dialogs.file = null;
 
@@ -155,7 +155,7 @@ class SceneDocumentTest {
             dialogs.calls.clear();
             change.run();
             assertFalse(document.mayLeave());
-            assertEquals(List.of("unsaved Untitled"), dialogs.calls);
+            assertEquals(List.of("unsaved your Newton scene"), dialogs.calls);
         }
     }
 
@@ -166,7 +166,7 @@ class SceneDocumentTest {
         assertTrue(document.mayLeave());
         model.zoomAt(1, 1, 2);
         assertFalse(document.mayLeave());
-        assertEquals("unsaved a.json", dialogs.calls.getLast());
+        assertEquals("unsaved a.json (Newton)", dialogs.calls.getLast());
     }
 
     /** The dialog receives the release of the mouse button, so the drag would never end. */

@@ -227,14 +227,14 @@ class MandelbrotSidesTest {
             c.showOtherSide();
             model.setViewport(new Viewport(0, 0, 1));
             open.run();
-            assertFalse(dialogs.calls.contains("unsaved Untitled"), "only looked at");
+            assertFalse(dialogs.calls.contains("unsaved your Mandelbrot / Julia scene"), "only looked at");
             assertTrue(c.isMapShown());
 
             document.openRender(render, model.coloring());
             c.moveTo(0, 1);
             dialogs.answer = UnsavedChanges.CANCEL;
             open.run();
-            assertEquals("unsaved Untitled", dialogs.calls.getLast());
+            assertEquals("unsaved your Mandelbrot / Julia scene", dialogs.calls.getLast());
             assertC(0, 1);
             c.moveTo(-0.8, 0.156);
         }

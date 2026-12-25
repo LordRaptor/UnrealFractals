@@ -30,6 +30,7 @@ import static lu.unreal.fractals.app.Settings.rows;
 final class Sidebar extends BorderPane {
 
     private final ExplorerModel model;
+    private final SceneDocument document;
     private final UserSettings settings;
     /** The sections of the fractal being shown, above and below those that all fractals have. */
     private final VBox first = new VBox();
@@ -39,8 +40,10 @@ final class Sidebar extends BorderPane {
      * @param window   the main window; can supply null as long as there is none
      * @param jobPanel shows the final render in progress
      */
-    Sidebar(ExplorerModel model, UserSettings settings, Supplier<Window> window, Runnable exportImage, Node jobPanel) {
+    Sidebar(ExplorerModel model, SceneDocument document, UserSettings settings, Supplier<Window> window, Runnable exportImage,
+            Node jobPanel) {
         this.model = model;
+        this.document = document;
         this.settings = settings;
         getStyleClass().add("sidebar");
         VBox sections = new VBox(first, section("coloring", "Coloring", new ColoringSection(model).node()), viewportSection(),
@@ -71,13 +74,22 @@ final class Sidebar extends BorderPane {
 
     private Node fractalSection() {
         ComboBox<FractalModule> chooser = Settings.choice("fractal", model, model.modules().all(), FractalModule::displayName,
-                model::module, module -> model.chooseFractal(module, settings.newScene(module.start())));
+                model::module, this::chooseFractal);
+        chooser.setCellFactory(list -> new FractalCell(document.filesProperty()));
         chooser.setTooltip(new Tooltip("""
                 Every fractal stays as you leave it while the app is open.
                 Between Newton and Nova, the roots with their colors and A go along, but only
                 if the other one has no file and no unsaved changes, or if its roots, colors
                 and A are still those that last went along."""));
-        return section("fractal", "Fractal", chooser, new SideSwitch(model));
+        AlsoUnsaved alsoUnsaved = new AlsoUnsaved(model, document.filesProperty(), module -> {
+            chooseFractal(module);
+            chooser.requestFocus(); // the name that was clicked is gone
+        });
+        return section("fractal", "Fractal", chooser, alsoUnsaved, new SideSwitch(model));
+    }
+
+    private void chooseFractal(FractalModule module) {
+        model.chooseFractal(module, settings.newScene(module.start()));
     }
 
     private TitledPane section(String id, String title, Node... content) {

@@ -326,14 +326,15 @@ class SwitchingFractalsTest extends WindowTest {
             assertEquals(List.of(), dialogs.calls, "the roots are still there");
 
             assertFalse(view.document().mayLeave());
-            assertEquals(List.of("unsaved Untitled"), dialogs.calls);
+            assertEquals(List.of("unsaved your Newton scene"), dialogs.calls);
             assertEquals(NewtonModule.INSTANCE, model.module());
 
             chooseDisc();
             field("radius").setText("3");
             dialogs.answer = UnsavedChanges.DISCARD;
             assertTrue(view.document().mayLeave());
-            assertEquals(3, dialogs.calls.size(), "once for each of the two");
+            assertEquals(List.of("unsaved [Disc: not saved yet, Newton: not saved yet]"),
+                    dialogs.calls.subList(1, dialogs.calls.size()));
 
             chooseDisc();
             dialogs.answer = UnsavedChanges.SAVE;
@@ -368,7 +369,7 @@ class SwitchingFractalsTest extends WindowTest {
             dialogs.calls.clear();
             dialogs.file = folder.resolve("newton.json");
             press(pane, KeyCode.O, true, false);
-            assertEquals("unsaved newton.json", dialogs.calls.getLast(), "opening would lose what was changed there");
+            assertEquals("unsaved newton.json (Newton)", dialogs.calls.getLast(), "opening would lose what was changed there");
             assertEquals(0.9, newton.factor().re());
             assertEquals(NewtonModule.INSTANCE, model.module());
 

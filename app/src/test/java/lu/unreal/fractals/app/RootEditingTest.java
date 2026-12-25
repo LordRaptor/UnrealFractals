@@ -430,7 +430,7 @@ class RootEditingTest extends WindowTest {
         Fx.run(() -> {
             newton.moveRoot(1, 2, 2);
             stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST));
-            assertEquals(List.of("unsaved Untitled"), dialogs.calls);
+            assertEquals(List.of("unsaved your Newton scene"), dialogs.calls);
             assertTrue(stage.isShowing());
             dialogs.answer = Dialogs.UnsavedChanges.DISCARD;
             stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST));

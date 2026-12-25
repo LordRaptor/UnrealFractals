@@ -488,7 +488,7 @@ class ExportWindowTest extends WindowTest {
 
         openRenders(1);
         Fx.run(() -> button(OPEN_RENDER, "render-load-scene").fire());
-        assertEquals(List.of("unsaved Untitled"), dialogs.calls);
+        assertEquals(List.of("unsaved your Newton scene"), dialogs.calls);
         assertEquals(3, newton.roots().positions().get(1).re(), "the answer was to stay");
         dialogs.answer = Dialogs.UnsavedChanges.DISCARD;
         openRenders(1);
