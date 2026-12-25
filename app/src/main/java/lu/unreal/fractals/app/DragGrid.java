@@ -223,7 +223,8 @@ record DragGrid(CanvasGeometry geometry, Notation notation) {
     }
 
     /**
-     * The crossing in sight that is nearest to a place, or nothing if there is none, because the canvas is as small as a cell. Its numbers in this notation are exact. 0 is also a crossing.
+     * The crossing in sight that is nearest to a place, or nothing if there is none, because the canvas is as small as a cell. Its
+     * numbers in this notation are exact. 0 is also a crossing.
      */
     Optional<Offset> nearest(double re, double im) {
         return notation == Notation.POLAR ? nearestOnRays(re, im) : nearestCorner(re, im);
