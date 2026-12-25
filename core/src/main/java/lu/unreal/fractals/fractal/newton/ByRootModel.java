@@ -104,9 +104,13 @@ public final class ByRootModel implements ColorModel {
 
     @Override
     public TileColoring createColoring(SettingValues values, FractalDefinition<?> definition) {
-        EvenedIterations evened = canEvenOut && values.get(EVEN_OUT)
-                ? new EvenedIterations((NewtonFormula) definition.parameters()) : null;
-        return new ByRoot(values, values.get(strength), values.get(halfIterations), evened);
+        return new ByRoot(values, values.get(strength), values.get(halfIterations),
+                canEvenOut && values.get(EVEN_OUT) ? evened(definition) : null);
+    }
+
+    private static EvenedIterations evened(FractalDefinition<?> definition) {
+        return definition.parameters() instanceof NewtonMapFormula map ? new EvenedIterations(map)
+                : new EvenedIterations((NewtonFormula) definition.parameters());
     }
 
     /** One of {@link NewtonParameters#MAX_ROOTS} distinct colors for new roots, and for all roots without a color. */

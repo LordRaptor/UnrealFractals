@@ -439,7 +439,8 @@ class JuliaWindowTest extends WindowTest {
             assertTrue(map.isSelected());
             assertFalse(julia.isSelected());
             chooseFractal(NewtonModule.INSTANCE);
-            assertFalse(find("#side-switch", Node.class).isVisible());
+            assertTrue(find("#side-newton", ToggleButton.class).isSelected());
+            assertFalse(find("#side-newton-map", ToggleButton.class).isSelected());
             assertNull(view.scene().lookup("#side-julia"));
             assertFalse(find("#fractal-state", Node.class).isVisible());
             chooseFractal(MandelbrotModule.INSTANCE);

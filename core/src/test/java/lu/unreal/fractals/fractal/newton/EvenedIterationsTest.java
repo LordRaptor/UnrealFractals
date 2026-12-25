@@ -125,6 +125,41 @@ class EvenedIterationsTest {
         }
     }
 
+    /** The root that is somewhere else in every sample is a simple one, and the others keep their multiplicity. */
+    @Test
+    void onAMapOnlyTheFixedRootsCanBeRepeated() {
+        List<Root> fixed = List.of(new Root(1, 0), new Root(-1, 0), new Root(-1, 0), new Root(0, 1));
+        for (int varied = 0; varied <= 4; varied++) {
+            NewtonMapFormula map = new NewtonMapFormula(Samples.definition(fixed, 0.5, 0).parameters(), varied);
+            EvenedIterations evened = new EvenedIterations(map);
+            List<Integer> expected = new ArrayList<>(List.of(1, 2, 2, 1));
+            expected.add(varied, 1);
+            for (int root = 0; root < 5; root++) {
+                assertEquals(expected.get(root), evened.multiplicity(root), varied + ", " + root);
+            }
+            assertEquals(1, evened.multiplicity(63));
+            assertEquals(new EvenedIterations(map.fixed()).correction(2), evened.correction(2));
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0.95, 0", "0.7, 0", "0.5, 0", "0.8, 0.45", "1.5, 0"})
+    void aDoesNotChangeTheBrightnessOfAMap(double aRe, double aIm) {
+        assertEquals(mapBrightness(1, 0), mapBrightness(aRe, aIm), 0.1);
+    }
+
+    private static double mapBrightness(double aRe, double aIm) {
+        NewtonMapFormula map = NewtonMapFormula.of(Samples.definition(roots(3), aRe, aIm).parameters(), 0);
+        FractalDefinition<NewtonMapFormula> definition = new FractalDefinition<>(NewtonMapFractal.INSTANCE, map);
+        NewtonMapKernel kernel = new NewtonMapKernel(map, 500);
+        TileData data = new TileData(kernel.channels(), SIZE, SIZE);
+        kernel.compute(new TileRegion(NewtonMapFractal.INSTANCE.startViewport().grid(SIZE, SIZE), 0, 0, SIZE, SIZE), data,
+                Cancellation.NEVER);
+        int[] argb = new int[SIZE * SIZE];
+        MODEL.createColoring(EVEN.with(NewtonColors.ROOT_COLORS, Collections.nCopies(3, 0xFFFFFF)), definition).color(data, argb);
+        return Arrays.stream(argb).filter(color -> (color & 0xFF) > 0).mapToDouble(color -> (color & 0xFF) / 255.0).average().orElseThrow();
+    }
+
     /** Otherwise a small or large scene would be darker or brighter than one of the usual size. */
     @ParameterizedTest
     @ValueSource(doubles = {0.01, 1000})

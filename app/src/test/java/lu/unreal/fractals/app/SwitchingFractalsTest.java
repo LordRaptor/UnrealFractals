@@ -60,6 +60,19 @@ class SwitchingFractalsTest extends WindowTest {
         choose(NewtonModule.INSTANCE);
     }
 
+    @Test
+    void theSwitchIsOnlyThereForAFractalWithTwoSides() throws Exception {
+        Fx.run(() -> {
+            layout();
+            assertTrue(lookup("#side-switch").isVisible());
+            chooseDisc();
+            assertFalse(lookup("#side-switch").isVisible());
+            assertNull(lookup("#side-newton"));
+            chooseNewton();
+            assertTrue(lookup("#side-switch").isVisible());
+        });
+    }
+
     private Disc disc() {
         return ((DiscModule.Content) model.content()).disc();
     }
