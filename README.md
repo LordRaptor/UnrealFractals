@@ -102,8 +102,12 @@ the other fractal: they go along if it has no file and no unsaved changes that t
 along between the two.
 Otherwise both stay as you left them. After **New scene**, or after opening a file or a render, nothing counts as having gone along yet.
 
-A scene file contains only the fractal that is shown, and each needs a file of its own. When you close the app,
-it asks about unsaved changes of all of them. If you only looked around in a new scene, it does not ask, unless you moved c, or zoomed
+A scene file contains only the fractal that is shown, and each needs a file of its own. The open list shows the name of each file, with
+a star for unsaved changes, or **not saved yet** if there are changes without a file. The line **Also unsaved** below it names the other
+fractals with unsaved changes; click a name to show that fractal.
+
+When you close the app, it asks once about all unsaved changes: tick what you want to save. The changes of the others are lost, but only
+if the app really closes. If you only looked around in a new scene, it does not ask, unless you moved c, or zoomed
 into a map or its picture at least 10 times or changed the iteration limit there. A Newton fractal itself does not count, only its map.
 The same goes for **New scene**, for opening a file and for opening a render. **New scene** and opening a file cannot be undone, but they only replace one fractal.
 

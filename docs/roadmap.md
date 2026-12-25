@@ -94,6 +94,9 @@ See the [design](superpowers/specs/2026-12-25-arranging-roots-design.md).
 17. Roots in polar coordinates. Done.
 18. Grid while dragging a root, with snapping. Done.
 
+## Unsaved scenes
+19. Marks for the fractals with unsaved changes, and one question for all when the app closes. Done.
+
 ## Later, not planned
 - Path of a point: its steps as connected dots
 - Burning Ship and higher powers of z

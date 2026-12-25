@@ -1,6 +1,6 @@
 # Seeing what is unsaved
 
-Status: approved on 2026-12-25. Decisions marked **(call)** were made by Claude and are open to change.
+Status: approved on 2026-12-25, done. Decisions marked **(call)** were made by Claude and are open to change.
 
 ## 1. Intent
 
