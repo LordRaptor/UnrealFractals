@@ -4,8 +4,10 @@ import lu.unreal.fractals.app.Dialogs.UnsavedChanges;
 import lu.unreal.fractals.app.ExplorerModel.Limit;
 import lu.unreal.fractals.engine.TileKernel;
 import lu.unreal.fractals.engine.Viewport;
+import lu.unreal.fractals.fractal.FractalDefinition;
 import lu.unreal.fractals.fractal.newton.NewtonFormula;
 import lu.unreal.fractals.fractal.newton.NewtonMapFormula;
+import lu.unreal.fractals.fractal.newton.NewtonMapFractal;
 import lu.unreal.fractals.fractal.newton.Root;
 import lu.unreal.fractals.scene.Quality;
 import org.junit.jupiter.api.Test;
@@ -138,6 +140,26 @@ class NewtonSidesTest {
         assertEquals(2, newton.linkedRoot(), "the last one, if none is selected");
         showMap();
         assertMapOf(2);
+    }
+
+    /** Otherwise it would be the map of another root as soon as the selection is gone. */
+    @Test
+    void movingTheSelectedRootFromTheNewtonFractalMakesTheMapItsOwn() throws Exception {
+        newton.selectRoot(3);
+        assertTrue(newton.moveTo(0.5, 0.5));
+        assertEquals(new Root(0.5, 0.5), position(3));
+        assertMapOf(3);
+        model.undo();
+        assertEquals(NewtonContent.START, model.content(), "one step");
+        model.redo();
+        newton.selectRoot(RootList.NONE);
+        assertMapOf(3);
+        choose(NovaModule.INSTANCE);
+        choose(NewtonModule.INSTANCE);
+        assertMapOf(3);
+        assertTrue(Files.readString(saveAs("a.json")).contains("\"varied\": 2"));
+        document.open();
+        assertEquals(3, newton.linkedNumber());
     }
 
     @Test
@@ -544,6 +566,31 @@ class NewtonSidesTest {
         assertEquals("Viewport[centerRe=0.0, centerIm=0.0, height=4.0]", model.viewport().toString());
         assertEquals(new Quality(100, 1), model.state().previewQuality());
         assertEquals(new Quality(500, 2), model.state().finalQuality());
+    }
+
+    /**
+     * Where the root of a map is if its file does not say so: at the average of the others, and one higher as long as there
+     * is one already. As plain numbers, because files of users look like that. If this test fails, the change is wrong.
+     */
+    @Test
+    void whereTheRootOfAMapIsNeverChanges() throws Exception {
+        assertRootOfMap(new Root(2, 1), new Root(1, 0), new Root(3, 2));
+        assertRootOfMap(new Root(0, 1), new Root(-1, 0), new Root(0, 0), new Root(1, 0));
+        assertRootOfMap(new Root(0, 1), new Root(-1, 0), new Root(-0.0, -0.0), new Root(1, 0));
+        assertRootOfMap(new Root(0, 3), new Root(-1, -1), new Root(0, 0), new Root(1, -2), new Root(0, 1), new Root(0, 2));
+        assertRootOfMap(new Root(0, 0));
+        assertRootOfMap(new Root(5, 7), new Root(5, 6));
+        assertRootOfMap(new Root(1, 999999999), new Root(1, 1e9), new Root(1, 1e9)); // there is no more space above
+    }
+
+    private void assertRootOfMap(Root expected, Root... fixed) throws Exception {
+        NewtonMapFormula formula = new NewtonMapFormula(new NewtonFormula(List.of(fixed), 1, 0, 1e-6), 0);
+        model.load(SceneState.startingWith(NewtonContent.of(new FractalDefinition<>(NewtonMapFractal.INSTANCE, formula), List.of())));
+        assertEquals(expected, new Root(newton.re(), newton.im()));
+        assertFalse(Files.readString(saveAs("map.json")).contains("otherSide"));
+        document.open();
+        assertEquals(expected, new Root(newton.re(), newton.im()));
+        assertEquals(formula, model.state().definition().parameters());
     }
 
     @Test

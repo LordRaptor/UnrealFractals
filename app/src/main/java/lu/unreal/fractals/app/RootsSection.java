@@ -173,9 +173,10 @@ final class RootsSection extends VBox {
             delete.setOnAction(event -> rootsModel.removeRoot(id));
             getChildren().addAll(number, color, re, new Label("+"), im, new Label("i"), delete);
             // Whatever is clicked or reached with the Tab key in this row, its root is selected. If the picture is about that root,
-            // the buttons do not do that, because it would change with every color or deleted root.
+            // only a click beside the controls does that. Otherwise the picture would change while something else is meant.
+            List<Node> controls = List.of(color, re, im, delete);
             addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
-                if (!rootsModel.isAboutSelectedRoot() || !isIn(event.getTarget(), color) && !isIn(event.getTarget(), delete)) {
+                if (!rootsModel.isAboutSelectedRoot() || controls.stream().noneMatch(control -> isIn(event.getTarget(), control))) {
                     rootsModel.selectRoot(id);
                 }
             });
@@ -184,13 +185,6 @@ final class RootsSection extends VBox {
                     rootsModel.selectRoot(id);
                 }
             });
-            for (NumberField field : List.of(re, im)) {
-                field.focusedProperty().subscribe((before, focused) -> {
-                    if (focused && rootsModel.isAboutSelectedRoot()) {
-                        rootsModel.selectRoot(id);
-                    }
-                });
-            }
         }
 
         private static boolean isIn(EventTarget target, Node parent) {

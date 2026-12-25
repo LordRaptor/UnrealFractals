@@ -66,10 +66,10 @@ class NewtonWindowTest extends WindowTest {
     }
 
     private void assertMapOf(int id) {
+        layout(); // handles come and go there
         assertEquals(id, newton.content().varied());
         for (RootEntry root : newton.roots().entries()) {
             Node handle = handles().getChildren().get(newton.content().number(root.id()) - 1);
-            layout();
             assertEquals(root.id() == id, has(handle, "selected"), "handle of root " + root.id());
             Node row = find("#root-" + root.id() + "-number", Node.class).getParent();
             assertEquals(root.id() == id, has(row, "selected"), "row of root " + root.id());
@@ -166,6 +166,32 @@ class NewtonWindowTest extends WindowTest {
             assertTrue(newton.otherSide().viewport().height() < map.height());
             assertEquals(new Viewport(0, 0, 4), model.viewport());
         });
+    }
+
+    /** What is saved is the map of the root that it was when it was zoomed. */
+    @Test
+    void aZoomedSmallMapStaysThatOfItsRoot() throws Exception {
+        Fx.run(() -> {
+            unfold("newton-map");
+            newton.selectRoot(3);
+            layout();
+            mouse(small(), MouseEvent.MOUSE_ENTERED, 50, 50, 0, false, true);
+            mouse(small(), MouseEvent.MOUSE_MOVED, 100, 50, 0, false, true);
+            wheelOverSmall();
+            Viewport zoomed = newton.otherSide().viewport();
+            assertNotEquals(new Viewport(-0.5, 0, 6), zoomed);
+            chooseFractal(NovaModule.INSTANCE);
+            chooseFractal(NewtonModule.INSTANCE);
+            assertEquals("Map of root 3", section("newton-map").getText());
+            dialogs.file = renderFolder.resolve("scene.json");
+            assertTrue(view.document().save());
+            view.document().newScene();
+            assertEquals("Map of root 1", section("newton-map").getText());
+            view.document().open();
+            assertEquals("Map of root 3", section("newton-map").getText());
+            assertEquals(zoomed, newton.otherSide().viewport());
+        });
+        waitForFinalPicture();
     }
 
     private void wheelOverSmall() {
@@ -348,12 +374,72 @@ class NewtonWindowTest extends WindowTest {
             Node number = find("#root-3-number", Node.class);
             mouse(number, MouseEvent.MOUSE_PRESSED, 2, 2, 1, false, true);
             assertMapOf(3);
-            field("root-2-im").requestFocus();
+            mouse(find("#root-2-number", Node.class).getParent(), MouseEvent.MOUSE_PRESSED, 1, 1, 1, false, true);
             assertMapOf(2);
+            assertTrue(text("#fractal-state").startsWith("Root 2 = -0.5 + 0.866025"), text("#fractal-state"));
+        });
+        waitForFinalPicture();
+    }
+
+    /** So a root can be typed while watching what that does to the map of another one. */
+    @Test
+    void theFieldsInTheListDoNotChooseTheRootOfTheMap() throws Exception {
+        Fx.run(() -> {
+            layout();
+            showMap();
+            NewtonContent before = newton.content();
+            for (String field : List.of("root-2-re", "root-2-im", "root-3-re")) {
+                mouse(field(field), MouseEvent.MOUSE_PRESSED, 5, 5, 1, false, true);
+                field(field).requestFocus();
+                assertMapOf(1);
+            }
+            assertEquals(before, newton.content());
+            field("root-2-im").requestFocus();
             field("root-2-im").setText("2.95");
             assertEquals(2.95, root(2).im());
+            assertMapOf(1);
+            press(field("root-2-im"), KeyCode.ENTER);
+            model.undo();
+            pane.requestFocus();
+            field("root-3-re").requestFocus();
+            assertTrue(model.canRedoProperty().get(), "the focus alone, for example of the window, changes nothing");
+            newton.showOtherSide();
+            field("root-2-re").requestFocus();
+            assertEquals(2, newton.selectedRoot(), "as ever in the Newton fractal");
+        });
+        waitForFinalPicture();
+    }
+
+    @SuppressWarnings("unchecked")
+    private ComboBox<Object> mapOf() {
+        return (ComboBox<Object>) find("#map-of", ComboBox.class);
+    }
+
+    @Test
+    void aMenuSaysAndChoosesWhichRootItIs() throws Exception {
+        Fx.run(() -> {
+            layout();
+            newton.selectRoot(2);
+            showMap();
+            String color = ColorCodes.hex(newton.roots().colors().get(1));
+            assertEquals("Root 2  " + color, mapOf().getButtonCell().getText());
+            assertEquals("Root 2: -0.50 + 0.87i  " + color, mapOf().getConverter().toString(mapOf().getValue()));
+            assertEquals(3, mapOf().getItems().size());
+            assertTrue(mapOf().isFocusTraversable());
+            mapOf().setValue(mapOf().getItems().get(2));
+            assertMapOf(3);
+            NewtonContent chosen = newton.content();
+            newton.removeRoot(1);
+            assertEquals("Root 2  " + ColorCodes.hex(newton.roots().colors().get(1)), mapOf().getButtonCell().getText());
+            assertMapOf(3);
+            press(pane, KeyCode.Z, true, false);
+            assertEquals(chosen, newton.content(), "the menu itself has added no steps");
+            press(pane, KeyCode.Z, true, false);
             assertMapOf(2);
-            assertTrue(text("#fractal-state").startsWith("Root 2 = -0.5 + 2.95i"), text("#fractal-state"));
+            for (int id = 1; id <= 3; id++) {
+                newton.removeRoot(id);
+            }
+            assertNull(mapOf().getValue());
         });
         waitForFinalPicture();
     }
@@ -408,7 +494,7 @@ class NewtonWindowTest extends WindowTest {
             press(pane, KeyCode.DELETE);
             assertEquals(2, newton.roots().entries().size());
             assertTrue(find("#empty-hint", Node.class).isVisible());
-            assertEquals("The map of a root needs at least 3 roots. Add some in the sidebar", text("#empty-hint"));
+            assertEquals("The map of a root needs at least 3 roots. Double-click to add one", text("#empty-hint"));
             assertEquals("The map of a root needs at least 3 roots.", text("#roots-hint"));
             newton.showOtherSide();
             assertFalse(find("#empty-hint", Node.class).isVisible());
@@ -417,12 +503,16 @@ class NewtonWindowTest extends WindowTest {
             newton.removeRoot(2);
             newton.removeRoot(3);
             layout();
-            doubleClick(100, 100);
             drag(small(), 20, 20, 60, 60);
             assertTrue(newton.roots().isEmpty());
             assertTrue(newton.isMapShown());
             for (int i = 0; i < 3; i++) {
-                find("#add-root", Button.class).fire();
+                doubleClick(100 + 200 * i, 100);
+                assertTrue(newton.isMapShown());
+                assertEquals(i + 1, newton.roots().entries().size());
+                assertEquals(100 + 200 * i, model.geometry().x(newton.roots().positions().getLast().re()), 0.6);
+                layout();
+                assertMapOf(4);
             }
             assertFalse(find("#empty-hint", Node.class).isVisible());
         });

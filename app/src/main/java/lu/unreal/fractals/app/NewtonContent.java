@@ -45,14 +45,14 @@ record NewtonContent(boolean isMap, RootList roots, Factor factor, double epsilo
         return new NewtonContent(RootList.of(roots), Factor.ONE, NewtonParameters.DEFAULT_EPSILON);
     }
 
-    /** What a file contains that only has this one side. A map does not say where its root is, which then is amid the others. */
+    /** What a file contains that only has this one side. A map does not say where its root is. */
     static NewtonContent of(FractalDefinition<?> definition, List<Integer> partColors) {
         return switch (definition.parameters()) {
             case NewtonFormula formula ->
                     new NewtonContent(roots(formula, partColors), factor(formula), formula.epsilon());
             case NewtonMapFormula map -> {
                 RootList roots = roots(map.root() == NewtonMapFormula.NONE ? map.fixed()
-                        : map.at(average(map.fixed().roots())), partColors);
+                        : map.at(usualPosition(map.fixed().roots())), partColors);
                 yield new NewtonContent(true, roots, factor(map.fixed()), map.fixed().epsilon(), idAt(map.root(), roots),
                         NewtonFractal.INSTANCE.startViewport());
             }
@@ -70,6 +70,23 @@ record NewtonContent(boolean isMap, RootList roots, Factor factor, double epsilo
 
     private static int idAt(int index, RootList roots) {
         return index >= 0 && index < roots.entries().size() ? roots.entries().get(index).id() : RootList.NONE;
+    }
+
+    /**
+     * Where the root of a map is if a file does not say so: at the average of the others. If there is one already, it goes up by
+     * 1 until the place is free, or down where numbers end. Must never change, because files leave it out.
+     */
+    private static Root usualPosition(List<Root> others) {
+        Root place = average(others);
+        double step = place.im() + others.size() > NewtonFormula.MAX_COORDINATE ? -1 : 1;
+        while (isTaken(place, others)) {
+            place = new Root(place.re(), place.im() + step);
+        }
+        return place;
+    }
+
+    private static boolean isTaken(Root place, List<Root> others) {
+        return others.stream().anyMatch(root -> root.re() == place.re() && root.im() == place.im());
     }
 
     /** Zero if there are none. */
@@ -105,11 +122,6 @@ record NewtonContent(boolean isMap, RootList roots, Factor factor, double epsilo
     NewtonMapFormula mapFormula() {
         return roots.isEmpty() ? new NewtonMapFormula(formula(), NewtonMapFormula.NONE)
                 : NewtonMapFormula.of(formula(), number(varied) - 1);
-    }
-
-    /** The place of a root in the list, beginning with 1; 0 if there is no such root. */
-    int number(int id) {
-        return roots.entries().stream().map(RootEntry::id).toList().indexOf(id) + 1;
     }
 
     private FractalDefinition<?> side(boolean map) {
@@ -193,10 +205,10 @@ record NewtonContent(boolean isMap, RootList roots, Factor factor, double epsilo
     /** The map does not show in its colors which root it is about. */
     @Override
     public String status() {
-        return !isMap || roots.isEmpty() ? "" : "Root " + number(varied) + " = " + describe(roots.find(varied).orElseThrow().position());
-    }
-
-    private static String describe(Root position) {
-        return Numbers.exact(position.re(), position.im());
+        if (!isMap || roots.isEmpty()) {
+            return "";
+        }
+        Root position = roots.find(varied).orElseThrow().position();
+        return "Root " + number(varied) + " = " + Numbers.exact(position.re(), position.im());
     }
 }

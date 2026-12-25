@@ -68,7 +68,7 @@ interface FractalContent {
     }
 
     /**
-     * This content, if the selected part decides what the other side is about. Called before that side is shown.
+     * This content, if the selected part decides what the other side is about. Called before that side is shown or changed.
      *
      * @param selectedPart an id, or {@link ColoredPart#NONE}
      */

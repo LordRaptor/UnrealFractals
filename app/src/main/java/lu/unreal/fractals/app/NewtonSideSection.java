@@ -3,7 +3,9 @@ package lu.unreal.fractals.app;
 import javafx.beans.binding.Bindings;
 import javafx.scene.control.Label;
 import javafx.scene.control.TitledPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 
 /**
@@ -15,6 +17,8 @@ final class NewtonSideSection implements AutoCloseable {
     private final NewtonModel newton;
     private final boolean onMap;
     private final Label hint = new Label();
+    /** Which root the map is about, in words and for the keyboard. */
+    private final RootChoice choice;
     private final TitledPane section;
     private final OtherSidePicture picture;
 
@@ -22,6 +26,7 @@ final class NewtonSideSection implements AutoCloseable {
     NewtonSideSection(NewtonModel newton, UserSettings settings, boolean onMap) {
         this.newton = newton;
         this.onMap = onMap;
+        choice = new RootChoice("map-of", null, newton::selectRoot);
         String id = onMap ? "newton-picture" : "newton-map";
         hint.setId(id + "-hint");
         hint.getStyleClass().add("hint");
@@ -30,6 +35,14 @@ final class NewtonSideSection implements AutoCloseable {
         section = Settings.folding(id, "", settings, hint);
         picture = new OtherSidePicture(newton, Bindings.and(section.expandedProperty(), section.visibleProperty()));
         ((Pane) section.getContent()).getChildren().addFirst(picture);
+        if (onMap) {
+            Label name = new Label("Map of");
+            name.setMinWidth(Region.USE_PREF_SIZE);
+            HBox line = new HBox(name, choice);
+            line.getStyleClass().add("complex-fields");
+            HBox.setHgrow(choice, Priority.ALWAYS);
+            ((Pane) section.getContent()).getChildren().addFirst(line);
+        }
         newton.explorer().stateProperty().subscribe(state -> update());
         newton.explorer().selectedPartProperty().subscribe(selected -> update());
     }
@@ -37,6 +50,7 @@ final class NewtonSideSection implements AutoCloseable {
     private void update() {
         Settings.show(section, newton.isMapShown() == onMap);
         if (onMap) {
+            choice.show(newton.roots(), newton.linkedRoot());
             section.setText("Newton fractal of this position");
             hint.setText("Drag the selected root in the map to change it, or double-click a point to open its Newton fractal.");
         } else {

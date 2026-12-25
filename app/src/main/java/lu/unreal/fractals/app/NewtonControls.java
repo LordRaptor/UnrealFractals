@@ -14,7 +14,7 @@ import java.util.List;
 final class NewtonControls implements FractalControls {
 
     private static final List<InputHelp> MAP_HELP = List.of(
-            new InputHelp("Choose the root that the map is about", "Click its handle, or its row in the list"),
+            new InputHelp("Choose the root that the map is about", "Click its handle or its number, or use Map of"),
             new InputHelp("Move a root", "Drag its handle"),
             new InputHelp("Open the Newton fractal of a point", "Double-click the point"),
             new InputHelp("Change to the other side", "Click its small picture"),
@@ -60,7 +60,8 @@ final class NewtonControls implements FractalControls {
         mouse = new RootMouseHandler(pane, handles, newton, PlaceTest.NEVER);
         return event -> {
             if (newton.isMapShown() && event.getEventType() == MouseEvent.MOUSE_PRESSED && event.getClickCount() == 2
-                    && event.getButton() == MouseButton.PRIMARY && !event.isShiftDown()) {
+                    && event.getButton() == MouseButton.PRIMARY && !event.isShiftDown()
+                    && (newton.content().isMapDefined() || mouse.find(event.getX(), event.getY()) != RootList.NONE)) {
                 event.consume();
                 pane.requestFocus();
                 openPicture(event.getX(), event.getY());
@@ -90,7 +91,7 @@ final class NewtonControls implements FractalControls {
     @Override
     public String hint() {
         if (newton.isMapShown()) {
-            return newton.content().isMapDefined() ? "" : "The map of a root needs at least 3 roots. Add some in the sidebar";
+            return newton.content().isMapDefined() ? "" : "The map of a root needs at least 3 roots. Double-click to add one";
         }
         return newton.roots().isEmpty() ? "Double-click to place a root" : "";
     }

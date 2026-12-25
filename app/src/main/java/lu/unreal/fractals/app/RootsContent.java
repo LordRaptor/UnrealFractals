@@ -1,5 +1,6 @@
 package lu.unreal.fractals.app;
 
+
 import java.util.List;
 
 /**
@@ -42,6 +43,11 @@ interface RootsContent extends FractalContent {
      */
     default boolean isSameRoot(int id, RootsContent takenOver, boolean isContinued) {
         return isContinued || roots().find(id).map(RootEntry::position).equals(takenOver.roots().find(id).map(RootEntry::position));
+    }
+
+    /** The place of a root in the list, beginning with 1; 0 if there is no such root. */
+    default int number(int id) {
+        return roots().entries().stream().map(RootEntry::id).toList().indexOf(id) + 1;
     }
 
     @Override

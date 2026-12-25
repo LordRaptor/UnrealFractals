@@ -87,7 +87,10 @@ final class NewtonModel extends RootsModel implements MarkedPoint {
         return linked().otherSide();
     }
 
-    /** Around the average of the roots. So the middle has the color that the map has at the position of its root. */
+    /**
+     * Around the average of the roots, where the map begins. So the middle belongs to the root whose color the map has at the
+     * position of its root. The brightness can differ a little if A is not 1 or if roots are at the same place.
+     */
     @Override
     public Viewport pictureViewport() {
         Root average = NewtonContent.average(roots().positions());
@@ -96,7 +99,20 @@ final class NewtonModel extends RootsModel implements MarkedPoint {
 
     @Override
     public boolean moveTo(double re, double im) {
-        return moveRoot(linkedRoot(), re, im);
+        if (roots().isEmpty()) {
+            return false;
+        }
+        if (!NewtonFormula.isAllowed(re, im)) {
+            return explorer().refuse(ExplorerModel.Limit.RANGE);
+        }
+        explorer().changeContent(withLinkedRootAt(re, im));
+        return true;
+    }
+
+    /** From now on, the map is about this root, whatever is selected later. */
+    private NewtonContent withLinkedRootAt(double re, double im) {
+        NewtonContent linked = linked();
+        return linked.withRoots(linked.roots().change(linked.varied(), entry -> entry.withPosition(new Root(re, im))));
     }
 
     @Override
@@ -107,9 +123,7 @@ final class NewtonModel extends RootsModel implements MarkedPoint {
         if (!NewtonFormula.isAllowed(re, im)) {
             return explorer().refuse(ExplorerModel.Limit.RANGE);
         }
-        NewtonContent linked = linked();
-        explorer().showOtherSide(linked.withRoots(
-                linked.roots().change(linked.varied(), entry -> entry.withPosition(new Root(re, im)))));
+        explorer().showOtherSide(withLinkedRootAt(re, im));
         return true;
     }
 
@@ -128,6 +142,6 @@ final class NewtonModel extends RootsModel implements MarkedPoint {
 
     @Override
     String addHint() {
-        return isMapShown() ? "In the middle of the map" : super.addHint();
+        return isMapShown() && content().isMapDefined() ? "In the middle of the map" : super.addHint();
     }
 }

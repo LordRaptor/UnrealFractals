@@ -266,7 +266,8 @@ final class OtherSidePicture extends Region implements AutoCloseable {
         if (!next.isPrecise(1) && next.viewport().height() < viewport().height()) {
             return model.refuse(ExplorerModel.Limit.PRECISION);
         }
-        FractalContent content = model.stateOf(point.module()).design().content();
+        // What is zoomed is what is seen here, also if that is due to the selection, which is not saved.
+        FractalContent content = model.stateOf(point.module()).design().content().linkedTo(model.selectedPart());
         FractalContent zoomed = content.withOtherSide(
                 new FractalContent.OtherSide(content.otherSide().definition(), next.viewport()));
         return model.turnWheel(this, () -> {
