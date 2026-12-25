@@ -195,6 +195,10 @@ abstract class WindowTest {
         Event.fireEvent(view.scene().getRoot(), new KeyEvent(KeyEvent.KEY_RELEASED, "", "", key, shift, control, false, false));
     }
 
+    void release(Node target, KeyCode key) {
+        Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_RELEASED, "", "", key, false, false, false, false));
+    }
+
     /** As often as this is called, the key repeats. */
     void hold(Node target, KeyCode key, boolean control, boolean shift) {
         Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", key, shift, control, false, false));

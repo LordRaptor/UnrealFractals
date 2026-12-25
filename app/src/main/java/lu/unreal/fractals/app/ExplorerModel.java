@@ -319,6 +319,7 @@ final class ExplorerModel {
             trial = null;
             history.change(applied, null);
             historyChanged();
+            updateLimit(); // what was refused is not wanted any more
             trialActive.set(false);
         }
     }

@@ -2,15 +2,19 @@ package lu.unreal.fractals.app;
 
 import javafx.application.Platform;
 import javafx.event.ActionEvent;
+import javafx.event.EventDispatcher;
+import javafx.event.EventType;
 import javafx.geometry.Dimension2D;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.TextInputControl;
+import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
+import javafx.stage.PopupWindow;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -19,6 +23,7 @@ import lu.unreal.fractals.engine.RenderEngine;
 
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /** Puts the parts of the window together. Close it to stop calculating. */
@@ -46,6 +51,8 @@ final class ExplorerView implements AutoCloseable {
     private final Scene scene;
     /** Whether the Delete key is still down. It repeats then, but should only delete one thing. */
     private boolean deleteHeld;
+    /** Whether the Escape key is down since a menu was open, which it closes. That is all it does until it is released. */
+    private boolean escapeIsForMenu;
     /** Whether the window closes as soon as the final render has stopped. */
     private boolean closing;
 
@@ -141,6 +148,15 @@ final class ExplorerView implements AutoCloseable {
         stage.titleProperty().bind(document.titleProperty());
         stage.getIcons().setAll(AppIcons.all());
         stage.setScene(scene);
+        // An open popup gets keys before every filter, and is closed when these see them. So this has to look even earlier.
+        EventDispatcher usual = stage.getEventDispatcher();
+        stage.setEventDispatcher((event, tail) -> {
+            if (event instanceof KeyEvent key && key.getCode() == KeyCode.ESCAPE) {
+                beforeEscape(key.getEventType(), stage);
+            }
+            return usual.dispatchEvent(event, tail);
+        });
+        stage.focusedProperty().subscribe(focused -> escapeIsForMenu &= focused); // it may be released elsewhere
         stage.setOnCloseRequest(event -> {
             if (!mayClose(stage)) {
                 event.consume(); // keeps the window open
@@ -277,11 +293,28 @@ final class ExplorerView implements AutoCloseable {
         event.consume();
     }
 
-    /** A drag, or input in a field that has nothing to do with the trial, is cancelled first. */
+    private void beforeEscape(EventType<KeyEvent> type, Stage stage) {
+        List<PopupWindow> popups = Window.getWindows().stream().filter(PopupWindow.class::isInstance).map(PopupWindow.class::cast)
+                .filter(popup -> isOwnedBy(popup, stage)).toList();
+        // A tooltip appears by itself, so Escape is never meant only for it. But it would keep the key for itself.
+        popups.stream().filter(Tooltip.class::isInstance).forEach(PopupWindow::hide);
+        escapeIsForMenu = type != KeyEvent.KEY_RELEASED
+                && (escapeIsForMenu || popups.stream().anyMatch(popup -> !(popup instanceof Tooltip)));
+    }
+
+    private static boolean isOwnedBy(PopupWindow popup, Stage stage) {
+        Window owner = popup.getOwnerWindow();
+        while (owner instanceof PopupWindow parent) {
+            owner = parent.getOwnerWindow();
+        }
+        return owner == stage;
+    }
+
+    /** An open menu, a drag, or input in a field that has nothing to do with the trial, is cancelled first. */
     private boolean isEscapeForTrial() {
         Node focused = scene.getFocusOwner();
         boolean isInputElsewhere = focused instanceof NumberField field && field.isEdited() && !isInTrialControls(field);
-        return model.trialProperty().get() && !model.gestureProperty().get() && !isInputElsewhere;
+        return model.trialProperty().get() && !escapeIsForMenu && !model.gestureProperty().get() && !isInputElsewhere;
     }
 
     private void undo() {

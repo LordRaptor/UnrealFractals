@@ -108,9 +108,12 @@ final class RootArrangePanel extends VBox {
         return field;
     }
 
-    /** Begins a trial with what was last used, as far as that is possible with the present roots. */
+    /**
+     * Begins a trial with what was last used, as far as that is possible with the present roots. But it always begins with all roots,
+     * because new ones would be exactly on those that were added the last time.
+     */
     void open() {
-        RootArrangement last = arrangement.fitting(rootsModel.rootsWithoutTrial());
+        RootArrangement last = arrangement.withNew(false, rootsModel.rootsWithoutTrial());
         if (!change(last)) {
             // It fitted when there were fewer roots. This always does.
             change(last.withPattern(RootPattern.of(last.pattern().kind())));

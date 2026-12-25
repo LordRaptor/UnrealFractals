@@ -7,6 +7,7 @@ import lu.unreal.fractals.app.RootPattern.Kind;
 import lu.unreal.fractals.coloring.ColorModel;
 import lu.unreal.fractals.engine.Viewport;
 import lu.unreal.fractals.fractal.newton.Root;
+import lu.unreal.fractals.storage.RenderSettings;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -16,6 +17,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -289,6 +291,29 @@ class RootArrangingTest {
         assertEquals(seen, model.state());
         assertTrue(newton.tryArrangement(added(RootPattern.of(Kind.CIRCLE), 60)));
         assertEquals(Limit.NONE, model.limitProperty().get());
+    }
+
+    @Test
+    void theReasonOfARefusalIsGoneWithTheTrial() {
+        for (Runnable end : List.<Runnable>of(model::applyTrial, model::cancelTrial)) {
+            tryCross();
+            assertFalse(newton.tryArrangement(all(RootPattern.of(Kind.CIRCLE).with(Field.RADIUS, 1e12))));
+            assertEquals(Limit.RANGE, model.limitProperty().get());
+            end.run();
+            assertEquals(Limit.NONE, model.limitProperty().get());
+        }
+    }
+
+    /** Also if the user then wants to keep the scene. */
+    @Test
+    void loadingTheSceneOfARenderAppliesTheTrialFirst() {
+        RenderSettings render = model.state().renderSettings(OptionalInt.empty());
+        tryCross();
+        dialogs.answer = UnsavedChanges.CANCEL;
+        assertFalse(document.openRender(render, model.coloring()));
+        assertFalse(model.trialProperty().get());
+        assertIsCross();
+        assertUndoGoesBackTo(start);
     }
 
     @Test

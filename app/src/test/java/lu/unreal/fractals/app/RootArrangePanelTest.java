@@ -4,9 +4,14 @@ import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuBar;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.RadioButton;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TitledPane;
 import javafx.scene.control.Toggle;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.input.KeyCode;
@@ -216,6 +221,70 @@ class RootArrangePanelTest extends WindowTest {
         });
     }
 
+    @Test
+    void escapeOnlyClosesAMenuWhileItIsOpen() throws Exception {
+        Fx.run(() -> {
+            Menu file = find(".menu-bar", MenuBar.class).getMenus().getFirst();
+            ContextMenu ofField = new ContextMenu(new MenuItem("Copy"));
+            openPanel();
+            NumberField radius = field("arrange-radius");
+            for (int i = 0; i < 2; i++) {
+                file.show();
+                assertTrue(file.isShowing());
+                press(pane, KeyCode.ESCAPE);
+                assertFalse(file.isShowing());
+                assertOpen(true);
+                ofField.show(radius, 300, 300);
+                hold(radius, KeyCode.ESCAPE, false, false);
+                assertFalse(ofField.isShowing());
+                hold(radius, KeyCode.ESCAPE, false, false);
+                assertOpen(true); // the key was not released yet
+                press(radius, KeyCode.A); // releases something else
+                hold(radius, KeyCode.ESCAPE, false, false);
+                assertOpen(true);
+                release(radius, KeyCode.ESCAPE);
+            }
+            // Closed in another way, a menu has nothing to do with the next Escape.
+            file.show();
+            file.hide();
+            press(pane, KeyCode.ESCAPE);
+            assertOpen(false);
+        });
+    }
+
+    /** It is only text, and appears by itself. */
+    @Test
+    void escapeCancelsWhileATooltipIsShown() throws Exception {
+        Fx.run(() -> {
+            openPanel();
+            Button cancel = find("#arrange-cancel", Button.class);
+            cancel.getTooltip().show(cancel, 300, 300);
+            assertTrue(cancel.getTooltip().isShowing());
+            press(pane, KeyCode.ESCAPE);
+            assertOpen(false);
+            cancel.getTooltip().hide();
+        });
+    }
+
+    /** Otherwise the next undo would cancel something that cannot be seen. */
+    @Test
+    void foldingTheSectionAppliesTheTrial() throws Exception {
+        Fx.run(() -> {
+            openPanel();
+            set("arrange-radius", "1.5");
+            find("#section-roots", TitledPane.class).setExpanded(false);
+            layout();
+            assertOpen(false);
+            scroll(300, 100, 0, 40);
+            press(pane, KeyCode.Z, true, false);
+            assertEquals(Viewport.DEFAULT, model.viewport());
+            assertEquals(new Root(1.5, 0), newton.roots().positions().getFirst());
+            press(pane, KeyCode.Z, true, false);
+            assertEquals(new Root(1, 0), newton.roots().positions().getFirst());
+            assertFalse(model.canUndoProperty().get());
+        });
+    }
+
     /** As with any menu that is open. */
     @Test
     void escapeOnlyClosesTheListOfPatternsWhileItIsOpen() throws Exception {
@@ -332,8 +401,9 @@ class RootArrangePanelTest extends WindowTest {
             assertEquals(Kind.GRID, find("#arrange-pattern", ComboBox.class).getValue());
             assertEquals("2", text("#arrange-columns"));
             assertEquals("4", text("#arrange-count"));
-            assertTrue(isChosen("arrange-new"));
-            assertEquals(11, count());
+            assertTrue(isChosen("arrange-all"), "new ones would be exactly on the last ones");
+            assertEquals(7, count());
+            assertEquals(1, newton.roots().highestMultiplicity());
         });
     }
 
