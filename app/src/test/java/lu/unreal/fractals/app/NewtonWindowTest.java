@@ -460,6 +460,7 @@ class NewtonWindowTest extends WindowTest {
     @Test
     void theStatusBarSaysWhereThePointUnderThePointerEnds() throws Exception {
         Fx.run(() -> {
+            mouse(pane, MouseEvent.MOUSE_EXITED, 5, 5, 0, false, true); // the real one can happen to be over the window
             assertEquals("", text("#pointer-result"));
             assertEquals("ends at " + nameOf(1), resultAt(1.2, 0.1));
             assertEquals("ends at " + nameOf(2), resultAt(-0.6, 0.9));
