@@ -35,7 +35,7 @@ final class NovaControls implements FractalControls {
     NovaControls(NovaModel nova, UserSettings settings) {
         this.nova = nova;
         c = new PointSection(nova, settings, NewtonFormula.MAX_COORDINATE, TEXTS, KNOWN);
-        c.add(new NovaStartChoice(nova));
+        c.add(new NovaStartChoice(nova, settings));
         roots = new RootsControls(nova, settings, "nova-", "The calculation stops at a step of this length times |A|");
         handles = new Pane(rootHandles, c.handles());
         handles.setMouseTransparent(true);

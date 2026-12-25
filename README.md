@@ -36,6 +36,7 @@ signed, so Windows or an antivirus program may warn about it or block it; `./gra
 |---|---|
 | Add a root | Double-click an empty place, or **Add root** in the sidebar |
 | Add several roots at random places | **Add random roots** in the sidebar |
+| Type positions of roots as distance and angle | **distance ∠ angle°** above the list of roots |
 | Arrange roots in a circle or another pattern | **Arrange roots** in the sidebar; Escape cancels |
 | Move a root | Drag its handle |
 | Select a root | Click its handle or its row in the sidebar |
@@ -58,6 +59,10 @@ signed, so Windows or an antivirus program may warn about it or block it; `./gra
 The sidebar has the exact numbers and the colors of the roots, the expanded polynomial, the factor A with a small pad to
 drag it on, the quality of the preview and of the final render, and the coloring. Undo covers the roots with their colors,
 A, epsilon, the view and the coloring. A scene is a JSON file with everything needed to get the same picture again.
+
+Above the list of roots, choose how their positions are shown and typed: as real and imaginary part, or as the distance from 0 and the angle in degrees,
+counterclockwise from the right. For example, `1 ∠ 90°` is i. Changing this never moves a root, and the app remembers it. You can type any angle; it is shown between −180 and 180.
+Rest the pointer on a field to see the whole position in both ways.
 
 **Arrange roots** puts roots in a circle, in rings, on a line, in a grid or along a spiral. Choose whether all existing roots move there, in the order of the
 list, or new ones are added, so that patterns can be combined. The picture shows the result at once, but it is only a trial: **Apply** keeps it as one step

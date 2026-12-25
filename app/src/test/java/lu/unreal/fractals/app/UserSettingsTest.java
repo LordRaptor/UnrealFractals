@@ -37,6 +37,7 @@ class UserSettingsTest {
             settings.setWindow(new Dimension2D(1000.5, 700), true);
             settings.setFolded("roots", true);
             settings.setFolded("viewport", false);
+            settings.notationProperty().set(Notation.POLAR);
             settings.save();
         }
     }
@@ -53,6 +54,7 @@ class UserSettingsTest {
             assertEquals(new Quality(900, 3), settings.finalQuality(NewtonFractal.INSTANCE));
             assertEquals(new Dimension2D(1000.5, 700), settings.window());
             assertTrue(settings.maximized());
+            assertEquals(Notation.POLAR, settings.notation());
             assertEquals(Set.of("roots", "polynomial", "preview-quality", "final-render"), settings.foldedSections());
         }
     }
@@ -85,6 +87,7 @@ class UserSettingsTest {
         try (UserSettings settings = load()) {
             assertNull(settings.sceneFolder());
             assertNull(settings.window());
+            assertEquals(Notation.CARTESIAN, settings.notation());
             assertEquals(folder.resolve("default"), settings.renderFolder());
             assertEquals(SceneState.DEFAULT_OUTPUT_SIZE, settings.outputSize());
         }
@@ -142,12 +145,14 @@ class UserSettingsTest {
         Path file = folder.resolve("new").resolve("settings.json");
         String text = Files.readString(file);
         String damaged = text.replace("\"INCHES\"", "\"MILES\"").replace("\"dpi\": 240", "\"dpi\": -3")
+                .replace("\"POLAR\"", "\"SPHERICAL\"")
                 .replace("\"width\": 1000.5", "\"width\": \"wide\"").replace("\"supersampling\": 3", "\"supersampling\": 9")
                 .replaceFirst("\"sceneFolder\": \"[^\"]*\"", "\"sceneFolder\": \"a\\\\u0000b\"");
         Files.writeString(file, damaged);
         try (UserSettings settings = load()) {
             assertEquals(PrintSize.Unit.PIXELS, settings.sizeUnit());
             assertEquals(300, settings.dpi());
+            assertEquals(Notation.CARTESIAN, settings.notation());
             assertNull(settings.window());
             assertNull(settings.sceneFolder());
             assertEquals(new Quality(500, 2), settings.finalQuality(NewtonFractal.INSTANCE));

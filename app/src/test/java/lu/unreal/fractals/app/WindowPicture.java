@@ -15,6 +15,7 @@ import javafx.scene.control.RadioButton;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TitledPane;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.image.WritableImage;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -64,6 +65,10 @@ final class WindowPicture {
             saveNewtonMap(directory);
             System.exit(0);
         }
+        if (args.length > 1 && args[1].equals("polar")) {
+            savePolar(directory);
+            System.exit(0);
+        }
         if (args.length > 1 && args[1].equals("arranging")) {
             saveArranging(directory);
             System.exit(0);
@@ -111,6 +116,7 @@ final class WindowPicture {
         save(new File(directory, "sixty-four-roots-list.png"), model -> new NewtonModel(model).addRandomRoots(61, new Random(1)),
                 (model, view) -> new NewtonModel(model).selectRoot(64)); // shows the end of the list
         saveArranging(directory);
+        savePolar(directory);
         saveNewtonMap(directory);
         saveMandelbrot(directory);
         saveJulia(directory);
@@ -136,6 +142,33 @@ final class WindowPicture {
         });
         save(new File(directory, "arrange-sixty-four.png"), model -> new NewtonModel(model).addRandomRoots(61, new Random(1)),
                 (model, view) -> arrange(view, RootPattern.Kind.SPIRAL));
+    }
+
+    /** The list of roots with distances and angles. */
+    private static void savePolar(File directory) throws Exception {
+        save(new File(directory, "polar-newton.png"), model -> addFiveRoots(model), (model, view) -> {
+            arrange(view, RootPattern.Kind.CIRCLE);
+            ((Button) view.scene().lookup("#arrange-apply")).fire();
+            showPolar(view);
+            ((ScrollPane) view.scene().lookup("#sections")).setVvalue(0);
+        });
+        save(new File(directory, "polar-newton-random.png"), model -> new NewtonModel(model).addRandomRoots(61, new Random(1)),
+                (model, view) -> showPolar(view));
+        save(new File(directory, "polar-newton-map.png"), model -> new NewtonModel(model).showOtherSide(),
+                (model, view) -> {
+                    showPolar(view);
+                    ((ComboBox<?>) view.scene().lookup("#map-of")).show();
+                });
+        save(new File(directory, "polar-nova.png"), model -> showNova(model).showOtherSide(), (model, view) -> {
+            showPolar(view);
+            ((ScrollPane) view.scene().lookup("#sections")).setVvalue(0.4);
+        });
+    }
+
+    private static void showPolar(ExplorerView view) {
+        ((ToggleButton) view.scene().lookup("#notation-polar")).fire();
+        view.scene().getRoot().applyCss();
+        view.scene().getRoot().layout();
     }
 
     @SuppressWarnings("unchecked")

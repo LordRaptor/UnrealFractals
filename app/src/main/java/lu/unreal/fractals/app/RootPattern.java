@@ -4,7 +4,6 @@ import lu.unreal.fractals.fractal.newton.NewtonParameters;
 import lu.unreal.fractals.fractal.newton.Root;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
@@ -93,48 +92,6 @@ record RootPattern(Kind kind, Map<Field, Double> values) {
     private static final int MAX_TURNS = 1000;
     /** So large that no pattern with more than one place fits into the range of roots. Even larger numbers could overflow. */
     private static final double MAX_SIZE = 1e10;
-    /** If a place is a number with at most this many digits of the size, apart from an error of the calculation, that is meant. */
-    private static final int DIGITS = 12;
-    /**
-     * The largest error of a calculated offset, relative to its size. Nothing is rounded by more than that, because the polynomial
-     * would show it.
-     */
-    private static final double ERROR = 2e-15;
-
-    /** Relative to the center, before rounding. */
-    private record Offset(double x, double y) {
-
-        /** Exact at right angles, however many turns there are. */
-        static Offset polar(double radius, double degrees) {
-            double withinTurn = degrees % 360;
-            int quarters = (int) Math.round(withinTurn / 90);
-            double rest = Math.toRadians(withinTurn - quarters * 90);
-            double cos = radius * Math.cos(rest);
-            double sin = radius * Math.sin(rest);
-            return switch (Math.floorMod(quarters, 4)) {
-                case 0 -> new Offset(cos, sin);
-                case 1 -> new Offset(-sin, cos);
-                case 2 -> new Offset(-cos, -sin);
-                default -> new Offset(sin, -cos);
-            };
-        }
-
-        Offset rotated(double degrees) {
-            Offset direction = polar(1, degrees);
-            return new Offset(x * direction.x - y * direction.y, x * direction.y + y * direction.x);
-        }
-
-        /** @param decimals of the numbers that are probably meant */
-        Offset withoutError(double size, int decimals) {
-            double error = ERROR * Math.max(size, Math.hypot(x, y));
-            return new Offset(withoutError(x, error, decimals), withoutError(y, error, decimals));
-        }
-
-        private static double withoutError(double value, double error, int decimals) {
-            double rounded = BigDecimal.valueOf(value).setScale(decimals, RoundingMode.HALF_EVEN).doubleValue();
-            return Math.abs(rounded - value) <= error ? rounded : value;
-        }
-    }
 
     RootPattern {
         values = Map.copyOf(values);
@@ -175,8 +132,7 @@ record RootPattern(Kind kind, Map<Field, Double> values) {
             case GRID -> grid(size, count);
             case SPIRAL -> spiral(size, count);
         };
-        int decimals = DIGITS - (int) Math.floor(Math.log10(size));
-        return offsets.stream().map(offset -> offset.withoutError(size, decimals))
+        return offsets.stream().map(offset -> offset.withoutError(size))
                 .map(offset -> new Root(plus(value(Field.CENTER_RE), offset.x()), plus(value(Field.CENTER_IM), offset.y()))).toList();
     }
 

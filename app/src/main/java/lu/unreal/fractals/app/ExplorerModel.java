@@ -78,6 +78,7 @@ final class ExplorerModel {
     private final ReadOnlyObjectWrapper<PreviewRequest> previewRequest = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyObjectWrapper<SceneColoring> sceneColoring = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyIntegerWrapper selectedPart = new ReadOnlyIntegerWrapper(ColoredPart.NONE);
+    private final ReadOnlyIntegerWrapper loadCount = new ReadOnlyIntegerWrapper();
     private final BooleanProperty handlesVisible = new SimpleBooleanProperty(true);
     private boolean exportFrameShown;
 
@@ -388,7 +389,13 @@ final class ExplorerModel {
         FractalModule module = modules.of(scene.definition());
         history.replace(new Step(scene.design(), null), step -> isOf(module, step));
         history.updateAll(step -> new Step(step.design(), null));
+        loadCount.set(loadCount.get() + 1);
         show(scene);
+    }
+
+    /** Changes with every {@link #load}, even if the new scene is equal to the old one. Undo and redo do not change it. */
+    ReadOnlyIntegerProperty loadCountProperty() {
+        return loadCount.getReadOnlyProperty();
     }
 
     // The fractal

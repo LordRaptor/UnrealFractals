@@ -15,6 +15,7 @@ import javafx.scene.layout.Region;
 final class NewtonSideSection implements AutoCloseable {
 
     private final NewtonModel newton;
+    private final UserSettings settings;
     private final boolean onMap;
     private final Label hint = new Label();
     /** Which root the map is about, in words and for the keyboard. */
@@ -25,6 +26,7 @@ final class NewtonSideSection implements AutoCloseable {
     /** @param onMap whether this is visible on the map, and shows the Newton fractal */
     NewtonSideSection(NewtonModel newton, UserSettings settings, boolean onMap) {
         this.newton = newton;
+        this.settings = settings;
         this.onMap = onMap;
         choice = new RootChoice("map-of", null, newton::selectRoot);
         String id = onMap ? "newton-picture" : "newton-map";
@@ -45,12 +47,13 @@ final class NewtonSideSection implements AutoCloseable {
         }
         newton.explorer().stateProperty().subscribe(state -> update());
         newton.explorer().selectedPartProperty().subscribe(selected -> update());
+        settings.notationProperty().subscribe(notation -> update());
     }
 
     private void update() {
         Settings.show(section, newton.isMapShown() == onMap);
         if (onMap) {
-            choice.show(newton.roots(), newton.linkedRoot());
+            choice.show(newton.roots(), newton.linkedRoot(), settings.notation());
             section.setText("Newton fractal of this position");
             hint.setText("Drag the selected root in the map to change it, or double-click a point to open its Newton fractal.");
         } else {
