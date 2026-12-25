@@ -85,7 +85,7 @@ See the [design](superpowers/specs/2026-12-24-more-fractals-design.md), which al
 12. Mandelbrot, the fractal chooser and the Palette color model. Done.
 13. Julia sets, linked to a map. Done.
 14. Nova, both sides. Done.
-15. Map of a root
+15. Map of a root. Done.
 
 ## Next, to be designed first
 

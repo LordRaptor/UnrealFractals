@@ -88,6 +88,16 @@ As built in step 4:
 The highlighted root is the one that varies. Selecting another one changes that, and it is saved with the scene. Double-clicking puts it there and opens the Newton fractal. The inset only shows here
 what zooming in finds; it is not part of the window.
 
+As built in step 5:
+
+- The app still starts with the Newton fractal. At first the map is about the first root, which files leave out. Opening the map from the Newton fractal shows that of the selected root.
+- On the map there always is a selected root. If it is deleted, the map is about the first one; undo brings it back. Adding a root, dragging another one, or its color and delete buttons do not
+  change which root it is. A click on a handle or a row does, as a step for undo.
+- All roots have handles on the map, because its plane is also theirs. Dragging the selected one only changes the small picture; dragging another one changes the map.
+- The section with the small Newton fractal comes after the roots. On the other side, **Map of root n** comes after **Factor A** and is folded at first, so that little changes for whoever only
+  uses Newton fractals. The small Newton fractal is around the average of the roots: its middle has the color that the map has at the root.
+- The status bar names the root by its number and position. With fewer than three roots, the picture and the sidebar say what is missing.
+
 ### Random roots
 **Add random** next to **Add root** adds the given number of roots at random places in the visible picture. **(calls)** They
 keep the same distance from other roots as **Add root** does while there is space, get the next unused default colors, and are one step for undo.
@@ -103,7 +113,7 @@ If fewer than that number fit into the limit of 64, the rest is left out and the
   fractal, with both sides **(call)**. The question about unsaved changes also appears if only another fractal was changed.
   As built: each fractal has a file of its own, so Ctrl+S never replaces the scene of another one. Saving to the file of another fractal is refused. Closing the app asks for every changed fractal and shows
   it first; a new scene, or opening one or a render, follows the same rule but asks only about what would be lost, and only forgets the undo steps of the fractal that it replaces. Whether a mere change of the view in an untitled
-  scene is worth a question is decided by the module: never for Newton, but for Mandelbrot from a tenfold zoom on or with another iteration limit, because there the place is the work. A fractal that is opened for the first time takes over the aspect ratio and the output size;
+  scene is worth a question is decided by the module: never for the Newton fractal, but for Mandelbrot and the map of a root from a tenfold zoom on or with another iteration limit, because there the place is the work. Which root the map is about counts as a part of the view. A fractal that is opened for the first time takes over the aspect ratio and the output size;
   after that, these are remembered per fractal too. The settings of the user keep the quality of the final render for each fractal.
 - Undo also covers changing the fractal, the side, c and epsilon **(call)**. Epsilon is new there, since step 1.
 - *New scene* keeps the current fractal and resets it.
@@ -134,6 +144,8 @@ inner loop, so there is no cost inside it.
 - **A = 0:** the design says that it never settles, so it also does not for a point that starts on a root, unlike with the Newton kernel. Without a step, nothing gets anywhere.
 - **Start of the map of a root:** the average of all roots. With three roots and A = 1 this finds every attracting cycle. Otherwise it may miss some, which a hint says; the
   picture is still correct for that start value. It needs at least three roots, because the average of two is a point where Newton's method is not defined.
+  As built: with four roots it does not just miss some black areas but nearly all of them. For roots at −1, 1 and 2i and 1.5 million random positions of the fourth, 671 of the Newton fractals had one that a
+  zero of p'' finds, and the average was in it for 5. With fewer than three roots the kernel gives no result, because rounding would decide what it is.
 
 ## 6. Coloring
 
@@ -143,6 +155,8 @@ inner loop, so there is no cost inside it.
 - **Convergence** uses the existing root models. The kernels store the same values as Newton's, so the classic models and Grayscale work as they are.
 - **By root** gets a second variant for Nova and the maps: without *Even out A*, because the speed no longer depends on A alone, and with softer defaults, because
   Nova settles more slowly as soon as c ≠ 0 and would otherwise be much darker.
+  As built in step 5, this is only so for Nova. The map of a root shares its coloring with the Newton fractal, which had to stay as it is, so it uses the same models, with *Even out A*. That is
+  right there: without c, the speed depends on A as for Newton. The moved root counts as a simple one.
 - Points inside are stored with a fixed mark, because color models do not know the iteration limit.
 - As built in step 2: the smooth number of iterations is divided by the length; *Growth* takes the result as it is, or its square root, or a logarithm, scaled so that the first
   repetition always ends after that length. The default is the square root with a length of 80: the start view shows one round of the palette, and a zoom of a million a few rounds instead of
@@ -204,6 +218,13 @@ As built in step 4, for whatever has roots and A:
 - `FractalContent.shared` is what can go along to another fractal, and `takeOver` puts it there. `ExplorerModel.chooseFractal` decides whether that may happen, and asks `SceneDocument` whether the other one has work of its own.
   `turned` shows the other side without giving the roots new identities.
 - In the core, `NewtonStepKernel` has the loop, and `NovaKernel` and `NovaMapKernel` set up the start value and c.
+
+As built in step 5, for the map of a root:
+
+- `NewtonContent` has both sides and the id of the root, `NewtonModel` is the `MarkedPoint`, and `NewtonSideSection` is the section with the small picture.
+- `FractalContent.selectable` and `linkedTo` tie the selected part to the map. `RootsModel.isAboutSelectedRoot` tells the list and the mouse that selecting changes the picture.
+- `NewtonMapKernel` is one more kernel with the loop of `NewtonStepKernel`, whose roots every calculated tile has for itself, because one of them moves with the pixel.
+- The parameters of `newton-map` are those of the other roots and the index of the moved one. So moving it does not calculate the map again.
 
 ### Files
 - Scenes and renders saved until now open unchanged and give the same picture.

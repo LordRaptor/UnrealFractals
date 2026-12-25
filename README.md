@@ -37,7 +37,7 @@ signed, so Windows or an antivirus program may warn about it or block it; `./gra
 | Add a root | Double-click an empty place, or **Add root** in the sidebar |
 | Add several roots at random places | **Add random roots** in the sidebar |
 | Move a root | Drag its handle |
-| Select a root | Click its handle or its row in the sidebar |
+| Select a root | Click its handle or its row in the sidebar. On the map of a root, this also chooses which root it is about |
 | Delete the selected root | Delete |
 | Change c of a Julia set or a Nova fractal | Drag its handle on the map, or drag on the small map in the sidebar |
 | Open the picture of a point | Double-click the point on the map |
@@ -85,7 +85,7 @@ Otherwise both stay as you left them. After **New scene**, or after opening a fi
 
 A scene file contains only the fractal that is shown, and each needs a file of its own. When you close the app,
 it asks about unsaved changes of all of them. If you only looked around in a new scene, it does not ask, unless you moved c, or zoomed
-into a map or its picture at least 10 times or changed the iteration limit there.
+into a map or its picture at least 10 times or changed the iteration limit there. A Newton fractal itself does not count, only its map.
 The same goes for **New scene**, for opening a file and for opening a render. **New scene** and opening a file cannot be undone, but they only replace one fractal.
 
 The **Mandelbrot set** is a map: every point c of it stands for a **Julia set**. Both repeat z² + c; the map starts at 0 everywhere and asks which c
@@ -94,6 +94,16 @@ well-known values, and a small picture of the other side, which follows while yo
 place c precisely. The good places are on the edge of the black area. Folding the section stops the small picture.
 
 Each side keeps its own view and quality; the colors are the same for both. A scene file contains both sides, and undo covers c and the side.
+
+### Map of a root
+
+A Newton fractal has a map, too: choose **Map of a root** under **Fractal**. Every point of it is a position of the selected root, while the others stay where they are. The color says at which root
+the average of all of them ends up, and black that it never settles. Put two roots at −1 and 1, select a third one and zoom in at 2.95i: there is a small Mandelbrot set.
+
+- Drag the selected root, and the small picture shows the Newton fractal of its position. Double-click a point to put the root there and open that fractal.
+- Click another root to see its map. Dragging a root that is not selected changes the map.
+- The map needs at least 3 roots. With exactly 3 and A = 1, a Newton fractal has black areas exactly where the map is black, if the iteration limit is high enough. With more roots or another A, the map misses many of them.
+- While the Newton fractal is shown, the section **Map of root ...** has a small map, on which you can drag to move the root. It is folded at first.
 
 Black are the points of the Mandelbrot and the Julia sets that do not
 escape within the iteration limit. If details look filled up after zooming in, raise **Iteration limit** under **Preview quality**, and under
@@ -149,7 +159,7 @@ Requires JDK 25. The commands work as written in PowerShell; in cmd, use `gradle
 | `./gradlew build` | Compiles everything and runs the tests |
 | `./gradlew :app:run` | Opens the explorer |
 | `./gradlew :core:jmh` | Runs the benchmarks (not part of `build`) |
-| `./gradlew :app:previewSpeed` | Measures the preview in the real window, about two and a half minutes, or less for only Nova with `-Ponly=nova`; see [the results](docs/benchmarks/preview.md) |
+| `./gradlew :app:previewSpeed` | Measures the preview in the real window, about three minutes, or less for only one fractal with `-Ponly=nova` or `-Ponly=newton-map`; see [the results](docs/benchmarks/preview.md) |
 | `./gradlew :core:exportSpeed` | Measures calculating and exporting a large print, about a minute and 0.6 GB; see [the results](docs/benchmarks/export.md) |
 | `./gradlew :app:appImage` | Makes `Unreal Fractals.exe` with its own Java runtime, about 90 MB |
 | `./gradlew :app:appIcon` | Draws the icon again from the scenes in `app/src/icon` |
