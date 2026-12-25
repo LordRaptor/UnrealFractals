@@ -145,9 +145,16 @@ abstract class WindowTest {
     }
 
     void mouse(Node target, EventType<MouseEvent> type, double x, double y, int clicks, boolean shift, boolean still) {
+        mouse(target, type, MouseButton.PRIMARY, x, y, clicks, shift, still);
+    }
+
+    void mouse(Node target, EventType<MouseEvent> type, MouseButton button, double x, double y, int clicks, boolean shift,
+               boolean still) {
         Point2D scene = target.localToScene(x, y);
-        Event.fireEvent(target, new MouseEvent(type, scene.getX(), scene.getY(), 0, 0, MouseButton.PRIMARY, clicks, shift,
-                false, false, false, type != MouseEvent.MOUSE_RELEASED && type != MouseEvent.MOUSE_MOVED, false, false, false, false, still, pick(scene)));
+        boolean isDown = type != MouseEvent.MOUSE_RELEASED && type != MouseEvent.MOUSE_MOVED;
+        Event.fireEvent(target, new MouseEvent(type, scene.getX(), scene.getY(), 0, 0, button, clicks, shift,
+                false, false, false, isDown && button == MouseButton.PRIMARY, isDown && button == MouseButton.MIDDLE, false, false,
+                false, still, pick(scene)));
     }
 
     void click(double x, double y, int clicks) {
@@ -162,11 +169,15 @@ abstract class WindowTest {
 
     /** Presses at the first point and moves over all others before releasing. The points are x, y, x, y and so on. */
     void drag(Node target, double... points) {
-        mouse(target, MouseEvent.MOUSE_PRESSED, points[0], points[1], 1, false, true);
+        drag(target, MouseButton.PRIMARY, points);
+    }
+
+    void drag(Node target, MouseButton button, double... points) {
+        mouse(target, MouseEvent.MOUSE_PRESSED, button, points[0], points[1], 1, false, true);
         for (int i = 2; i < points.length; i += 2) {
-            mouse(target, MouseEvent.MOUSE_DRAGGED, points[i], points[i + 1], 1, false, false);
+            mouse(target, MouseEvent.MOUSE_DRAGGED, button, points[i], points[i + 1], 1, false, false);
         }
-        mouse(target, MouseEvent.MOUSE_RELEASED, points[points.length - 2], points[points.length - 1], 1, false, false);
+        mouse(target, MouseEvent.MOUSE_RELEASED, button, points[points.length - 2], points[points.length - 1], 1, false, false);
     }
 
     /** Event coordinates are relative to the picked node when an event is created by hand. */

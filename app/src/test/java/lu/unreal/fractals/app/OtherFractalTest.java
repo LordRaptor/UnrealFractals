@@ -3,6 +3,7 @@ package lu.unreal.fractals.app;
 import javafx.scene.Node;
 import javafx.scene.control.ComboBox;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import lu.unreal.fractals.app.DiscFractal.Disc;
@@ -91,7 +92,7 @@ class OtherFractalTest extends WindowTest {
             model.undo();
             assertEquals(new Disc(0, 0, 2), disc(), "the drag was one step");
             assertFalse(model.canUndoProperty().get());
-            drag(pane, 20, 20, 60, 20);
+            drag(pane, MouseButton.MIDDLE, 20, 20, 60, 20);
             assertEquals(new Disc(0, 0, 2), disc());
             assertFalse(model.viewport().equals(DiscFractal.START_VIEWPORT), "the picture was dragged");
         });

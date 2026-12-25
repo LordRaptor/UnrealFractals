@@ -1,12 +1,14 @@
 package lu.unreal.fractals.app;
 
 import javafx.event.ActionEvent;
+import javafx.event.Event;
 import javafx.scene.Node;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.TextField;
 import javafx.scene.image.ImageView;
 import javafx.scene.image.WritableImage;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.paint.Color;
 import lu.unreal.fractals.engine.Viewport;
@@ -66,34 +68,44 @@ class ExplorerAppTest extends WindowTest {
     }
 
     @Test
-    void draggingPansButAClickDoesNot() throws Exception {
+    void draggingWithTheMiddleButtonPansButAClickDoesNot() throws Exception {
         Fx.run(() -> {
             double re = model.geometry().re(100);
             double im = model.geometry().im(100);
-            mouse(pane, MouseEvent.MOUSE_PRESSED, 100, 100, 1, false, true);
-            mouse(pane, MouseEvent.MOUSE_DRAGGED, 101, 100, 1, false, true);
+            mouse(pane, MouseEvent.MOUSE_PRESSED, MouseButton.MIDDLE, 100, 100, 1, false, true);
+            mouse(pane, MouseEvent.MOUSE_DRAGGED, MouseButton.MIDDLE, 101, 100, 1, false, true);
             assertEquals(Viewport.DEFAULT, model.viewport());
-            mouse(pane, MouseEvent.MOUSE_DRAGGED, 150, 130, 1, false, false);
-            mouse(pane, MouseEvent.MOUSE_DRAGGED, 160, 120, 1, false, false);
-            mouse(pane, MouseEvent.MOUSE_RELEASED, 160, 120, 1, false, false);
+            mouse(pane, MouseEvent.MOUSE_DRAGGED, MouseButton.MIDDLE, 150, 130, 1, false, false);
+            mouse(pane, MouseEvent.MOUSE_DRAGGED, MouseButton.MIDDLE, 160, 120, 1, false, false);
+            mouse(pane, MouseEvent.MOUSE_RELEASED, MouseButton.MIDDLE, 160, 120, 1, false, false);
             assertEquals(re, model.geometry().re(160), 1e-12);
             assertEquals(im, model.geometry().im(120), 1e-12);
             Viewport panned = model.viewport();
-            mouse(pane, MouseEvent.MOUSE_DRAGGED, 300, 300, 1, false, false);
+            mouse(pane, MouseEvent.MOUSE_DRAGGED, MouseButton.MIDDLE, 300, 300, 1, false, false);
             assertEquals(panned, model.viewport());
         });
     }
 
     @Test
-    void shiftAndDraggingZoomsToARectangleThatGrowsToTheAspectRatio() throws Exception {
+    void draggingZoomsToARectangleThatGrowsToTheAspectRatio() throws Exception {
+        dragsARectangle(false);
+    }
+
+    /** Shift has no other meaning, and was needed until version 1.6. */
+    @Test
+    void shiftDoesNotDisturbTheZoomRectangle() throws Exception {
+        dragsARectangle(true);
+    }
+
+    private void dragsARectangle(boolean shift) throws Exception {
         Fx.run(() -> {
             CanvasGeometry before = model.geometry();
             Node rectangle = pane.lookup(".zoom-target");
-            mouse(pane, MouseEvent.MOUSE_PRESSED, 100, 100, 1, true, true);
-            mouse(pane, MouseEvent.MOUSE_DRAGGED, 120, 200, 1, true, false);
+            mouse(pane, MouseEvent.MOUSE_PRESSED, 100, 100, 1, shift, true);
+            mouse(pane, MouseEvent.MOUSE_DRAGGED, 120, 200, 1, shift, false);
             assertTrue(rectangle.isVisible());
             assertEquals(Viewport.DEFAULT, model.viewport());
-            mouse(pane, MouseEvent.MOUSE_RELEASED, 120, 200, 1, true, false);
+            mouse(pane, MouseEvent.MOUSE_RELEASED, 120, 200, 1, shift, false);
             assertFalse(rectangle.isVisible());
             assertEquals(before.re(110), model.viewport().centerRe(), 1e-12);
             assertEquals(before.im(150), model.viewport().centerIm(), 1e-12);
@@ -102,13 +114,37 @@ class ExplorerAppTest extends WindowTest {
     }
 
     @Test
+    void aClickWithAnUnsteadyHandDoesNotZoom() throws Exception {
+        Fx.run(() -> {
+            drag(pane, 100, 100, 103, 102);
+            assertEquals(Viewport.DEFAULT, model.viewport());
+            assertFalse(model.canUndoProperty().get());
+        });
+    }
+
+    @Test
+    void aSecondButtonDoesNotDisturbADrag() throws Exception {
+        Fx.run(() -> {
+            mouse(pane, MouseEvent.MOUSE_PRESSED, 100, 100, 1, false, true);
+            mouse(pane, MouseEvent.MOUSE_DRAGGED, 150, 180, 1, false, false);
+            Event.fireEvent(pane, new MouseEvent(MouseEvent.MOUSE_PRESSED, 150, 180, 0, 0, MouseButton.MIDDLE, 1, false, false, false,
+                    false, true, true, false, false, false, true, null));
+            mouse(pane, MouseEvent.MOUSE_RELEASED, MouseButton.MIDDLE, 150, 180, 1, false, true);
+            assertTrue(pane.lookup(".zoom-target").isVisible());
+            assertEquals(Viewport.DEFAULT, model.viewport());
+            mouse(pane, MouseEvent.MOUSE_RELEASED, 120, 200, 1, false, false);
+            assertTrue(model.viewport().height() < Viewport.DEFAULT.height());
+        });
+    }
+
+    @Test
     void escapeCancelsTheZoomRectangle() throws Exception {
         Fx.run(() -> {
-            mouse(pane, MouseEvent.MOUSE_PRESSED, 100, 100, 1, true, true);
-            mouse(pane, MouseEvent.MOUSE_DRAGGED, 220, 200, 1, true, false);
+            mouse(pane, MouseEvent.MOUSE_PRESSED, 100, 100, 1, false, true);
+            mouse(pane, MouseEvent.MOUSE_DRAGGED, 220, 200, 1, false, false);
             press(pane, KeyCode.ESCAPE);
             assertFalse(pane.lookup(".zoom-target").isVisible());
-            mouse(pane, MouseEvent.MOUSE_RELEASED, 220, 200, 1, true, false);
+            mouse(pane, MouseEvent.MOUSE_RELEASED, 220, 200, 1, false, false);
             assertEquals(Viewport.DEFAULT, model.viewport());
         });
     }

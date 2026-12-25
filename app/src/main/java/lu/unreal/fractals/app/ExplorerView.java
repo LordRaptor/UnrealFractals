@@ -93,7 +93,7 @@ final class ExplorerView implements AutoCloseable {
         scene.addEventFilter(MouseEvent.ANY, event -> {
             boolean moved = event.getEventType() == MouseEvent.MOUSE_MOVED
                     || event.getEventType() == MouseEvent.MOUSE_DRAGGED;
-            if (moved && !event.isPrimaryButtonDown()) {
+            if (moved && !event.isPrimaryButtonDown() && !event.isMiddleButtonDown()) {
                 model.endGesture();
             }
         });

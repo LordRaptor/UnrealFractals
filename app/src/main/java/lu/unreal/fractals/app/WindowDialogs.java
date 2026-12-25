@@ -93,8 +93,8 @@ final class WindowDialogs implements Dialogs {
         controls.addAll(List.of(
                 new InputHelp("Choose another fractal", "Fractal, at the top of the sidebar"),
                 new InputHelp("Zoom at the pointer", "Mouse wheel"),
-                new InputHelp("Zoom to a rectangle", "Shift + drag"),
-                new InputHelp("Move the view", "Drag an empty place"),
+                new InputHelp("Zoom to a rectangle", "Drag over an empty place, Escape cancels"),
+                new InputHelp("Move the view", "Drag with the middle mouse button"),
                 new InputHelp("Reset the view", "Home"),
                 new InputHelp("Undo, redo", "Ctrl+Z, Ctrl+Y"),
                 new InputHelp("New, open, save a scene", "Ctrl+N, Ctrl+O, Ctrl+S"),

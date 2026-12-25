@@ -294,8 +294,8 @@ Mouse and keyboard mapping **(call)**:
 | Move a root | Drag its handle |
 | Delete a root | Select it and press Delete, or use the sidebar |
 | Zoom at the pointer | Mouse wheel |
-| Zoom to a rectangle | Shift + drag; grows to the viewport's aspect ratio |
-| Pan | Drag empty space |
+| Zoom to a rectangle | Drag over empty space, or with Shift also over a handle; grows to the viewport's aspect ratio |
+| Pan | Drag with the middle mouse button |
 | Undo / redo | Ctrl+Z / Ctrl+Y or Ctrl+Shift+Z; one drag, one burst of the wheel or the input in one field is one step |
 | New / open / save / save as | Ctrl+N / Ctrl+O / Ctrl+S / Ctrl+Shift+S, also in a menu bar |
 | Reset viewport | Home |

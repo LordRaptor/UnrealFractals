@@ -45,8 +45,8 @@ signed, so Windows or an antivirus program may warn about it or block it; `./gra
 | Change between the map and the picture | Click the small picture, or the buttons under **Fractal** |
 | Zoom the small map | Mouse wheel over it |
 | Zoom at the pointer | Mouse wheel |
-| Zoom to a rectangle | Shift + drag; Escape cancels |
-| Pan | Drag an empty place |
+| Zoom to a rectangle | Drag over an empty place, or with Shift also over a handle; Escape cancels |
+| Pan | Drag with the middle mouse button |
 | Reset the view | Home |
 | Undo, redo | Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z |
 | New, open, save, save as | Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S |
