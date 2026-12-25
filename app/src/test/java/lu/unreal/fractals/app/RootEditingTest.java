@@ -10,6 +10,7 @@ import javafx.scene.control.TitledPane;
 import javafx.scene.image.PixelReader;
 import javafx.scene.control.Label;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
@@ -383,11 +384,11 @@ class RootEditingTest extends WindowTest {
             FactorPad pad = find("#factor-pad", FactorPad.class);
             Node thumb = find("#by-root-strength-slider", SettingSlider.class).lookup(".thumb");
             List<Runnable> lostDrags = List.of(
-                    () -> dragWithoutRelease(pane, x(1), y(1), false),
-                    () -> dragWithoutRelease(pane, 200, 150, false),
-                    () -> dragWithoutRelease(pane, 200, 150, true),
-                    () -> dragWithoutRelease(pad, 50, 50, false),
-                    () -> dragWithoutRelease(thumb, 5, 5, false));
+                    () -> dragWithoutRelease(pane, MouseButton.PRIMARY, x(1), y(1)),
+                    () -> dragWithoutRelease(pane, MouseButton.PRIMARY, 200, 150),
+                    () -> dragWithoutRelease(pane, MouseButton.MIDDLE, 200, 150),
+                    () -> dragWithoutRelease(pad, MouseButton.PRIMARY, 50, 50),
+                    () -> dragWithoutRelease(thumb, MouseButton.PRIMARY, 5, 5));
             for (Runnable lostDrag : lostDrags) {
                 SceneState before = model.state();
                 lostDrag.run();
@@ -406,9 +407,9 @@ class RootEditingTest extends WindowTest {
         });
     }
 
-    private void dragWithoutRelease(Node target, double x, double y, boolean shift) {
-        mouse(target, MouseEvent.MOUSE_PRESSED, x, y, 1, shift, true);
-        mouse(target, MouseEvent.MOUSE_DRAGGED, x - 30, y + 20, 1, shift, false);
+    private void dragWithoutRelease(Node target, MouseButton button, double x, double y) {
+        mouse(target, MouseEvent.MOUSE_PRESSED, button, x, y, 1, false, true);
+        mouse(target, MouseEvent.MOUSE_DRAGGED, button, x - 30, y + 20, 1, false, false);
     }
 
     @Test

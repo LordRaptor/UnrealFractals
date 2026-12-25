@@ -9,7 +9,7 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.input.ScrollEvent;
 
 /**
- * Turns the mouse and keyboard into zooming and panning.
+ * Turns the mouse and keyboard into zooming and panning: the left button draws a rectangle to zoom to, the middle one pans.
  *
  * <p>Only sees the mouse events that the {@link FractalControls} have not consumed.
  */
@@ -28,6 +28,8 @@ final class NavigationHandler {
     private final PreviewPane pane;
     private final ExplorerModel model;
     private Drag drag = Drag.NONE;
+    /** The button that has to be released to end it. */
+    private MouseButton button;
     /** Start of the zoom rectangle, or where the pointer was at the last pan event. */
     private Point2D from;
 
@@ -67,12 +69,15 @@ final class NavigationHandler {
 
     private void pressed(MouseEvent event) {
         pane.requestFocus();
-        if (event.getButton() != MouseButton.PRIMARY) {
-            return;
+        Drag wanted = event.getButton() == MouseButton.PRIMARY ? Drag.RECTANGLE
+                : event.getButton() == MouseButton.MIDDLE ? Drag.PAN : Drag.NONE;
+        if (wanted == Drag.NONE || event.isPrimaryButtonDown() && event.isMiddleButtonDown()) {
+            return; // the first of two buttons counts
         }
-        drag = event.isShiftDown() ? Drag.RECTANGLE : Drag.PAN;
+        model.beginGesture(); // also ends a drag whose end was lost
+        drag = wanted;
+        button = event.getButton();
         from = new Point2D(event.getX(), event.getY());
-        model.beginGesture();
     }
 
     private void dragged(MouseEvent event) {
@@ -99,7 +104,7 @@ final class NavigationHandler {
     }
 
     private void released(MouseEvent event) {
-        if (event.getButton() != MouseButton.PRIMARY) {
+        if (drag == Drag.NONE || event.getButton() != button) {
             return;
         }
         Point2D to = new Point2D(event.getX(), event.getY());
