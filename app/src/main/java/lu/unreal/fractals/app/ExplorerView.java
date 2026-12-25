@@ -24,6 +24,9 @@ import java.util.Map;
 /** Puts the parts of the window together. Close it to stop calculating. */
 final class ExplorerView implements AutoCloseable {
 
+    /** The style of a node with the controls of a {@linkplain ExplorerModel#tryContent trial}, which are gone when that ends. */
+    static final String TRIAL_CONTROLS = "trial-controls";
+
     private final LivePreview preview;
     private final ExplorerModel model;
     private final SceneDocument document;
@@ -99,10 +102,22 @@ final class ExplorerView implements AutoCloseable {
         });
         previewPane.requestFocus();
         model.stateProperty().subscribe(state -> showControls());
+        model.trialProperty().subscribe(active -> {
+            if (!active && isInTrialControls(scene.getFocusOwner())) {
+                previewPane.requestFocus(); // so that keys such as Delete are meant for the picture again
+            }
+        });
     }
 
     private FractalControls controlsOfShown() {
         return controlsOfAll.computeIfAbsent(model.module(), module -> module.createControls(model, settings));
+    }
+
+    private static boolean isInTrialControls(Node node) {
+        while (node != null && !node.getStyleClass().contains(TRIAL_CONTROLS)) {
+            node = node.getParent();
+        }
+        return node != null;
     }
 
     /** The only place where the window changes when another fractal is shown, whatever the reason. */
@@ -221,11 +236,13 @@ final class ExplorerView implements AutoCloseable {
 
     private void exportImage() {
         model.endGesture();
+        model.applyTrial();
         exportDialog.open();
     }
 
     private void openRender() {
         model.endGesture();
+        model.applyTrial();
         openRenderDialog.open();
     }
 
@@ -252,10 +269,19 @@ final class ExplorerView implements AutoCloseable {
             if (!repeated) {
                 controls.deleteSelected();
             }
+        } else if (event.getCode() == KeyCode.ESCAPE && isEscapeForTrial()) {
+            model.cancelTrial();
         } else {
             return;
         }
         event.consume();
+    }
+
+    /** A drag, or input in a field that has nothing to do with the trial, is cancelled first. */
+    private boolean isEscapeForTrial() {
+        Node focused = scene.getFocusOwner();
+        boolean isInputElsewhere = focused instanceof NumberField field && field.isEdited() && !isInTrialControls(field);
+        return model.trialProperty().get() && !model.gestureProperty().get() && !isInputElsewhere;
     }
 
     private void undo() {

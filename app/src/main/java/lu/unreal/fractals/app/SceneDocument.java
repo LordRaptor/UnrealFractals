@@ -94,12 +94,14 @@ final class SceneDocument {
 
     /** Starts again with the same kind of fractal. The others stay as they are. */
     void newScene() {
+        model.applyTrial();
         if (mayLeave(model.module())) {
             replace(settings.newScene(model.module().start()), null);
         }
     }
 
     void open() {
+        model.applyTrial();
         Optional<Path> chosen = dialogs().chooseFileToOpen(settings.sceneFolder());
         if (chosen.isEmpty()) {
             return;
@@ -125,6 +127,7 @@ final class SceneDocument {
      * @return false if the user wants to keep the current scene, or if the app cannot show the other one
      */
     boolean openRender(RenderSettings render, Coloring coloring) {
+        model.applyTrial();
         try {
             SceneState scene = SceneState.of(model.modules(), render, coloring, model.state().previewQuality());
             FractalModule module = model.modules().of(scene.definition());
@@ -142,11 +145,13 @@ final class SceneDocument {
 
     /** @return whether the scene is saved now */
     boolean save() {
+        model.applyTrial();
         return saved().file() == null ? saveAs() : saveTo(saved().file());
     }
 
     /** Asks again as long as the file is that of another fractal, whose scene would be lost although it seems to be saved. */
     boolean saveAs() {
+        model.applyTrial();
         String name = saved().file() == null ? model.state().definition().fractal().id() + ".json" : fileName();
         while (true) {
             Optional<Path> chosen = dialogs().chooseFileToSave(settings.sceneFolder(), name);
@@ -186,6 +191,7 @@ final class SceneDocument {
      * @return false if the user wants to stay
      */
     boolean mayLeave() {
+        model.applyTrial();
         List<FractalModule> modules = new ArrayList<>(model.shownModules());
         modules.remove(model.module());
         modules.addFirst(model.module());

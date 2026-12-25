@@ -165,6 +165,31 @@ abstract class RootsModel {
         return added > 0;
     }
 
+    /** The roots without those that are only shown for trial. */
+    RootList rootsWithoutTrial() {
+        return isShown() ? ((RootsContent) explorer.contentWithoutTrial()).roots() : roots();
+    }
+
+    /**
+     * Shows the roots in a pattern, as a {@linkplain ExplorerModel#tryContent trial} that replaces an earlier one.
+     *
+     * @return whether that was possible; {@link ExplorerModel#limitProperty} says why not, and nothing changes then
+     */
+    boolean tryArrangement(RootArrangement arrangement) {
+        if (!isShown()) {
+            return false;
+        }
+        RootList before = rootsWithoutTrial();
+        if (!arrangement.fits(before)) {
+            return explorer.refuse(TOO_MANY_ROOTS);
+        }
+        if (!arrangement.places(before).stream().allMatch(place -> NewtonFormula.isAllowed(place.re(), place.im()))) {
+            return explorer.refuse(Limit.RANGE);
+        }
+        explorer.tryContent(((RootsContent) explorer.contentWithoutTrial()).withRoots(arrangement.applyTo(before)));
+        return true;
+    }
+
     private Root randomPosition(Rectangle2D frame, RandomGenerator random) {
         return rootAt(frame.getMinX() + random.nextDouble() * frame.getWidth(),
                 frame.getMinY() + random.nextDouble() * frame.getHeight());

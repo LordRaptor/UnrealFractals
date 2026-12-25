@@ -88,6 +88,12 @@ final class ExplorerModel {
     private Predicate<FractalModule> ownWork = remembered::containsKey;
     private final ReadOnlyBooleanWrapper canUndo = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper canRedo = new ReadOnlyBooleanWrapper();
+    /**
+     * What is shown instead of the content in the history until it is applied or cancelled, or null. It differs from that in more
+     * than the view.
+     */
+    private FractalContent trial;
+    private final ReadOnlyBooleanWrapper trialActive = new ReadOnlyBooleanWrapper();
     /** The drag in progress, or null. */
     private Object gesture;
     private final ReadOnlyBooleanWrapper gestureActive = new ReadOnlyBooleanWrapper();
@@ -279,8 +285,66 @@ final class ExplorerModel {
         updateLimit();
     }
 
-    /** Does nothing during a drag, which would continue with what was just undone. */
+    // Trials
+
+    /** Whether the content being shown is only a trial. Its end can have any reason, see {@link #tryContent}. */
+    ReadOnlyBooleanProperty trialProperty() {
+        return trialActive.getReadOnlyProperty();
+    }
+
+    /** What {@link #cancelTrial} goes back to. The same as {@link #content} if there is no trial. */
+    FractalContent contentWithoutTrial() {
+        return history.current().design().content();
+    }
+
+    /**
+     * Shows a content without making it a step for undo, instead of the one from an earlier call. What only changes the view or
+     * the coloring can go on, and stays after {@link #cancelTrial}. Everything else that changes the content or the fractal
+     * applies the trial first, here in this class. Whoever needs the scene for something else calls {@link #applyTrial}.
+     *
+     * @param content is shown with the present view. As with {@link #changeContent}, nothing happens while another fractal is shown
+     */
+    void tryContent(FractalContent content) {
+        if (modules.of(content.definition()).equals(module())) {
+            trial = content.withViewOf(content());
+            show(state().withDesign(shownDesign()));
+            trialActive.set(true);
+        }
+    }
+
+    /** Makes the trial a step for undo, unless it changed nothing. Does nothing if there is none. */
+    void applyTrial() {
+        if (trial != null) {
+            Step applied = new Step(shownDesign(), history.current().passed());
+            trial = null;
+            history.change(applied, null);
+            historyChanged();
+            trialActive.set(false);
+        }
+    }
+
+    /** Goes back to the content from before the trial. Does nothing if there is none. */
+    void cancelTrial() {
+        if (trial != null) {
+            endGesture(); // it can have begun with something that is gone now
+            trial = null;
+            show(state().withDesign(shownDesign()));
+            trialActive.set(false);
+        }
+    }
+
+    /** That of the current step, with the content of the trial if there is one. */
+    private Design shownDesign() {
+        Design design = history.current().design();
+        return trial == null ? design : design.withContent(trial);
+    }
+
+    /** Does nothing during a drag, which would continue with what was just undone. During a trial, only that is cancelled. */
     void undo() {
+        if (gesture == null && trial != null) {
+            cancelTrial();
+            return;
+        }
         FractalModule before = module();
         if (gesture == null && history.undo()) {
             if (!isOf(before, history.current())) {
@@ -292,8 +356,9 @@ final class ExplorerModel {
         }
     }
 
+    /** Does nothing during a trial, which is not the state that would continue. */
     void redo() {
-        if (gesture == null && history.redo()) {
+        if (gesture == null && trial == null && history.redo()) {
             showCurrentDesign();
         }
     }
@@ -317,6 +382,7 @@ final class ExplorerModel {
      */
     void load(SceneState scene) {
         endGesture();
+        applyTrial();
         selectedPart.set(ColoredPart.NONE);
         FractalModule module = modules.of(scene.definition());
         history.replace(new Step(scene.design(), null), step -> isOf(module, step));
@@ -365,6 +431,7 @@ final class ExplorerModel {
 
     private void change(SceneState ofOtherFractal, Object passed) {
         endGesture();
+        applyTrial();
         history.change(new Step(ofOtherFractal.design(), passed), null);
         show(ofOtherFractal);
     }
@@ -390,6 +457,7 @@ final class ExplorerModel {
             return;
         }
         endGesture();
+        applyTrial();
         changeDesign(new Design(content.linkedTo(selectedPart()).turned(viewport()), content.otherSide().viewport(), coloring()));
     }
 
@@ -534,8 +602,16 @@ final class ExplorerModel {
     }
 
     private void changeDesign(Design design) {
-        history.change(new Step(design, history.current().passed()), gesture != null ? gesture : editor);
-        show(state().withDesign(history.current().design()));
+        if (trial != null && !design.content().differsOnlyInView(trial)) {
+            applyTrial();
+        }
+        Design step = design;
+        if (trial != null) {
+            trial = design.content();
+            step = design.withContent(contentWithoutTrial().withViewOf(trial));
+        }
+        history.change(new Step(step, history.current().passed()), gesture != null ? gesture : editor);
+        show(state().withDesign(shownDesign()));
     }
 
     private void show(SceneState next) {
@@ -557,8 +633,8 @@ final class ExplorerModel {
     }
 
     private void historyChanged() {
-        canUndo.set(history.canUndo());
-        canRedo.set(history.canRedo());
+        canUndo.set(trial != null || history.canUndo());
+        canRedo.set(trial == null && history.canRedo());
     }
 
     private void updateKernel(SceneState next) {

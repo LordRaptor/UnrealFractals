@@ -347,6 +347,14 @@
     -fx-background-color: #3b5573;
 }
 
+/* The edge shows what belongs to the trial. */
+.arrange-panel {
+    -fx-spacing: 8;
+    -fx-padding: 10;
+    -fx-border-color: line-color;
+    -fx-border-radius: 4;
+}
+
 /* Wide enough for 64. */
 .root-number {
     -fx-text-fill: #a8b0bd;
