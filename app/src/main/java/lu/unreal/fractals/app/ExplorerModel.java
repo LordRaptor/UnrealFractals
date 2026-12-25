@@ -398,6 +398,10 @@ final class ExplorerModel {
         if (module.equals(module())) {
             return;
         }
+        if (visiting && isOf(module, history.current())) {
+            visit(module); // back to where the user was before the question, which is no step either
+            return;
+        }
         endGesture();
         endVisit();
         applyTrial();

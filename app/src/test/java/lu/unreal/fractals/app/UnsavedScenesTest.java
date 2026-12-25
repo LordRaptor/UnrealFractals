@@ -404,6 +404,27 @@ class UnsavedScenesTest {
         }
     }
 
+    @Test
+    void goingBackAfterACancelledFileDialogChangesNothing() {
+        changeAll();
+        nova.moveRoot(1, 4, 4);
+        model.undo();
+        SceneState last = model.state();
+        List<SceneState> before = history();
+        dialogs.answer = UnsavedChanges.SAVE;
+        dialogs.unticked.add(NOVA);
+        dialogs.file = null;
+        assertFalse(document.mayLeave());
+        assertEquals(NEWTON, model.module());
+        Root unchanged = newton.roots().positions().getFirst();
+        newton.moveRoot(1, unchanged.re(), unchanged.im());
+        assertTrue(model.canRedoProperty().get(), "that was no change");
+        choose(NOVA);
+        assertEquals(last, model.state());
+        assertTrue(model.canRedoProperty().get());
+        assertEquals(before, history());
+    }
+
     /** From then on, showing it is a step like choosing it. */
     @Test
     void aChangeAfterACancelledFileDialogCanBeUndone() {

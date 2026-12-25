@@ -59,7 +59,8 @@ Save your changes before closing?
   Nova. The user found that confusing, and it needed rules of its own for what counts as unsaved. Now nothing goes along. The button
   **Copy roots and A from Newton** (or **from Nova**) copies them on demand, which is an ordinary change and one step for undo.
 - **Asking is no step for undo.** The app shows the fractal that a question is about. Undo and redo stay as they were. If the app stays
-  at that fractal, because a file dialog was cancelled, undo and redo still go on from the step before the question. The first
-  change there makes showing it a step, as if it had been chosen in the list.
+  at that fractal, because a file dialog was cancelled, undo and redo still go on from the step before the question, also after
+  choosing the fractal from before again. The first change there, or opening "Arrange roots", makes showing it a step, as if it had
+  been chosen in the list.
 - **After "Stop and exit"** the window cannot be used any more until the render has stopped and it closes, because changes made then
   would be lost without a question. The bottom of the window says so. If stopping fails, it can be used again.
