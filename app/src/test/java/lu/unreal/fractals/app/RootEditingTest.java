@@ -105,6 +105,7 @@ class RootEditingTest extends WindowTest {
             menuItem("Help", "Mouse and keyboard").fire();
             assertEquals("controls " + List.of(new InputHelp("Add a root", "Double-click an empty place"),
                     new InputHelp("Move a root", "Drag its handle"),
+                    new InputHelp("Snap a root to the grid", "Hold Shift while dragging it"),
                     new InputHelp("Delete the selected root", "Delete")), dialogs.calls.getLast());
         });
     }

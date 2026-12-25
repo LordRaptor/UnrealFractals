@@ -103,6 +103,15 @@ class PolarPointTest {
     }
 
     @Test
+    void theTextHasTheDigitsThatMakeADifference() {
+        assertEquals("1.235 ∠ 45.7°", new PolarPoint(1.23456, 45.678).text(0.005));
+        assertEquals("1.2346 ∠ 45.678°", new PolarPoint(1.23456, 45.678).text(0.0001));
+        assertEquals("1235 ∠ 46°", new PolarPoint(1234.56, 45.678).text(30));
+        assertEquals("1.00 ∠ 180.0°", new PolarPoint(1, -179.99).text(0.01));
+        assertEquals("0.00 ∠ 0°", new PolarPoint(0, 0).text(0.01));
+    }
+
+    @Test
     void theShortTextHasFewDigits() {
         assertEquals(List.of("1.00 ∠ 180.0°", "0.71 ∠ -45.0°", "0.00 ∠ 0.0°"), List.of(PolarPoint.of(-1, 0).brief(),
                 PolarPoint.of(0.5, -0.5).brief(), PolarPoint.of(0, 0).brief()));

@@ -4,19 +4,26 @@ import javafx.event.EventHandler;
 import javafx.event.EventType;
 import javafx.geometry.Point2D;
 import javafx.scene.Cursor;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import lu.unreal.fractals.fractal.newton.Root;
 
+import java.util.Optional;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
+
 /**
  * Adds, selects and drags roots in the preview. Sees the mouse events before {@link NavigationHandler}, and consumes those
- * that belong to a root.
+ * that belong to a root. During a drag there is a grid, and while Shift is held down, the root is always on one of its crossings.
  */
 final class RootMouseHandler implements EventHandler<MouseEvent> {
 
     private final PreviewPane pane;
     private final RootHandles handles;
     private final RootsModel rootsModel;
+    private final Supplier<Notation> notation;
     private final PlaceTest covered;
     private final ExplorerModel model;
     /** The root being dragged, or {@link RootList#NONE}. */
@@ -28,13 +35,24 @@ final class RootMouseHandler implements EventHandler<MouseEvent> {
     /** From the pointer to the center of the handle, so that a handle does not jump when it is grabbed at its edge. */
     private double offsetX;
     private double offsetY;
+    /** Where the dragged root was in the beginning. */
+    private Root start;
+    /** Where the dragged root would be on the canvas without snapping, or null before the first movement. */
+    private Point2D wanted;
+    private boolean isSnapping;
+    /** Whether the dragged root is on a crossing of the grid because of that. */
+    private boolean isOnCrossing;
     private int hovered = RootList.NONE;
 
-    /** @param covered tells whether something else is above the roots at a place of the canvas */
-    RootMouseHandler(PreviewPane pane, RootHandles handles, RootsModel rootsModel, PlaceTest covered) {
+    /**
+     * @param notation that of the grid
+     * @param covered  tells whether something else is above the roots at a place of the canvas
+     */
+    RootMouseHandler(PreviewPane pane, RootHandles handles, RootsModel rootsModel, Supplier<Notation> notation, PlaceTest covered) {
         this.pane = pane;
         this.handles = handles;
         this.rootsModel = rootsModel;
+        this.notation = notation;
         this.covered = covered;
         model = rootsModel.explorer();
         model.gestureProperty().subscribe((before, active) -> {
@@ -43,6 +61,12 @@ final class RootMouseHandler implements EventHandler<MouseEvent> {
                 updateHover();
             }
         });
+        model.stateProperty().subscribe(state -> {
+            if (dragged != RootList.NONE && rootsModel.roots().find(dragged).isEmpty()) {
+                pane.hideDragGrid(); // it was deleted meanwhile
+            }
+        });
+        pane.addEventFilter(KeyEvent.ANY, this::keyChanged);
         // Handles can also come and go while the pointer rests.
         model.stateProperty().subscribe(this::updateHover);
         model.geometryProperty().subscribe(this::updateHover);
@@ -107,9 +131,11 @@ final class RootMouseHandler implements EventHandler<MouseEvent> {
         }
         wasThere = hit != RootList.NONE;
         dragged = wasThere ? hit : rootsModel.roots().entries().getLast().id();
-        Root position = rootsModel.roots().find(dragged).orElseThrow().position();
-        offsetX = model.geometry().x(position.re()) - event.getX();
-        offsetY = model.geometry().y(position.im()) - event.getY();
+        start = rootsModel.roots().find(dragged).orElseThrow().position();
+        offsetX = model.geometry().x(start.re()) - event.getX();
+        offsetY = model.geometry().y(start.im()) - event.getY();
+        wanted = null;
+        isOnCrossing = false;
         showHovered(dragged);
     }
 
@@ -119,9 +145,52 @@ final class RootMouseHandler implements EventHandler<MouseEvent> {
         }
         event.consume();
         if (!event.isStillSincePress()) { // otherwise a click with a slightly unsteady hand
-            Root target = rootsModel.rootAt(event.getX() + offsetX, event.getY() + offsetY);
-            rootsModel.moveRoot(dragged, target.re(), target.im());
+            wanted = new Point2D(event.getX() + offsetX, event.getY() + offsetY);
+            isSnapping = event.isShiftDown();
+            moveDragged();
         }
+    }
+
+    /** Shift has an effect at once, and not only with the next movement. The key repeats while it is held down. */
+    private void keyChanged(KeyEvent event) {
+        if (event.getCode() != KeyCode.SHIFT || event.getEventType() == KeyEvent.KEY_TYPED) {
+            return;
+        }
+        boolean isDown = event.getEventType() == KeyEvent.KEY_PRESSED;
+        if (dragged != RootList.NONE && wanted != null && isDown != isSnapping) {
+            isSnapping = isDown;
+            moveDragged();
+        }
+    }
+
+    private void moveDragged() {
+        Root free = rootsModel.rootAt(wanted.getX(), wanted.getY());
+        Optional<Root> crossing = isSnapping ? crossingNear(free) : Optional.empty();
+        Root target = crossing.orElse(free);
+        if (rootsModel.moveRoot(dragged, target.re(), target.im())) {
+            isOnCrossing = crossing.isPresent();
+        }
+        rootsModel.roots().find(dragged).map(RootEntry::position)
+                .ifPresent(now -> pane.showDragGrid(now.re(), now.im(), isOnCrossing, notation.get()));
+    }
+
+    /**
+     * With the same distance and angle as another root, it has to be exactly there. The two could differ in the last digit otherwise,
+     * which nobody can see. The same is true for the place where the drag began.
+     */
+    private Optional<Root> crossingNear(Root place) {
+        Optional<Root> crossing = new DragGrid(model.geometry(), notation.get()).nearest(place.re(), place.im())
+                .map(nearest -> new Root(nearest.x(), nearest.y()));
+        if (notation.get() != Notation.POLAR) {
+            return crossing;
+        }
+        return crossing.map(calculated -> {
+            PolarPoint numbers = PolarPoint.of(calculated.re(), calculated.im());
+            Stream<Root> others = rootsModel.roots().entries().stream().filter(root -> root.id() != dragged)
+                    .map(RootEntry::position);
+            return Stream.concat(others, Stream.of(start))
+                    .filter(known -> PolarPoint.of(known.re(), known.im()).equals(numbers)).findFirst().orElse(calculated);
+        });
     }
 
     private void released(MouseEvent event) {

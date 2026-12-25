@@ -16,11 +16,13 @@ final class NewtonControls implements FractalControls {
     private static final List<InputHelp> MAP_HELP = List.of(
             new InputHelp("Choose the root that the map is about", "Click its handle or its number, or use Map of"),
             new InputHelp("Move a root", "Drag its handle"),
+            RootsControls.SNAP_HELP,
             new InputHelp("Open the Newton fractal of a point", "Double-click the point"),
             new InputHelp("Change to the other side", "Click its small picture"),
             new InputHelp("Delete the selected root", "Delete"));
 
     private final NewtonModel newton;
+    private final UserSettings settings;
     private final RootsControls roots;
     private final NewtonSideSection onMap;
     private final NewtonSideSection onPicture;
@@ -30,6 +32,7 @@ final class NewtonControls implements FractalControls {
 
     NewtonControls(NewtonModel newton, UserSettings settings) {
         this.newton = newton;
+        this.settings = settings;
         roots = new RootsControls(newton, settings, "", "How close to a root the calculation stops");
         onMap = new NewtonSideSection(newton, settings, true);
         onPicture = new NewtonSideSection(newton, settings, false);
@@ -57,7 +60,7 @@ final class NewtonControls implements FractalControls {
 
     @Override
     public EventHandler<MouseEvent> mouseHandler(PreviewPane pane) {
-        mouse = new RootMouseHandler(pane, handles, newton, PlaceTest.NEVER);
+        mouse = new RootMouseHandler(pane, handles, newton, settings::notation, PlaceTest.NEVER);
         return event -> {
             if (newton.isMapShown() && event.getEventType() == MouseEvent.MOUSE_PRESSED && event.getClickCount() == 2
                     && event.getButton() == MouseButton.PRIMARY && !event.isShiftDown()

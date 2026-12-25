@@ -24,6 +24,7 @@ final class NovaControls implements FractalControls {
             "Chosen for the roots of a new scene and A = 1. With others, look for the black areas on the map.");
 
     private final NovaModel nova;
+    private final UserSettings settings;
     private final PointSection c;
     private final RootsControls roots;
     private final RootHandles rootHandles = new RootHandles();
@@ -34,6 +35,7 @@ final class NovaControls implements FractalControls {
 
     NovaControls(NovaModel nova, UserSettings settings) {
         this.nova = nova;
+        this.settings = settings;
         c = new PointSection(nova, settings, NewtonFormula.MAX_COORDINATE, TEXTS, KNOWN);
         c.add(new NovaStartChoice(nova, settings));
         roots = new RootsControls(nova, settings, "nova-", "The calculation stops at a step of this length times |A|");
@@ -69,7 +71,8 @@ final class NovaControls implements FractalControls {
     public EventHandler<MouseEvent> mouseHandler(PreviewPane pane) {
         pointMouse = new PointMouseHandler(pane, nova, c::showHovered,
                 (x, y) -> isDraggingRoot() || !isPointNearest(x, y));
-        rootMouse = new RootMouseHandler(pane, rootHandles, nova, (x, y) -> pointMouse.isDragging() || isPointNearest(x, y));
+        rootMouse = new RootMouseHandler(pane, rootHandles, nova, settings::notation,
+                (x, y) -> pointMouse.isDragging() || isPointNearest(x, y));
         return event -> {
             pointMouse.handle(event);
             if (!event.isConsumed()) {
@@ -127,6 +130,7 @@ final class NovaControls implements FractalControls {
                 new InputHelp("Zoom the small map", "Turn the mouse wheel over it"),
                 new InputHelp("Add a root to the picture", "Double-click an empty place"),
                 new InputHelp("Move a root", "Drag its handle"),
+                RootsControls.SNAP_HELP,
                 new InputHelp("Delete the selected root", "Delete"));
     }
 

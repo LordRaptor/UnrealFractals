@@ -72,6 +72,13 @@ record PolarPoint(double distance, double degrees) {
         return Numbers.exact(distance) + " ∠ " + Numbers.exact(degrees) + "°";
     }
 
+    /** With just enough digits to tell points at this distance apart. */
+    String text(double resolution) {
+        double inDegrees = Math.min(1, Math.toDegrees(resolution / distance)); // at 0 all angles are the same
+        PolarPoint rounded = new PolarPoint(distance, Offset.round(degrees, Numbers.decimals(inDegrees)));
+        return Numbers.text(distance, resolution) + " ∠ " + Numbers.text(rounded.degrees, inDegrees) + "°";
+    }
+
     /** Only to recognize it, where there is little space. */
     String brief() {
         double rounded = withinHalfATurn(Offset.round(degrees, 1)); // -179.98 is shown as 180.0
