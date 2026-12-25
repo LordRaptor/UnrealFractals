@@ -1,6 +1,6 @@
 # Arranging roots
 
-Status: approved on 2026-12-25. Extends the [first design](2026-12-23-fractal-explorer-design.md) and
+Status: approved on 2026-12-25, step 1 is done. Extends the [first design](2026-12-23-fractal-explorer-design.md) and
 [more fractals](2026-12-24-more-fractals-design.md). Decisions marked **(call)** were made by Claude and are open to change.
 
 ## 1. Intent
@@ -48,6 +48,16 @@ First angle [ 0 ] °
 - A refused value, for example too many roots, is marked and explained as in all other fields. The last valid result stays.
 - Positions are rounded so far that the fields show 0 and not 6.1e-17.
 - The panel starts with what was last used while the app is open. **(call)**
+
+Decided while building it, all **(call)**:
+
+- With fewer roots than rings, there are only as many rings as roots. The outer radius stays.
+- The color of a root belongs to the root, so changing it applies the trial. The color model and its settings do not.
+- Zooming the small map and choosing the root that a map is about only change the view, so they do not end the trial.
+- Redo is not possible during a trial, but again after Cancel.
+- Escape first ends a zoom rectangle, or input in a field outside the panel.
+- Newton and Nova each remember their own last values.
+- A size that does not fit any more when the panel opens, because there are more roots now, starts again with the first values.
 
 ## 3. Step 2: polar coordinates
 

@@ -90,7 +90,7 @@ See the [design](superpowers/specs/2026-12-24-more-fractals-design.md), which al
 ## Arranging roots
 See the [design](superpowers/specs/2026-12-25-arranging-roots-design.md).
 
-16. Arrange roots: circle, rings, line, grid and spiral, as a one-time action.
+16. Arrange roots: circle, rings, line, grid and spiral, as a one-time action. Done.
 17. Roots in polar coordinates.
 18. Grid while dragging a root, with snapping.
 
