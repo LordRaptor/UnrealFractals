@@ -25,7 +25,7 @@ signed, so Windows or an antivirus program may warn about it or block it; `./gra
 
 1. Drag one of the round handles in the picture. Each is a root, and the area around it is what ends up there.
 2. Double-click anywhere to add a root. Click the colored square of a root in the sidebar to change its color.
-3. Zoom with the mouse wheel and drag the background to move around.
+3. Zoom with the mouse wheel, or drag a rectangle over an empty place to zoom to it. Drag with the middle mouse button to move around.
 4. Press Ctrl+S to keep the scene, or Ctrl+E to export an image.
 5. Choose **Mandelbrot / Julia** under **Fractal** at the top of the sidebar, and drag the point c along the edge of the black area.
    The small picture shows its Julia set; double-click anywhere to open the one of that point. **Nova** works the same way, with your roots.
