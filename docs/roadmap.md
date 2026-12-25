@@ -87,10 +87,12 @@ See the [design](superpowers/specs/2026-12-24-more-fractals-design.md), which al
 14. Nova, both sides. Done.
 15. Map of a root. Done.
 
-## Next, to be designed first
+## Arranging roots
+See the [design](superpowers/specs/2026-12-25-arranging-roots-design.md).
 
-16. Arranging roots: evenly on a circle and in other patterns, as a one-time action; roots in polar coordinates; a coordinate
-    grid that is only visible while a root is dragged
+16. Arrange roots: circle, rings, line, grid and spiral, as a one-time action.
+17. Roots in polar coordinates.
+18. Grid while dragging a root, with snapping.
 
 ## Later, not planned
 - Path of a point: its steps as connected dots
