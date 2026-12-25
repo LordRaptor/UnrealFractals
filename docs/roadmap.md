@@ -96,6 +96,7 @@ See the [design](superpowers/specs/2026-12-25-arranging-roots-design.md).
 
 ## Unsaved scenes
 19. Marks for the fractals with unsaved changes, and one question for all when the app closes. Done.
+20. A button that copies roots and A between Newton and Nova, instead of taking them along. Done.
 
 ## Later, not planned
 - Path of a point: its steps as connected dots

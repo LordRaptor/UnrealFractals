@@ -22,8 +22,8 @@ in the window title keeps its meaning. **(call)**
 Fractal
 [ Newton                         v ]     The open list:
   Also unsaved: Nova                       Newton               * not saved yet
-                                           Mandelbrot / Julia   my-spiral.json
                                            Nova                 * flower.json
+                                           Mandelbrot / Julia   my-spiral.json
 ```
 
 - The open list says for every fractal: the name of its file, a star for unsaved changes, and "not saved yet" if it has changes and no
@@ -52,3 +52,14 @@ Save your changes before closing?
 - With only one unsaved fractal, the short question stays, with its name: "Do you want to save the changes to your Newton scene?", or
   with the file: "... to flower.json (Newton)?" **(call)**. The same text is used by new, open and opening a render, which only
   concern one fractal.
+
+## 4. Decided later
+
+- **Every fractal has its own roots.** Until 2026-12-25, the roots with their colors and A went along when changing between Newton and
+  Nova. The user found that confusing, and it needed rules of its own for what counts as unsaved. Now nothing goes along. The button
+  **Copy roots and A from Newton** (or **from Nova**) copies them on demand, which is an ordinary change and one step for undo.
+- **Asking is no step for undo.** The app shows the fractal that a question is about. Undo and redo stay as they were. If the app stays
+  at that fractal, because a file dialog was cancelled, undo and redo still go on from the step before the question. The first
+  change there makes showing it a step, as if it had been chosen in the list.
+- **After "Stop and exit"** the window cannot be used any more until the render has stopped and it closes, because changes made then
+  would be lost without a question. The bottom of the window says so. If stopping fails, it can be used again.
