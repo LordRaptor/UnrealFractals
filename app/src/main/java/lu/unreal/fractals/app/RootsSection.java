@@ -91,6 +91,7 @@ final class RootsSection extends VBox {
         notation.setId("notation");
         notation.getStyleClass().add("side-switch");
         getChildren().addAll(mouseHint, notation, scroller, sharedHint, buttons, random, arrange, arranging);
+        rootsModel.rootsSource().ifPresent(source -> getChildren().add(copyButton(source.displayName())));
 
         model.stateProperty().subscribe(state -> {
             showRoots(rootsModel.roots());
@@ -111,6 +112,19 @@ final class RootsSection extends VBox {
             Settings.show(arranging, isOpen);
         });
         rootsModel.selectedRootProperty().subscribe(selected -> showSelected(rootsModel.selectedRoot()));
+    }
+
+    /** Its text also says why it is disabled, because there is no tooltip then. */
+    private Button copyButton(String source) {
+        Button copy = Settings.button("copy-roots", "", rootsModel::copyRoots);
+        copy.setTooltip(new Tooltip("Replaces all roots with their colors, and A, by those that " + source
+                + " has now.\nCtrl+Z brings them back."));
+        model.stateProperty().subscribe(state -> {
+            boolean isUseful = rootsModel.canCopyRoots();
+            copy.setDisable(!isUseful);
+            copy.setText((isUseful ? "Copy roots and A from " : "Same roots and A as ") + source);
+        });
+        return copy;
     }
 
     /** Only changes what is seen: the positions stay as they are. */

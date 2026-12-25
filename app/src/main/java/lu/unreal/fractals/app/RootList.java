@@ -75,6 +75,28 @@ record RootList(List<RootEntry> entries, int lastId) {
         return new RootList(entries.stream().map(entry -> entry.id() == id ? change.apply(entry) : entry).toList(), lastId);
     }
 
+    /**
+     * The roots of another fractal, in their order and with their colors. A root that is already at the same position stays the
+     * same one. All others are new, because the ids of the other list say nothing here.
+     */
+    RootList replacedBy(RootList other) {
+        List<RootEntry> own = new ArrayList<>(entries);
+        List<RootEntry> copied = new ArrayList<>();
+        int last = lastId;
+        for (RootEntry entry : other.entries) {
+            Optional<RootEntry> same = own.stream().filter(each -> each.position().equals(entry.position())).findFirst();
+            same.ifPresent(own::remove);
+            copied.add(new RootEntry(same.isPresent() ? same.get().id() : ++last, entry.position(), entry.rgb()));
+        }
+        return new RootList(copied, last);
+    }
+
+    /** Whether the roots are equal, whatever their ids are. */
+    boolean looksLike(RootList other) {
+        return entries.size() == other.entries.size() && IntStream.range(0, entries.size())
+                .allMatch(i -> entries.get(i).withId(1).equals(other.entries.get(i).withId(1)));
+    }
+
     List<Root> positions() {
         return entries.stream().map(RootEntry::position).toList();
     }

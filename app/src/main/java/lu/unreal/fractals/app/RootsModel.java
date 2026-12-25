@@ -7,6 +7,7 @@ import lu.unreal.fractals.fractal.newton.NewtonFormula;
 import lu.unreal.fractals.fractal.newton.NewtonParameters;
 import lu.unreal.fractals.fractal.newton.Root;
 
+import java.util.Optional;
 import java.util.random.RandomGenerator;
 
 /**
@@ -37,7 +38,7 @@ abstract class RootsModel {
     abstract FractalModule module();
 
     RootsContent content() {
-        return (RootsContent) explorer.stateOf(module()).design().content();
+        return contentOf(module());
     }
 
     /** Whether the picture is one where the roots have a place, and not a map of something else. */
@@ -243,6 +244,30 @@ abstract class RootsModel {
         }
         explorer.changeContent(content().withEpsilon(epsilon));
         return true;
+    }
+
+    // Another fractal
+
+    /** The other fractal with roots, which can be copied from there. If there are more some day, the user has to choose. */
+    Optional<FractalModule> rootsSource() {
+        return explorer.modules().all().stream()
+                .filter(module -> !module.equals(module()) && module.start() instanceof RootsContent).findFirst();
+    }
+
+    /** Whether the other fractal has other roots, colors or another A. */
+    boolean canCopyRoots() {
+        return rootsSource().map(this::contentOf)
+                .filter(source -> !factor().equals(source.factor()) || !roots().looksLike(source.roots())).isPresent();
+    }
+
+    /** Replaces the roots with their colors, and A, by what the other fractal has now. */
+    void copyRoots() {
+        rootsSource().map(this::contentOf).ifPresent(source ->
+                explorer.changeContent(content().withRoots(roots().replacedBy(source.roots())).withFactor(source.factor())));
+    }
+
+    private RootsContent contentOf(FractalModule withRoots) {
+        return (RootsContent) explorer.stateOf(withRoots).design().content();
     }
 
     private void changeRoots(RootList roots) {

@@ -38,9 +38,6 @@ final class SceneDocument {
     private final ReadOnlyObjectWrapper<List<SceneFile>> files = new ReadOnlyObjectWrapper<>(List.of());
     /** For every fractal that was shown until now. */
     private final Map<FractalModule, Saved> savedOfAll = new HashMap<>();
-    /** The last known scene of each of them. */
-    private final Map<FractalModule, SceneState> lastSeen = new HashMap<>();
-    private FractalModule lastModule;
 
     /**
      * @param file  null if the scene was neither opened nor saved yet
@@ -54,37 +51,11 @@ final class SceneDocument {
         this.dialogs = dialogs;
         this.settings = settings;
         codec = new SceneCodec(model.modules().fractals());
-        model.setOwnWork(this::hasOwnWork);
+        updateFiles();
         model.stateProperty().subscribe(state -> {
-            boolean isOther = !model.module().equals(lastModule);
-            if (isOther) {
-                fractalChanged();
-            }
-            lastModule = model.module();
-            lastSeen.put(lastModule, state);
-            boolean isFirst = savedOfAll.putIfAbsent(lastModule, new Saved(null, state)) == null;
+            savedOfAll.putIfAbsent(model.module(), new Saved(null, state));
             updateTitle();
-            // The others only change when another one is shown, so there is no need to compare them for every movement of the mouse.
-            if (isOther || isFirst) {
-                updateFiles();
-            } else {
-                updateFile(lastModule);
-            }
-        });
-    }
-
-    /**
-     * A fractal can take something over from the one that was shown before, or give it back with undo. That is still in the other
-     * one, so it alone does not make a scene without a file worth a question. Where the user looked around still counts as that.
-     */
-    private void fractalChanged() {
-        lastSeen.replaceAll((module, seen) -> {
-            SceneState now = model.stateOf(module);
-            Saved saved = savedOfAll.get(module);
-            if (saved.file() == null && !isWorthAQuestion(module, saved, seen)) {
-                savedOfAll.put(module, new Saved(null, saved.scene().withParametersOf(now)));
-            }
-            return now;
+            updateFile(model.module()); // the others stay as they are, so a drag does not have to compare them
         });
     }
 
@@ -269,12 +240,6 @@ final class SceneDocument {
         }
         return before.file() != null || before.scene() == null || !now.differsOnlyInViewOrExport(before.scene())
                 || module.isViewWorthKeeping(before.scene(), now);
-    }
-
-    /** Whether something would be lost if this fractal took over what another one has: a file, or changes without one. */
-    private boolean hasOwnWork(FractalModule module) {
-        Saved saved = savedOfAll.get(module);
-        return saved != null && saved.file() != null || isUnsaved(module);
     }
 
     /** Shows the fractal first, because the question should be about what can be seen. */

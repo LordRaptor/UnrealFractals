@@ -10,6 +10,10 @@ import lu.unreal.fractals.fractal.newton.Root;
  */
 record RootEntry(int id, Root position, int rgb) implements ColoredPart {
 
+    RootEntry withId(int newId) {
+        return new RootEntry(newId, position, rgb);
+    }
+
     RootEntry withPosition(Root newPosition) {
         return new RootEntry(id, newPosition, rgb);
     }

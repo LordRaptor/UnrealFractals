@@ -359,20 +359,6 @@ class RootArrangingTest {
         assertFalse(model.canUndoProperty().get());
     }
 
-    @Test
-    void anAppliedTrialGoesAlongToNovaAndACancelledOneDoesNot() {
-        tryCross();
-        choose(NovaModule.INSTANCE);
-        assertEquals(CROSS.applyTo(((RootsContent) start.design().content()).roots()), nova.roots());
-        model.undo();
-        assertUndoGoesBackTo(start);
-
-        tryCross();
-        model.cancelTrial();
-        choose(NovaModule.INSTANCE);
-        assertEquals(((RootsContent) start.design().content()).roots(), nova.roots());
-    }
-
     /** The trial of one fractal must not look like one of the other. */
     @Test
     void onlyTheFractalBeingShownCanBeArranged() {
@@ -384,7 +370,7 @@ class RootArrangingTest {
         assertTrue(nova.tryArrangement(CROSS));
         assertEquals(((RootsContent) start.design().content()).roots(), newton.roots());
         assertEquals(newton.roots(), newton.rootsWithoutTrial());
-        assertEquals(newton.roots(), nova.rootsWithoutTrial());
+        assertEquals(NovaContent.START.roots(), nova.rootsWithoutTrial());
     }
 
     @Test

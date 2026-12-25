@@ -173,12 +173,6 @@ record NewtonContent(boolean isMap, RootList roots, Factor factor, double epsilo
         return isMap ? varied : RootsContent.super.selectable(id);
     }
 
-    @Override
-    public NewtonContent takeOver(FractalContent other, boolean isContinued) {
-        NewtonContent changed = (NewtonContent) RootsContent.super.takeOver(other, isContinued);
-        return isSameRoot(varied, changed, isContinued) ? changed : changed.withVaried(RootList.NONE);
-    }
-
     /** Which root the map is about only decides what is looked at, so it belongs to the view. It stays if there is no such root here. */
     @Override
     public NewtonContent withViewOf(FractalContent other) {

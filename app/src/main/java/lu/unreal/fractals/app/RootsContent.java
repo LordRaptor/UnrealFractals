@@ -23,29 +23,6 @@ interface RootsContent extends FractalContent {
 
     RootsContent withEpsilon(double newEpsilon);
 
-    /** The roots with their colors, and A. */
-    record Shared(RootList roots, Factor factor) {
-    }
-
-    @Override
-    default Shared shared() {
-        return new Shared(roots(), factor());
-    }
-
-    @Override
-    default RootsContent takeOver(FractalContent other, boolean isContinued) {
-        return other.shared() instanceof Shared(RootList roots, Factor factor) ? withRoots(roots).withFactor(factor) : this;
-    }
-
-    /**
-     * Whether this id means the same root in what was taken over, and not another one that happens to have it.
-     *
-     * @param isContinued see {@link #takeOver}
-     */
-    default boolean isSameRoot(int id, RootsContent takenOver, boolean isContinued) {
-        return isContinued || roots().find(id).map(RootEntry::position).equals(takenOver.roots().find(id).map(RootEntry::position));
-    }
-
     /** The place of a root in the list, beginning with 1; 0 if there is no such root. */
     default int number(int id) {
         return roots().entries().stream().map(RootEntry::id).toList().indexOf(id) + 1;

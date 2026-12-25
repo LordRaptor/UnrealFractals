@@ -130,22 +130,6 @@ class UnsavedScenesTest {
     }
 
     @Test
-    void rootsThatOnlyWentAlongHaveNoMark() {
-        change(NEWTON);
-        choose(NOVA);
-        assertEquals(new Root(2, 2), nova.roots().positions().getFirst());
-        assertEquals(List.of("* not saved yet", "", ""), marks());
-        nova.moveRoot(1, 3, 3);
-        assertEquals(List.of("* not saved yet", "* not saved yet", ""), marks());
-        choose(NEWTON);
-        assertEquals(new Root(3, 3), newton.roots().positions().getFirst(), "they came back");
-        assertEquals(List.of("* not saved yet", "* not saved yet", ""), marks());
-        model.undo();
-        model.undo();
-        assertEquals(List.of("* not saved yet", "", ""), marks());
-    }
-
-    @Test
     void aTrialIsAChange() {
         assertTrue(newton.tryArrangement(RootArrangement.START.withPattern(RootPattern.of(RootPattern.Kind.LINE))));
         assertEquals(List.of("* not saved yet", "", ""), marks());

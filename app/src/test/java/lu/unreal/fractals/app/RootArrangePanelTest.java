@@ -448,7 +448,7 @@ class RootArrangePanelTest extends WindowTest {
             set("arrange-radius", "1.5");
             choose(NovaModule.INSTANCE);
             assertOpen(false);
-            assertEquals(new Root(1.5, 0), nova.roots().positions().getFirst());
+            assertEquals(NovaContent.START.roots(), nova.roots());
             assertTrue(nova.isMapShown());
             openPanel();
             set("arrange-radius", "2");

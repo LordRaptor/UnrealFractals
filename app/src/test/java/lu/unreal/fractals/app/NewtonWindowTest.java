@@ -708,27 +708,4 @@ class NewtonWindowTest extends WindowTest {
         assertTrue(renders.describe(entry).contains("Map of root 2, 3 roots, A = 1"), renders.describe(entry));
         assertEquals(NewtonMapFormula.class, entry.render().settings().definition().parameters().getClass());
     }
-
-    @Test
-    void novaAndTheMapPassTheirRootsOn() throws Exception {
-        Fx.run(() -> {
-            layout();
-            newton.selectRoot(2);
-            showMap();
-            drag(pane, x(2), y(2), x(2) + 30, y(2), x(2) + 60, y(2));
-            Root moved = root(2);
-            chooseFractal(NovaModule.INSTANCE);
-            assertEquals(Numbers.exact(moved.re()), text("#root-2-re"));
-            chooseFractal(NewtonModule.INSTANCE);
-            assertMapOf(2);
-            press(pane, KeyCode.Z, true, false);
-            press(pane, KeyCode.Z, true, false);
-            assertEquals(NewtonModule.INSTANCE, model.module());
-            layout();
-            assertMapOf(2);
-            press(pane, KeyCode.Z, true, false);
-            assertEquals(NewtonContent.START.roots(), newton.roots());
-        });
-        waitForFinalPicture();
-    }
 }

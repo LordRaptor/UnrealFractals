@@ -561,35 +561,6 @@ class NovaWindowTest extends WindowTest {
 
     // Together with the other fractals
 
-    @Test
-    void newtonAndNovaPassTheirRootsOn() throws Exception {
-        Fx.run(() -> {
-            layout();
-            showPicture();
-            drag(pane, x(1), y(1), x(1) + 30, y(1), x(1) + 60, y(1));
-            nova.setRootColor(2, 0x123456);
-            Root moved = root(1);
-            chooseFractal(NewtonModule.INSTANCE);
-            assertEquals(moved, newton.roots().positions().getFirst());
-            assertEquals(Numbers.exact(moved.re()), text("#root-1-re"));
-            assertEquals("Factor A", find("#section-factor", TitledPane.class).getText());
-            assertNull(view.scene().lookup("#section-nova-roots"));
-            newton.setFactor(0.9, 0);
-            chooseFractal(NovaModule.INSTANCE);
-            assertEquals(new Factor(0.9, 0), nova.factor());
-            assertEquals(0x123456, nova.roots().find(2).orElseThrow().rgb());
-            press(pane, KeyCode.Z, true, false);
-            assertEquals(NewtonModule.INSTANCE, model.module());
-            press(pane, KeyCode.Z, true, false);
-            assertEquals(Factor.ONE, newton.factor());
-            press(pane, KeyCode.Z, true, false);
-            assertEquals(NovaModule.INSTANCE, model.module());
-            assertEquals(Factor.ONE, nova.factor());
-            assertEquals(moved, root(1));
-        });
-        waitForFinalPicture();
-    }
-
     /** The mouse and the keys of a fractal that is not shown must not reach it, although both have roots with the same ids. */
     @Test
     void hiddenControlsDoNothing() throws Exception {
@@ -604,7 +575,7 @@ class NovaWindowTest extends WindowTest {
             press(pane, KeyCode.DELETE);
             assertEquals(hidden, newton.content());
             chooseFractal(NewtonModule.INSTANCE);
-            assertEquals(2, newton.roots().entries().size());
+            assertEquals(3, newton.roots().entries().size());
             NovaContent hiddenNova = nova.content();
             doubleClick(100, 100);
             press(pane, KeyCode.DELETE);

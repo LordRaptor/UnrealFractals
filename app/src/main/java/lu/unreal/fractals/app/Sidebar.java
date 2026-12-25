@@ -76,11 +76,7 @@ final class Sidebar extends BorderPane {
         ComboBox<FractalModule> chooser = Settings.choice("fractal", model, model.modules().all(), FractalModule::displayName,
                 model::module, this::chooseFractal);
         chooser.setCellFactory(list -> new FractalCell(document.filesProperty()));
-        chooser.setTooltip(new Tooltip("""
-                Every fractal stays as you leave it while the app is open.
-                Between Newton and Nova, the roots with their colors and A go along, but only
-                if the other one has no file and no unsaved changes, or if its roots, colors
-                and A are still those that last went along."""));
+        chooser.setTooltip(new Tooltip("Every fractal stays as you leave it while the app is open."));
         AlsoUnsaved alsoUnsaved = new AlsoUnsaved(model, document.filesProperty(), module -> {
             chooseFractal(module);
             chooser.requestFocus(); // the name that was clicked is gone
