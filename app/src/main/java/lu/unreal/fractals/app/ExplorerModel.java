@@ -390,12 +390,12 @@ final class ExplorerModel {
             return;
         }
         endGesture();
-        changeDesign(new Design(content.turned(viewport()), content.otherSide().viewport(), coloring()));
+        changeDesign(new Design(content.linkedTo(selectedPart()).turned(viewport()), content.otherSide().viewport(), coloring()));
     }
 
-    /** @param id of a part of the content; selects nothing if there is no such part */
+    /** @param id of a part of the content; usually selects nothing if there is no such part, see {@link FractalContent#selectable} */
     void selectPart(int id) {
-        selectedPart.set(content().parts().stream().anyMatch(part -> part.id() == id) ? id : ColoredPart.NONE);
+        selectedPart.set(content().selectable(id));
     }
 
     // Colors

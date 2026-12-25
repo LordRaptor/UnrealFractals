@@ -96,12 +96,14 @@ final class RootMouseHandler implements EventHandler<MouseEvent> {
         pane.requestFocus();
         model.beginGesture(); // moving a root that was just added belongs to the same step
         if (hit != RootList.NONE) {
-            rootsModel.selectRoot(hit);
+            if (!rootsModel.isAboutSelectedRoot()) { // otherwise only when it is clear that this is no drag
+                rootsModel.selectRoot(hit);
+            }
         } else if (!rootsModel.addRoot(rootsModel.rootAt(event.getX(), event.getY()))) {
             model.endGesture();
             return;
         }
-        dragged = rootsModel.selectedRoot();
+        dragged = hit != RootList.NONE ? hit : rootsModel.selectedRoot();
         Root position = rootsModel.roots().find(dragged).orElseThrow().position();
         offsetX = model.geometry().x(position.re()) - event.getX();
         offsetY = model.geometry().y(position.im()) - event.getY();
@@ -127,8 +129,12 @@ final class RootMouseHandler implements EventHandler<MouseEvent> {
         isPressed = false;
         if (dragged != RootList.NONE) {
             event.consume();
+            int clicked = event.isStillSincePress() ? dragged : RootList.NONE;
             dragged = RootList.NONE;
             model.endGesture();
+            if (rootsModel.isAboutSelectedRoot() && clicked != RootList.NONE) {
+                rootsModel.selectRoot(clicked);
+            }
             showHovered(find(event.getX(), event.getY()));
         } else if (wasPressed && event.isStillSincePress() && !event.isShiftDown()) {
             rootsModel.selectRoot(RootList.NONE); // a click on empty space

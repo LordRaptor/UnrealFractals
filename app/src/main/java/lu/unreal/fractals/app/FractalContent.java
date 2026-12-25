@@ -68,6 +68,24 @@ interface FractalContent {
     }
 
     /**
+     * This content, if the selected part decides what the other side is about. Called before that side is shown.
+     *
+     * @param selectedPart an id, or {@link ColoredPart#NONE}
+     */
+    default FractalContent linkedTo(int selectedPart) {
+        return this;
+    }
+
+    /**
+     * Which part becomes selected if this one should be. Not every content leaves that to the user.
+     *
+     * @param id can also be that of a part that does not exist any more
+     */
+    default int selectable(int id) {
+        return parts().stream().anyMatch(part -> part.id() == id) ? id : ColoredPart.NONE;
+    }
+
+    /**
      * What can go along to another fractal, so that a design can be continued there. Null if there is nothing. Its {@code equals}
      * tells whether it was changed since.
      */

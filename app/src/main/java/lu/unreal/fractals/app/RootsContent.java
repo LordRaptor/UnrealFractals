@@ -35,6 +35,15 @@ interface RootsContent extends FractalContent {
         return other.shared() instanceof Shared(RootList roots, Factor factor) ? withRoots(roots).withFactor(factor) : this;
     }
 
+    /**
+     * Whether this id means the same root in what was taken over, and not another one that happens to have it.
+     *
+     * @param isContinued see {@link #takeOver}
+     */
+    default boolean isSameRoot(int id, RootsContent takenOver, boolean isContinued) {
+        return isContinued || roots().find(id).map(RootEntry::position).equals(takenOver.roots().find(id).map(RootEntry::position));
+    }
+
     @Override
     default List<RootEntry> parts() {
         return roots().entries();

@@ -1,5 +1,7 @@
 package lu.unreal.fractals.app;
 
+import lu.unreal.fractals.engine.Viewport;
+
 /**
  * The point that links the two sides of a fractal: it can be moved on the map, and the other side is the picture that belongs
  * to it. Whatever reacts to the mouse uses this, so that it works for any such pair.
@@ -31,6 +33,11 @@ interface MarkedPoint {
     /** The side that is not shown. */
     default FractalContent.OtherSide otherSide() {
         return explorer().stateOf(module()).design().content().otherSide();
+    }
+
+    /** What a small picture shows of the side that is not the map. */
+    default Viewport pictureViewport() {
+        return otherSide().definition().fractal().startViewport();
     }
 
     /** Does nothing while another fractal is shown. */

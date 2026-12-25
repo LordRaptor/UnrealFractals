@@ -45,6 +45,25 @@ abstract class RootsModel {
         return true;
     }
 
+    /**
+     * Whether the picture is about the selected root. Then a root is only selected on purpose, and not because it is dragged,
+     * added or gets another color.
+     */
+    boolean isAboutSelectedRoot() {
+        return false;
+    }
+
+    /** What the mouse does with roots in the picture, as this is not visible there. */
+    String mouseHint() {
+        return areRootsShown() ? "In the picture, drag a root to move it, or double-click to add one. F1 shows more."
+                : "The roots have no place on this map. Open the picture of c to drag them.";
+    }
+
+    /** Where the button for a new root puts it. */
+    String addHint() {
+        return areRootsShown() ? "Or double-click in the picture" : "In the middle of the picture of c";
+    }
+
     /** Where the roots are in the picture. If they are not shown, this is the picture in which they would be. */
     CanvasGeometry geometry() {
         return explorer.geometry();
@@ -89,7 +108,7 @@ abstract class RootsModel {
     }
 
     /**
-     * Adds and selects a root.
+     * Adds a root, and selects it unless the picture {@linkplain #isAboutSelectedRoot is about another one}.
      *
      * @return whether that was possible; {@link ExplorerModel#limitProperty} says why not
      */
@@ -101,7 +120,9 @@ abstract class RootsModel {
             return explorer.refuse(Limit.RANGE);
         }
         changeRoots(roots().add(position));
-        selectRoot(roots().entries().getLast().id());
+        if (!isAboutSelectedRoot()) {
+            selectRoot(roots().entries().getLast().id());
+        }
         return true;
     }
 
