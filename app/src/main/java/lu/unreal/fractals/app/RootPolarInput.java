@@ -2,6 +2,7 @@ package lu.unreal.fractals.app;
 
 import lu.unreal.fractals.fractal.newton.Root;
 
+import java.util.Collection;
 import java.util.function.Predicate;
 
 /**
@@ -21,10 +22,15 @@ final class RootPolarInput {
     void show(Root newPosition) {
         if (!newPosition.equals(position)) {
             position = newPosition;
-            original = newPosition;
-            shown = PolarPoint.of(newPosition.re(), newPosition.im());
-            ofOriginal = shown;
+            forget();
         }
+    }
+
+    /** From now on only the position counts, and not what was typed. */
+    void forget() {
+        original = position;
+        shown = PolarPoint.of(position.re(), position.im());
+        ofOriginal = shown;
     }
 
     PolarPoint shown() {
@@ -32,14 +38,14 @@ final class RootPolarInput {
     }
 
     /**
-     * @param move moves the root there, or returns false if it may not be there. Can already call {@link #show}
+     * @param others the other roots. With the same numbers as one of them, this root gets exactly its position
+     * @param move   moves the root there, or returns false if it may not be there. Can already call {@link #show}
      * @return whether it was moved
      */
-    boolean type(PolarPoint wanted, Predicate<Root> move) {
+    boolean type(PolarPoint wanted, Collection<RootPolarInput> others, Predicate<Root> move) {
         Root positionBefore = position;
         PolarPoint shownBefore = shown;
-        Offset offset = wanted.toOffset();
-        position = wanted.equals(ofOriginal) ? original : new Root(offset.x(), offset.y());
+        position = positionOf(wanted, others);
         shown = wanted;
         if (!move.test(position)) {
             position = positionBefore;
@@ -47,5 +53,28 @@ final class RootPolarInput {
             return false;
         }
         return true;
+    }
+
+    /**
+     * Positions that differ only in the last digit have the same numbers. So a position that is already known by these numbers comes
+     * before a calculated one.
+     */
+    private Root positionOf(PolarPoint wanted, Collection<RootPolarInput> others) {
+        if (wanted.distance() == 0 && position.re() == 0 && position.im() == 0) {
+            return position; // also if it is stored as -0.0
+        }
+        if (wanted.equals(ofOriginal)) {
+            return original;
+        }
+        for (RootPolarInput other : others) {
+            if (wanted.equals(other.shown)) {
+                return other.position;
+            }
+        }
+        if (wanted.equals(shown)) {
+            return position;
+        }
+        Offset offset = wanted.toOffset();
+        return new Root(offset.x(), offset.y());
     }
 }

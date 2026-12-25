@@ -98,6 +98,8 @@ final class RootsSection extends VBox {
             addTooltip.setText(rootsModel.addHint());
             randomTooltip.setText("At random places in the picture" + (rootsModel.areRootsShown() ? "" : " of c"));
         });
+        // Even if the roots of the new scene are the same.
+        model.loadCountProperty().subscribe(changed -> rowsById.values().forEach(RootRow::forgetTyped));
         settings.notationProperty().subscribe(chosen -> {
             showNotation();
             rowsById.values().forEach(RootRow::showNotation);
@@ -200,9 +202,10 @@ final class RootsSection extends VBox {
             re = field("re", () -> this.entry.position().re(), value -> move(new Root(value, this.entry.position().im())));
             im = field("im", () -> this.entry.position().im(), value -> move(new Root(this.entry.position().re(), value)));
             distance = field("distance", () -> polar.shown().distance(),
-                    value -> value >= 0 && polar.type(new PolarPoint(value, polar.shown().degrees()), this::move));
+                    value -> Double.compare(value, 0.0) >= 0 // -0 is refused too, because it is the beginning of -0.5
+                            && polar.type(new PolarPoint(value, polar.shown().degrees()), others(), this::move));
             angle = field("angle", () -> polar.shown().degrees(),
-                    value -> polar.type(new PolarPoint(polar.shown().distance(), value), this::move));
+                    value -> polar.type(new PolarPoint(polar.shown().distance(), value), others(), this::move));
             delete.setId("root-" + id + "-delete");
             delete.getStyleClass().add("delete-root");
             delete.setTooltip(new Tooltip("Delete this root"));
@@ -229,6 +232,10 @@ final class RootsSection extends VBox {
                 node = node.getParent();
             }
             return node != null;
+        }
+
+        private List<RootPolarInput> others() {
+            return rowsById.values().stream().filter(row -> row != this).map(row -> row.polar).toList();
         }
 
         private boolean move(Root position) {
@@ -260,6 +267,11 @@ final class RootsSection extends VBox {
             for (NumberField field : List.of(re, im, distance, angle)) {
                 field.setAccessibleText("Root " + newNumber + ": " + describe(field));
             }
+        }
+
+        void forgetTyped() {
+            polar.forget();
+            refreshFields();
         }
 
         private String describe(NumberField field) {

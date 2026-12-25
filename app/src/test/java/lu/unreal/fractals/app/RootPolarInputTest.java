@@ -3,6 +3,9 @@ package lu.unreal.fractals.app;
 import lu.unreal.fractals.fractal.newton.Root;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+import java.util.Random;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -26,11 +29,11 @@ class RootPolarInputTest {
     }
 
     private void typeDistance(double distance) {
-        assertTrue(input.type(new PolarPoint(distance, input.shown().degrees()), this::accept));
+        assertTrue(input.type(new PolarPoint(distance, input.shown().degrees()), List.of(), this::accept));
     }
 
     private void typeAngle(double degrees) {
-        assertTrue(input.type(new PolarPoint(input.shown().distance(), degrees), this::accept));
+        assertTrue(input.type(new PolarPoint(input.shown().distance(), degrees), List.of(), this::accept));
     }
 
     @Test
@@ -96,10 +99,59 @@ class RootPolarInputTest {
         assertEquals(new PolarPoint(0, 0), input.shown());
     }
 
+    /** Otherwise nobody could see why they are not at the same place. */
+    @Test
+    void theNumbersOfAnotherRootLeadToExactlyItsPosition() {
+        Random random = new Random(3);
+        for (int i = 0; i < 20_000; i++) {
+            Root place = i % 2 == 0 ? new Root(random.nextInt(2000) / 1000.0 - 1, random.nextInt(2000) / 1000.0 - 1)
+                    : new Root(random.nextDouble() - 0.5, random.nextDouble() - 0.5);
+            RootPolarInput other = new RootPolarInput();
+            other.show(place);
+            moveTo(3, 4);
+            PolarPoint wanted = other.shown();
+            assertTrue(input.type(new PolarPoint(wanted.distance(), 7), List.of(other), this::accept));
+            assertTrue(input.type(new PolarPoint(input.shown().distance(), wanted.degrees()), List.of(other), this::accept));
+            assertEquals(place, position);
+            assertEquals(wanted, input.shown());
+            typeAngle(7);
+            assertEquals(wanted.distance(), input.shown().distance());
+        }
+    }
+
+    /** Or typing them again would leave something to undo. */
+    @Test
+    void itsOwnOldNumbersComeFirst() {
+        RootPolarInput other = new RootPolarInput();
+        other.show(new Root(1, 0));
+        moveTo(Math.nextUp(1.0), 0);
+        assertEquals(other.shown(), input.shown());
+        typeAngle(5);
+        assertTrue(input.type(new PolarPoint(1, 0), List.of(other), this::accept));
+        assertEquals(Math.nextUp(1.0), position.re());
+    }
+
+    @Test
+    void anAngleAtZeroNeverChangesThePosition() {
+        moveTo(-0.0, -0.0);
+        Root before = position;
+        typeAngle(30);
+        assertEquals(before, position);
+        assertEquals(new PolarPoint(0, 30), input.shown());
+    }
+
+    @Test
+    void whatWasTypedCanBeForgotten() {
+        moveTo(0, 0);
+        typeAngle(30);
+        input.forget();
+        assertEquals(new PolarPoint(0, 0), input.shown());
+    }
+
     @Test
     void aRefusedValueChangesNothing() {
         moveTo(0, 2);
-        assertFalse(input.type(new PolarPoint(1e300, 90), moved -> false));
+        assertFalse(input.type(new PolarPoint(1e300, 90), List.of(), moved -> false));
         assertEquals(new PolarPoint(2, 90), input.shown());
         typeAngle(0);
         assertEquals(new Root(2, 0), position);

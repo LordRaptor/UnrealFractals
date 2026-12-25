@@ -74,6 +74,7 @@ record PolarPoint(double distance, double degrees) {
 
     /** Only to recognize it, where there is little space. */
     String brief() {
-        return String.format(Locale.ROOT, "%.2f ∠ %.1f°", distance, degrees);
+        double rounded = withinHalfATurn(Offset.round(degrees, 1)); // -179.98 is shown as 180.0
+        return String.format(Locale.ROOT, "%.2f ∠ %.1f°", distance, rounded);
     }
 }

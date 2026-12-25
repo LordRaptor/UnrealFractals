@@ -106,5 +106,7 @@ class PolarPointTest {
     void theShortTextHasFewDigits() {
         assertEquals(List.of("1.00 ∠ 180.0°", "0.71 ∠ -45.0°", "0.00 ∠ 0.0°"), List.of(PolarPoint.of(-1, 0).brief(),
                 PolarPoint.of(0.5, -0.5).brief(), PolarPoint.of(0, 0).brief()));
+        assertEquals("1.00 ∠ 180.0°", new PolarPoint(1, -179.98).brief());
+        assertEquals("1.00 ∠ 0.0°", new PolarPoint(1, -0.04).brief());
     }
 }

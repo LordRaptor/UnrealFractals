@@ -139,7 +139,7 @@ class PolarRootsTest extends WindowTest {
         Fx.run(() -> {
             choose(Notation.POLAR);
             set("root-1-distance", "2");
-            for (String refused : List.of("-1", "x", "", "1e10")) {
+            for (String refused : List.of("-1", "-0", "-0.", "-0,0", "x", "", "1e10")) {
                 set("root-1-distance", refused);
                 assertTrue(has(field("root-1-distance"), "invalid"), refused);
                 assertEquals(new Root(2, 0), position(1));
@@ -173,6 +173,70 @@ class PolarRootsTest extends WindowTest {
             newton.moveRoot(1, 0, 0);
             pane.requestFocus();
             assertEquals("0", text("#root-1-angle"), "moved in another way");
+        });
+    }
+
+    /** A position does not say anything about what was typed for another scene. */
+    @Test
+    void anAngleAtZeroIsForgottenWithTheScene() throws Exception {
+        Fx.run(() -> {
+            newton.moveRoot(1, 0, 0);
+            SceneState scene = model.state();
+            model.load(scene);
+            choose(Notation.POLAR);
+            for (boolean isTyping : new boolean[]{true, false}) {
+                set("root-1-angle", "90");
+                if (!isTyping) {
+                    pane.requestFocus();
+                }
+                model.load(scene);
+                pane.requestFocus();
+                assertEquals("0", text("#root-1-angle"));
+                set("root-1-distance", "2");
+                assertEquals(new Root(2, 0), position(1));
+                pane.requestFocus();
+                model.undo();
+            }
+            set("root-1-angle", "90");
+            newton.moveRoot(2, 5, 5);
+            model.undo();
+            model.redo();
+            pane.requestFocus();
+            assertEquals("90", text("#root-1-angle"), "undo of something else");
+        });
+    }
+
+    @Test
+    void aStoredMinusZeroLeavesNothingToUndo() throws Exception {
+        Fx.run(() -> {
+            newton.moveRoot(1, -0.0, -0.0);
+            model.load(model.state());
+            choose(Notation.POLAR);
+            set("root-1-angle", "90");
+            pane.requestFocus();
+            assertEquals("90", text("#root-1-angle"));
+            assertFalse(model.canUndoProperty().get());
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void theNumbersOfAnotherRootMakeADoubleRoot() throws Exception {
+        Fx.run(() -> {
+            choose(Notation.POLAR);
+            set("root-1-angle", "120");
+            assertEquals(2, newton.roots().highestMultiplicity());
+            layout();
+            assertTrue(text("#attraction-hint").contains("2-fold"));
+            pane.requestFocus();
+            model.undo();
+            ((ComboBox<FractalModule>) find("#fractal", ComboBox.class)).setValue(NovaModule.INSTANCE);
+            layout();
+            set("root-3-angle", "0");
+            assertEquals(2, nova.roots().highestMultiplicity());
+            set("root-1-distance", "2");
+            set("root-3-distance", "2");
+            assertEquals(2, nova.roots().highestMultiplicity());
         });
     }
 
