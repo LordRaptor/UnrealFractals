@@ -187,6 +187,18 @@ final class WindowPicture {
                 new NewtonModel(model).moveRoot(1, 3.2, 1.1);
                 model.setViewport(new Viewport(4, 1.5, 4));
             }, (model, view) -> dragRoot(model, view, notation, 1, 3.7, 1.4, false));
+            save(new File(directory, name + "-far-snapped.png"), model -> {
+                new NewtonModel(model).moveRoot(1, 1.7012, 0.2034);
+                model.setViewport(new Viewport(1.7, 0.2, 0.01));
+            }, (model, view) -> dragRoot(model, view, notation, 1, 1.7027, 0.2011, true));
+            save(new File(directory, name + "-deep.png"), model -> {
+                new NewtonModel(model).moveRoot(1, -0.71234567, 0.61234567);
+                model.setViewport(new Viewport(-0.71234567, 0.61234567, 1e-9));
+            }, (model, view) -> dragRoot(model, view, notation, 1, -0.7123456698, 0.6123456702, false));
+            save(new File(directory, name + "-zero-just-outside.png"), model -> {
+                new NewtonModel(model).moveRoot(1, 2.6, 0.3);
+                model.setViewport(new Viewport(2.5, 0.2, 4));
+            }, (model, view) -> dragRoot(model, view, notation, 1, 2.8, 0.7, false));
             // White without an edge, and black.
             for (int rgb : new int[]{0xFFFFFF, 0x000000}) {
                 save(new File(directory, name + (rgb == 0 ? "-dark.png" : "-light.png")), model -> {
