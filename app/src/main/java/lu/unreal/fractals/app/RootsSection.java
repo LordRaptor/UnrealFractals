@@ -9,6 +9,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
@@ -20,11 +21,12 @@ import lu.unreal.fractals.fractal.newton.Root;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
-import java.util.function.DoubleFunction;
-import java.util.function.ToDoubleFunction;
+import java.util.function.DoublePredicate;
+import java.util.function.DoubleSupplier;
 import java.util.random.RandomGenerator;
 
 /** Shows and edits the list of roots. One row per root, which stays the same object while the root exists. */
@@ -34,8 +36,14 @@ final class RootsSection extends VBox {
 
     private final RootsModel rootsModel;
     private final ExplorerModel model;
+    private final UserSettings settings;
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper();
     private final VBox rows = new VBox();
+    private final HBox notation = new HBox(
+            notationButton(Notation.CARTESIAN, "re + im i", "Show and type the real and the imaginary part of every root"),
+            notationButton(Notation.POLAR, "distance ∠ angle°", """
+                    Show and type how far every root is from 0, and in which direction.
+                    Angles are in degrees, counterclockwise from the right."""));
     private final ScrollPane scroller = new ScrollPane(rows);
     private final Label sharedHint = new Label("Roots at the same position all have the color of the first one.");
     /** By the id of the root. */
@@ -44,8 +52,9 @@ final class RootsSection extends VBox {
     /** Not part of the scene. */
     private int randomCount = 5;
 
-    RootsSection(RootsModel rootsModel) {
+    RootsSection(RootsModel rootsModel, UserSettings settings) {
         this.rootsModel = rootsModel;
+        this.settings = settings;
         model = rootsModel.explorer();
         getStyleClass().add("section");
         scroller.setId("root-list");
@@ -79,13 +88,19 @@ final class RootsSection extends VBox {
         RootArrangePanel arranging = new RootArrangePanel(rootsModel);
         Button arrange = Settings.button("arrange-roots", "Arrange roots...", arranging::open);
         arrange.setTooltip(new Tooltip("In a circle, rings, a line, a grid or a spiral"));
-        getChildren().addAll(mouseHint, scroller, sharedHint, buttons, random, arrange, arranging);
+        notation.setId("notation");
+        notation.getStyleClass().add("side-switch");
+        getChildren().addAll(mouseHint, notation, scroller, sharedHint, buttons, random, arrange, arranging);
 
         model.stateProperty().subscribe(state -> {
             showRoots(rootsModel.roots());
             mouseHint.setText(rootsModel.mouseHint());
             addTooltip.setText(rootsModel.addHint());
             randomTooltip.setText("At random places in the picture" + (rootsModel.areRootsShown() ? "" : " of c"));
+        });
+        settings.notationProperty().subscribe(chosen -> {
+            showNotation();
+            rowsById.values().forEach(RootRow::showNotation);
         });
         // There is only one trial, and it is that of the fractal being shown.
         model.trialProperty().subscribe(isTrial -> {
@@ -94,6 +109,27 @@ final class RootsSection extends VBox {
             Settings.show(arranging, isOpen);
         });
         rootsModel.selectedRootProperty().subscribe(selected -> showSelected(rootsModel.selectedRoot()));
+    }
+
+    /** Only changes what is seen: the positions stay as they are. */
+    private ToggleButton notationButton(Notation notation, String text, String hint) {
+        ToggleButton button = new ToggleButton(text);
+        button.setId("notation-" + notation.name().toLowerCase(Locale.ROOT));
+        button.setUserData(notation);
+        button.setTooltip(new Tooltip(hint));
+        button.setPrefWidth(100); // both the same, whatever their text
+        button.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(button, Priority.ALWAYS);
+        button.setOnAction(event -> {
+            settings.notationProperty().set(notation);
+            showNotation(); // the button of the chosen one stays pressed
+        });
+        return button;
+    }
+
+    private void showNotation() {
+        notation.getChildren().forEach(button ->
+                ((ToggleButton) button).setSelected(button.getUserData() == settings.notation()));
     }
 
     /** For the section: also says how many roots there are. */
@@ -127,6 +163,7 @@ final class RootsSection extends VBox {
         }
         title.set("Roots (" + roots.entries().size() + " of " + NewtonParameters.MAX_ROOTS + ")");
         Settings.show(scroller, !roots.isEmpty());
+        Settings.show(notation, !roots.isEmpty());
         Settings.show(sharedHint, roots.highestMultiplicity() > 1);
     }
 
@@ -143,29 +180,37 @@ final class RootsSection extends VBox {
         /** Its place in the list, as other parts of the sidebar name it. */
         private final Label number = new Label();
         private final ColorButton color;
+        private final Button delete = new Button("×");
         private final NumberField re;
         private final NumberField im;
+        private final NumberField distance;
+        private final NumberField angle;
+        private final RootPolarInput polar = new RootPolarInput();
         private RootEntry entry;
 
         RootRow(RootEntry entry) {
             this.entry = entry;
+            polar.show(entry.position());
             int id = entry.id();
             getStyleClass().add("root-row");
             number.setId("root-" + id + "-number");
             number.getStyleClass().add("root-number");
             color = new ColorButton("root-" + id + "-color", model, "Change the color of this root",
                     () -> this.entry.rgb(), rgb -> rootsModel.setRootColor(id, rgb));
-            re = coordinate("re", Root::re, value -> new Root(value, this.entry.position().im()));
-            im = coordinate("im", Root::im, value -> new Root(this.entry.position().re(), value));
-            Button delete = new Button("×");
+            re = field("re", () -> this.entry.position().re(), value -> move(new Root(value, this.entry.position().im())));
+            im = field("im", () -> this.entry.position().im(), value -> move(new Root(this.entry.position().re(), value)));
+            distance = field("distance", () -> polar.shown().distance(),
+                    value -> value >= 0 && polar.type(new PolarPoint(value, polar.shown().degrees()), this::move));
+            angle = field("angle", () -> polar.shown().degrees(),
+                    value -> polar.type(new PolarPoint(polar.shown().distance(), value), this::move));
             delete.setId("root-" + id + "-delete");
             delete.getStyleClass().add("delete-root");
             delete.setTooltip(new Tooltip("Delete this root"));
             delete.setOnAction(event -> rootsModel.removeRoot(id));
-            getChildren().addAll(number, color, re, new Label("+"), im, new Label("i"), delete);
+            showNotation();
             // Whatever is clicked or reached with the Tab key in this row, its root is selected. If the picture is about that root,
             // only a click beside the controls does that. Otherwise the picture would change while something else is meant.
-            List<Node> controls = List.of(color, re, im, delete);
+            List<Node> controls = List.of(color, re, im, distance, angle, delete);
             addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
                 if (!rootsModel.isAboutSelectedRoot() || controls.stream().noneMatch(control -> isIn(event.getTarget(), control))) {
                     rootsModel.selectRoot(id);
@@ -186,16 +231,21 @@ final class RootsSection extends VBox {
             return node != null;
         }
 
-        private NumberField coordinate(String name, ToDoubleFunction<Root> get, DoubleFunction<Root> change) {
+        private boolean move(Root position) {
+            return rootsModel.moveRoot(entry.id(), position.re(), position.im());
+        }
+
+        private NumberField field(String name, DoubleSupplier current, DoublePredicate change) {
             NumberField field = new NumberField("root-" + entry.id() + "-" + name, model,
-                    () -> Numbers.exact(get.applyAsDouble(entry.position())), text -> {
+                    () -> Numbers.exact(current.getAsDouble()), text -> {
                 OptionalDouble value = Numbers.parseDecimal(text);
-                if (value.isEmpty()) {
-                    return false;
-                }
-                Root moved = change.apply(value.getAsDouble());
-                return rootsModel.moveRoot(entry.id(), moved.re(), moved.im());
+                return value.isPresent() && change.test(value.getAsDouble());
             });
+            // Often there is not enough space for all digits.
+            Tooltip tooltip = new Tooltip();
+            tooltip.setOnShowing(event -> tooltip.setText(describe(field) + "\n\n" + Numbers.exact(entry.position().re(),
+                    entry.position().im()) + "\n" + polar.shown()));
+            field.setTooltip(tooltip);
             field.setPrefColumnCount(4);
             HBox.setHgrow(field, Priority.ALWAYS);
             return field;
@@ -204,9 +254,33 @@ final class RootsSection extends VBox {
         void show(RootEntry newEntry, int newNumber) {
             entry = newEntry;
             number.setText(String.valueOf(newNumber));
+            polar.show(entry.position());
             color.refresh();
-            re.refresh();
-            im.refresh();
+            refreshFields();
+            for (NumberField field : List.of(re, im, distance, angle)) {
+                field.setAccessibleText("Root " + newNumber + ": " + describe(field));
+            }
+        }
+
+        private String describe(NumberField field) {
+            return field == re ? "Real part" : field == im ? "Imaginary part" : field == distance ? "Distance from 0, not negative"
+                    : "Angle in degrees, counterclockwise from the right";
+        }
+
+        /** The fields that cannot be seen are up to date when they are shown again. */
+        private void refreshFields() {
+            boolean isPolar = settings.notation() == Notation.POLAR;
+            (isPolar ? distance : re).refresh();
+            (isPolar ? angle : im).refresh();
+        }
+
+        void showNotation() {
+            refreshFields();
+            if (settings.notation() == Notation.POLAR) {
+                getChildren().setAll(number, color, distance, new Label("∠"), angle, new Label("°"), delete);
+            } else {
+                getChildren().setAll(number, color, re, new Label("+"), im, new Label("i"), delete);
+            }
         }
     }
 }

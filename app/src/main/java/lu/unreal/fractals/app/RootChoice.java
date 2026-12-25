@@ -47,13 +47,18 @@ final class RootChoice extends ComboBox<RootChoice.Item> {
         });
     }
 
-    /** @param chosen an id, or {@link RootList#NONE} */
-    void show(RootList roots, int chosen) {
+    /**
+     * @param chosen   an id, or {@link RootList#NONE}
+     * @param notation of the positions
+     */
+    void show(RootList roots, int chosen, Notation notation) {
         List<Item> items = new ArrayList<>();
         for (RootEntry root : roots.entries()) {
             String name = "Root " + (items.size() + 1);
             String color = "  " + ColorCodes.hex(root.rgb());
-            String position = Numbers.complex(root.position().re(), root.position().im(), SHOWN_DIGITS);
+            double re = root.position().re();
+            double im = root.position().im();
+            String position = notation == Notation.POLAR ? PolarPoint.of(re, im).brief() : Numbers.complex(re, im, SHOWN_DIGITS);
             items.add(new Item(root.id(), name + ": " + position + color, name + color));
         }
         if (other != null) {

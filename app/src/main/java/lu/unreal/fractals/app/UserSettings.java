@@ -4,6 +4,8 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.geometry.Dimension2D;
 import lu.unreal.fractals.files.AtomicFiles;
 import lu.unreal.fractals.files.TextFiles;
@@ -60,6 +62,7 @@ final class UserSettings implements AutoCloseable {
     private ImageSize outputSize = SceneState.DEFAULT_OUTPUT_SIZE;
     /** By the id of the fractal. Those without an entry have their default. */
     private final Map<String, Quality> finalQualities = new HashMap<>();
+    private final ObjectProperty<Notation> notation = new SimpleObjectProperty<>(Notation.CARTESIAN);
     private Dimension2D window;
     private boolean maximized;
     private Set<String> foldedSections = Set.of("viewport", "preview-quality", "polynomial", "final-render");
@@ -102,6 +105,7 @@ final class UserSettings implements AutoCloseable {
                 () -> outputSize = DescriptionJson.readSize(json.object("outputSize")),
                 () -> finalQualities.put(FIRST_FRACTAL, DescriptionJson.readQuality(json.object("finalQuality"))),
                 () -> readFinalQualities(json.object("finalQualities")),
+                () -> notation.set(Notation.valueOf(json.string("notation"))),
                 () -> window = new Dimension2D(json.object("window").number("width", 1, MAX_WINDOW_SIDE),
                         json.object("window").number("height", 1, MAX_WINDOW_SIDE)),
                 () -> maximized = json.object("window").flag("maximized"),
@@ -144,6 +148,7 @@ final class UserSettings implements AutoCloseable {
         JsonObject qualities = new JsonObject();
         new TreeMap<>(finalQualities).forEach((fractal, quality) -> qualities.add(fractal, DescriptionJson.write(quality)));
         json.add("finalQualities", qualities);
+        json.addProperty("notation", notation().name());
         if (window != null) {
             JsonObject size = new JsonObject();
             size.addProperty("width", window.getWidth());
@@ -238,6 +243,15 @@ final class UserSettings implements AutoCloseable {
     void setFinalRender(Fractal<?> fractal, ImageSize size, Quality quality) {
         outputSize = size;
         finalQualities.put(fractal.id(), quality);
+    }
+
+    /** How the positions of roots are shown and typed. The same for every fractal that has some. */
+    ObjectProperty<Notation> notationProperty() {
+        return notation;
+    }
+
+    Notation notation() {
+        return notation.get();
     }
 
     /** The size of the window while it is not maximized. Null if it is not known. */

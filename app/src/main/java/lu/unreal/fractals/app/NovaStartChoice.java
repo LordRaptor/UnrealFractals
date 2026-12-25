@@ -16,12 +16,14 @@ import static lu.unreal.fractals.app.Settings.decimalField;
 final class NovaStartChoice extends VBox {
 
     private final NovaModel nova;
+    private final UserSettings settings;
     private final RootChoice choice;
     private final Label hint = new Label();
     private final Node fields;
 
-    NovaStartChoice(NovaModel nova) {
+    NovaStartChoice(NovaModel nova, UserSettings settings) {
         this.nova = nova;
+        this.settings = settings;
         getStyleClass().add("section");
         setPadding(Insets.EMPTY);
         choice = new RootChoice("map-start", "Other value", this::choose);
@@ -44,6 +46,7 @@ final class NovaStartChoice extends VBox {
         HBox.setHgrow(choice, Priority.ALWAYS);
         getChildren().addAll(line, fields, hint);
         nova.explorer().stateProperty().subscribe(state -> show());
+        settings.notationProperty().subscribe(notation -> show());
     }
 
     /** Another place is at first where the map starts already, so that nothing jumps. */
@@ -58,7 +61,7 @@ final class NovaStartChoice extends VBox {
     private void show() {
         NovaContent content = nova.content();
         boolean isOther = content.start().other() != null;
-        choice.show(content.roots(), isOther ? RootList.NONE : content.start().root());
+        choice.show(content.roots(), isOther ? RootList.NONE : content.start().root(), settings.notation());
         Settings.show(fields, isOther);
         String text = isOther || content.roots().isEmpty() ? "" : hint(nova.startPoint());
         hint.setText(text);

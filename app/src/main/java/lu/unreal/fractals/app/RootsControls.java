@@ -43,7 +43,7 @@ final class RootsControls {
     }
 
     private TitledPane rootsSection() {
-        RootsSection list = new RootsSection(rootsModel);
+        RootsSection list = new RootsSection(rootsModel, settings);
         TitledPane section = Settings.folding(idPrefix + "roots", "", settings, list);
         section.textProperty().bind(list.titleProperty());
         section.expandedProperty().subscribe((before, expanded) -> {
