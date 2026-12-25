@@ -37,7 +37,8 @@ signed, so Windows or an antivirus program may warn about it or block it; `./gra
 | Add a root | Double-click an empty place, or **Add root** in the sidebar |
 | Add several roots at random places | **Add random roots** in the sidebar |
 | Move a root | Drag its handle |
-| Select a root | Click its handle or its row in the sidebar. On the map of a root, this also chooses which root it is about |
+| Select a root | Click its handle or its row in the sidebar |
+| Choose the root that a map is about | On the map: click its handle or its number in the sidebar, or use **Map of** |
 | Delete the selected root | Delete |
 | Change c of a Julia set or a Nova fractal | Drag its handle on the map, or drag on the small map in the sidebar |
 | Open the picture of a point | Double-click the point on the map |
@@ -56,6 +57,9 @@ signed, so Windows or an antivirus program may warn about it or block it; `./gra
 The sidebar has the exact numbers and the colors of the roots, the expanded polynomial, the factor A with a small pad to
 drag it on, the quality of the preview and of the final render, and the coloring. Undo covers the roots with their colors,
 A, epsilon, the view and the coloring. A scene is a JSON file with everything needed to get the same picture again.
+
+The status bar says what the picture shows under the pointer: at which root the point ends, with its number and the code of its color,
+or after how many iterations it escapes. Rest the pointer on a handle to see which root it is.
 
 The view can also be typed as numbers in the sidebar. While you move, the preview is calculated at a reduced resolution;
 it becomes sharp once you pause.
@@ -101,9 +105,9 @@ A Newton fractal has a map, too: choose **Map of a root** under **Fractal**. Eve
 the average of all of them ends up, and black that it never settles. Put two roots at −1 and 1, select a third one and zoom in at 2.95i: there is a small Mandelbrot set.
 
 - Drag the selected root, and the small picture shows the Newton fractal of its position. Double-click a point to put the root there and open that fractal.
-- Click another root to see its map. Dragging a root that is not selected changes the map.
-- The map needs at least 3 roots. With exactly 3 and A = 1, a Newton fractal has black areas exactly where the map is black, if the iteration limit is high enough. With more roots or another A, the map misses many of them.
-- While the Newton fractal is shown, the section **Map of root ...** has a small map, on which you can drag to move the root. It is folded at first.
+- Click the handle or the number of another root to see its map, or choose it under **Map of**. Dragging a root that is not selected, or typing its position, changes the map.
+- The map needs at least 3 roots. Until then, a double-click adds one. With exactly 3 and A = 1, a Newton fractal has black areas exactly where the map is black, if the iteration limit is high enough. With more roots or another A, the map misses many of them.
+- While the Newton fractal is shown, the section **Map of root ...** has a small map, on which you can drag to move the root. It is that of the selected root, and stays with it once you drag or zoom there. It is folded at first.
 
 Black are the points of the Mandelbrot and the Julia sets that do not
 escape within the iteration limit. If details look filled up after zooming in, raise **Iteration limit** under **Preview quality**, and under

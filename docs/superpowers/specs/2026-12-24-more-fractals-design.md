@@ -90,13 +90,16 @@ what zooming in finds; it is not part of the window.
 
 As built in step 5:
 
-- The app still starts with the Newton fractal. At first the map is about the first root, which files leave out. Opening the map from the Newton fractal shows that of the selected root.
-- On the map there always is a selected root. If it is deleted, the map is about the first one; undo brings it back. Adding a root, dragging another one, or its color and delete buttons do not
-  change which root it is. A click on a handle or a row does, as a step for undo.
+- The app still starts with the Newton fractal. At first the map is about the first root, which files leave out. Opening the map from the Newton fractal shows that of the selected root, and so does the small map. Dragging or zooming the small map stores which root that is, in the same step.
+- On the map there always is a selected root. If it is deleted, the map is about the first one; undo brings it back. Adding a root, dragging another one, or using its fields and buttons in the list does not
+  change which root it is, so that a root can be typed while watching the map of another one. A click on a handle, on the number or a free part of a row, or the choice **Map of** does, as a step for undo.
+- A file with only the map does not say where its root is. It is then at the average of the others; as long as there is one already, 1 is added to the imaginary part. This must never change.
 - All roots have handles on the map, because its plane is also theirs. Dragging the selected one only changes the small picture; dragging another one changes the map.
 - The section with the small Newton fractal comes after the roots. On the other side, **Map of root n** comes after **Factor A** and is folded at first, so that little changes for whoever only
-  uses Newton fractals. The small Newton fractal is around the average of the roots: its middle has the color that the map has at the root.
-- The status bar names the root by its number and position. With fewer than three roots, the picture and the sidebar say what is missing.
+  uses Newton fractals. The small Newton fractal is around the average of the roots, where the map begins: its middle belongs to the same root as the place of the root on the map. The brightness is only exactly the same if A = 1 and no two roots are at the same place.
+- The status bar names the root by its number and position. With fewer than three roots, the picture and the sidebar say what is missing, and a double-click adds a root.
+- For every fractal, the status bar says what the picture shows under the pointer, such as "ends at root 3  #55FF55", "never settles", "120 iterations" or "inside", because colors alone are not enough for everybody.
+  It is read from the values of the picture on the screen (`LivePreview.sampleAt`, `FractalContent.describe`), so it costs no calculation. A message takes the place of the render state. The handle under the pointer shows the number of its root.
 
 ### Random roots
 **Add random** next to **Add root** adds the given number of roots at random places in the visible picture. **(calls)** They
