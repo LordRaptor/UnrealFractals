@@ -46,6 +46,11 @@ final class RootsControls {
         RootsSection list = new RootsSection(rootsModel);
         TitledPane section = Settings.folding(idPrefix + "roots", "", settings, list);
         section.textProperty().bind(list.titleProperty());
+        section.expandedProperty().subscribe((before, expanded) -> {
+            if (!expanded && rootsModel.isShown()) {
+                rootsModel.explorer().applyTrial(); // nobody would expect undo to cancel what is out of sight
+            }
+        });
         return section;
     }
 

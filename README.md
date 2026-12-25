@@ -25,7 +25,7 @@ signed, so Windows or an antivirus program may warn about it or block it; `./gra
 
 1. Drag one of the round handles in the picture. Each is a root, and the area around it is what ends up there.
 2. Double-click anywhere to add a root. Click the colored square of a root in the sidebar to change its color.
-3. Zoom with the mouse wheel and drag the background to move around.
+3. Zoom with the mouse wheel, or drag a rectangle over an empty place to zoom to it. Drag with the middle mouse button to move around.
 4. Press Ctrl+S to keep the scene, or Ctrl+E to export an image.
 5. Choose **Mandelbrot / Julia** under **Fractal** at the top of the sidebar, and drag the point c along the edge of the black area.
    The small picture shows its Julia set; double-click anywhere to open the one of that point. **Nova** works the same way, with your roots.
@@ -36,6 +36,7 @@ signed, so Windows or an antivirus program may warn about it or block it; `./gra
 |---|---|
 | Add a root | Double-click an empty place, or **Add root** in the sidebar |
 | Add several roots at random places | **Add random roots** in the sidebar |
+| Arrange roots in a circle or another pattern | **Arrange roots** in the sidebar; Escape cancels |
 | Move a root | Drag its handle |
 | Select a root | Click its handle or its row in the sidebar |
 | Choose the root that a map is about | On the map: click its handle or its number in the sidebar, or use **Map of** |
@@ -57,6 +58,11 @@ signed, so Windows or an antivirus program may warn about it or block it; `./gra
 The sidebar has the exact numbers and the colors of the roots, the expanded polynomial, the factor A with a small pad to
 drag it on, the quality of the preview and of the final render, and the coloring. Undo covers the roots with their colors,
 A, epsilon, the view and the coloring. A scene is a JSON file with everything needed to get the same picture again.
+
+**Arrange roots** puts roots in a circle, in rings, on a line, in a grid or along a spiral. Choose whether all existing roots move there, in the order of the
+list, or new ones are added, so that patterns can be combined. The picture shows the result at once, but it is only a trial: **Apply** keeps it as one step
+for undo, and **Cancel**, Escape or undo takes it back. Zooming, panning and the coloring do not end the trial. Anything else that changes or uses the scene, such as dragging a root,
+changing the color of one, saving or exporting, applies it first, and so does folding the section. Afterwards every root is independent again.
 
 The status bar says what the picture shows under the pointer: at which root the point ends, with its number and the code of its color,
 or after how many iterations it escapes. Rest the pointer on a handle to see which root it is.

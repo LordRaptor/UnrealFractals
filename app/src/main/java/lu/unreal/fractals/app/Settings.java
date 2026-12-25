@@ -1,10 +1,12 @@
 package lu.unreal.fractals.app;
 
+import javafx.geometry.Bounds;
 import javafx.geometry.HPos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TitledPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.ColumnConstraints;
@@ -68,9 +70,14 @@ final class Settings {
     }
 
     static GridPane rows(Row... rows) {
+        return rows(118, rows);
+    }
+
+    /** @param labelWidth less than usual where the controls need more space */
+    static GridPane rows(double labelWidth, Row... rows) {
         GridPane grid = new GridPane();
         grid.getStyleClass().add("settings");
-        ColumnConstraints labels = new ColumnConstraints(118);
+        ColumnConstraints labels = new ColumnConstraints(labelWidth);
         ColumnConstraints controls = new ColumnConstraints();
         controls.setHgrow(Priority.ALWAYS);
         controls.setHalignment(HPos.LEFT);
@@ -181,6 +188,32 @@ final class Settings {
         button.setMaxWidth(Double.MAX_VALUE);
         button.setOnAction(event -> action.run());
         return button;
+    }
+
+    /** Scrolls the innermost pane around this node just as far as needed to see all of it. */
+    static void scrollTo(Node node) {
+        Node parent = node.getParent();
+        while (parent != null && !(parent instanceof ScrollPane)) {
+            parent = parent.getParent();
+        }
+        if (!(parent instanceof ScrollPane scroller)) {
+            return;
+        }
+        scroller.applyCss();
+        scroller.layout(); // something new has no position before this
+        Node content = scroller.getContent();
+        double visible = scroller.getViewportBounds().getHeight();
+        double hidden = content.getLayoutBounds().getHeight() - visible;
+        if (hidden <= 0) {
+            return;
+        }
+        Bounds place = content.sceneToLocal(node.localToScene(node.getLayoutBounds()));
+        double top = scroller.getVvalue() * hidden;
+        if (place.getMinY() < top) {
+            scroller.setVvalue(place.getMinY() / hidden);
+        } else if (place.getMaxY() > top + visible) {
+            scroller.setVvalue((place.getMaxY() - visible) / hidden);
+        }
     }
 
     /** Hides a node without leaving a gap. */

@@ -179,11 +179,12 @@ record NewtonContent(boolean isMap, RootList roots, Factor factor, double epsilo
         return isSameRoot(varied, changed, isContinued) ? changed : changed.withVaried(RootList.NONE);
     }
 
-    /** Which root the map is about only decides what is looked at, so it belongs to the view. */
+    /** Which root the map is about only decides what is looked at, so it belongs to the view. It stays if there is no such root here. */
     @Override
     public NewtonContent withViewOf(FractalContent other) {
         NewtonContent that = (NewtonContent) other;
-        return new NewtonContent(that.isMap, roots, factor, epsilon, that.varied, that.otherViewport);
+        return new NewtonContent(that.isMap, roots, factor, epsilon, roots.find(that.varied).isPresent() ? that.varied : varied,
+                that.otherViewport);
     }
 
     @Override

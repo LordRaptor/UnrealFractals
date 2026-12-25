@@ -276,6 +276,7 @@ final class ExportForm {
 
     /** Starts what the summary says. Returns false if that is not possible. */
     boolean start() {
+        model.applyTrial();
         update();
         if (summary().action() == null) {
             return false;

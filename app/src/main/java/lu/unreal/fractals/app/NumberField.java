@@ -70,6 +70,11 @@ final class NumberField extends TextField {
         pseudoClassStateChanged(INVALID, false);
     }
 
+    /** Whether something is being typed. Then Enter, Escape and leaving the field end that. */
+    boolean isEdited() {
+        return edited;
+    }
+
     /** Undoes the last input. Returns false if nothing was typed, so that undo is meant for the scene. */
     boolean undoTyping() {
         if (getText().equals(original) || !isUndoable()) {

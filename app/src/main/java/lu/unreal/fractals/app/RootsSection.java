@@ -4,7 +4,6 @@ import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.css.PseudoClass;
 import javafx.event.EventTarget;
-import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
@@ -77,13 +76,22 @@ final class RootsSection extends VBox {
         count.setPrefColumnCount(3);
         HBox random = new HBox(addRandom, count);
         random.getStyleClass().add("buttons");
-        getChildren().addAll(mouseHint, scroller, sharedHint, buttons, random);
+        RootArrangePanel arranging = new RootArrangePanel(rootsModel);
+        Button arrange = Settings.button("arrange-roots", "Arrange roots...", arranging::open);
+        arrange.setTooltip(new Tooltip("In a circle, rings, a line, a grid or a spiral"));
+        getChildren().addAll(mouseHint, scroller, sharedHint, buttons, random, arrange, arranging);
 
         model.stateProperty().subscribe(state -> {
             showRoots(rootsModel.roots());
             mouseHint.setText(rootsModel.mouseHint());
             addTooltip.setText(rootsModel.addHint());
             randomTooltip.setText("At random places in the picture" + (rootsModel.areRootsShown() ? "" : " of c"));
+        });
+        // There is only one trial, and it is that of the fractal being shown.
+        model.trialProperty().subscribe(isTrial -> {
+            boolean isOpen = isTrial && rootsModel.isShown();
+            Settings.show(arrange, !isOpen);
+            Settings.show(arranging, isOpen);
         });
         rootsModel.selectedRootProperty().subscribe(selected -> showSelected(rootsModel.selectedRoot()));
     }
@@ -126,24 +134,7 @@ final class RootsSection extends VBox {
         rowsById.forEach((id, row) -> row.pseudoClassStateChanged(SELECTED, id == selected));
         RootRow row = rowsById.get(selected);
         if (row != null && getScene() != null) {
-            scrollTo(row);
-        }
-    }
-
-    private void scrollTo(RootRow row) {
-        scroller.applyCss();
-        scroller.layout(); // a new row has no position before this
-        double visible = scroller.getViewportBounds().getHeight();
-        double hidden = rows.getHeight() - visible;
-        if (hidden <= 0) {
-            return;
-        }
-        Bounds place = row.getBoundsInParent();
-        double top = scroller.getVvalue() * hidden;
-        if (place.getMinY() < top) {
-            scroller.setVvalue(place.getMinY() / hidden);
-        } else if (place.getMaxY() > top + visible) {
-            scroller.setVvalue((place.getMaxY() - visible) / hidden);
+            Settings.scrollTo(row);
         }
     }
 
