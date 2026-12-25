@@ -71,12 +71,14 @@ of a root at 0 is shown as 0, and typing one is remembered until the distance is
 Decided while building it, all **(call)**:
 
 - Angles are shown above −180° and up to 180°. Any angle can be typed, and is shown in this range after leaving the field. A negative
-  distance is refused like any other invalid value.
+  distance is refused like any other invalid value, and so is −0, the beginning of −0.5.
 - As few digits are shown as lead back to the position within the error of the calculation: 1 ∠ 45°, and not 0.9999999999999999. A real
   difference shows as more digits.
 - Typing one of the two numbers keeps the other exactly. Typing the old number again gives exactly the old position, so there is nothing to
   undo.
-- An angle typed at 0 is not part of the scene, so it is no step for undo and is not saved.
+- Typing the distance and the angle that another root shows gives exactly the position of that root, so that a multiple root can be made by
+  typing. Otherwise the two could differ in the last digit, which nobody can see. Only the root's own old numbers come before that.
+- An angle typed at 0 is not part of the scene, so it is no step for undo and is not saved. It is forgotten with a new or an opened scene.
 - Tooltips of the fields say the whole position in both notations, because long numbers do not fit.
 - The menus *Map of* and *Map starts at* follow the switch, because they are read together with the list. The status bar stays at re + im i, as
   the pointer next to it, and so do c, A, the start of the map and the center in the panel for arranging.
