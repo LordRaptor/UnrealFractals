@@ -11,6 +11,7 @@ import javafx.scene.control.DialogPane;
 import javafx.scene.control.ListView;
 import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuButton;
+import javafx.scene.control.RadioButton;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TitledPane;
@@ -63,6 +64,10 @@ final class WindowPicture {
             saveNewtonMap(directory);
             System.exit(0);
         }
+        if (args.length > 1 && args[1].equals("arranging")) {
+            saveArranging(directory);
+            System.exit(0);
+        }
         save(new File(directory, "start.png"), model -> { }, (model, view) -> { });
         save(new File(directory, "zoomed.png"), model -> {
             model.setFrameShape(FrameShape.SQUARE);
@@ -105,6 +110,7 @@ final class WindowPicture {
         }, (model, view) -> ((ScrollPane) view.scene().lookup("#sections")).setVvalue(1));
         save(new File(directory, "sixty-four-roots-list.png"), model -> new NewtonModel(model).addRandomRoots(61, new Random(1)),
                 (model, view) -> new NewtonModel(model).selectRoot(64)); // shows the end of the list
+        saveArranging(directory);
         saveNewtonMap(directory);
         saveMandelbrot(directory);
         saveJulia(directory);
@@ -114,6 +120,30 @@ final class WindowPicture {
         saveColorPopup(new File(directory, "color-popup-palette.png"), 0xFF8000);
         saveExport(directory);
         System.exit(0);
+    }
+
+    /** The panel "Arrange roots" with every pattern, for a few roots and for a long list. */
+    private static void saveArranging(File directory) throws Exception {
+        for (RootPattern.Kind kind : RootPattern.Kind.values()) {
+            save(new File(directory, "arrange-" + kind.name().toLowerCase(Locale.ROOT) + ".png"),
+                    model -> addFiveRoots(model), (model, view) -> arrange(view, kind));
+        }
+        save(new File(directory, "arrange-new-roots.png"), model -> { }, (model, view) -> {
+            arrange(view, RootPattern.Kind.CIRCLE);
+            ((RadioButton) view.scene().lookup("#arrange-new")).fire();
+            ((TextField) view.scene().lookup("#arrange-radius")).setText("1.75");
+            ((TextField) view.scene().lookup("#arrange-count")).setText("99"); // too many
+        });
+        save(new File(directory, "arrange-sixty-four.png"), model -> new NewtonModel(model).addRandomRoots(61, new Random(1)),
+                (model, view) -> arrange(view, RootPattern.Kind.SPIRAL));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void arrange(ExplorerView view, RootPattern.Kind kind) {
+        ((Button) view.scene().lookup("#arrange-roots")).fire();
+        ((ComboBox<RootPattern.Kind>) view.scene().lookup("#arrange-pattern")).setValue(kind);
+        view.scene().getRoot().applyCss();
+        view.scene().getRoot().layout();
     }
 
     private static void saveMandelbrot(File directory) throws Exception {
