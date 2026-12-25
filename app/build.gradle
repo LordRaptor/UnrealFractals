@@ -59,7 +59,7 @@ def registerWindowTool = { String name, String tool, String about, List<String> 
     }
 }
 // With -Ponly=nova or -Ponly=newton-map, both only look at that. The pictures also know -Ponly=status, arranging,
-// polar and dragging.
+// polar, dragging and unsaved.
 def only = providers.gradleProperty('only').map { [it] }.getOrElse([])
 registerWindowTool('windowPictures', 'WindowPicture', 'Saves pictures of the window in build/window-pictures.',
         [layout.buildDirectory.dir('window-pictures').get().asFile.path] + only)
