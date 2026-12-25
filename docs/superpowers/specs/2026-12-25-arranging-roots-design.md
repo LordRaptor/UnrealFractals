@@ -104,6 +104,10 @@ Decided while building it, all **(call)**:
   between two rays that are 15° apart. Then there is no crossing, and Shift does nothing.
 - Shift has an effect at once when it is pressed or released, without moving the mouse. Letting go of Shift before the mouse button puts the
   root back at the pointer.
+- If the view changes while Shift holds the root on a crossing, for example with the mouse wheel, the root moves to the nearest crossing of the
+  new grid.
+- When the window loses the focus, the drag goes on, because the button can still be down. But then neither Shift nor a change of the view
+  moves the root until the mouse moves, which also shows whether the button was released meanwhile.
 - In polar notation, a crossing with the same numbers as another root is exactly the position of that root, as when typing. The same is
   true for the place where the drag began.
 - The label has as many digits as make a difference at this zoom. On a crossing it has all, which are few.

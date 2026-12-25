@@ -63,10 +63,10 @@ A, epsilon, the view and the coloring. A scene is a JSON file with everything ne
 
 Above the list of roots, choose how their positions are shown and typed: as real and imaginary part, or as the distance from 0 and the angle in degrees,
 counterclockwise from the right. For example, `1 ∠ 90°` is i. Changing this never moves a root, and the app remembers it. You can type any angle; it is shown between −180 and 180.
+Rest the pointer on a field to see the whole position in both ways.
 
 While you drag a root in the large picture, a faint grid appears, and the position is shown beside the root. The grid has squares, or circles and rays every
 15° with **distance ∠ angle°**. Hold **Shift** to put the root exactly on the nearest crossing in sight. The grid is never part of an exported image.
-Rest the pointer on a field to see the whole position in both ways.
 
 **Arrange roots** puts roots in a circle, in rings, on a line, in a grid or along a spiral. Choose whether all existing roots move there, in the order of the
 list, or new ones are added, so that patterns can be combined. The picture shows the result at once, but it is only a trial: **Apply** keeps it as one step
