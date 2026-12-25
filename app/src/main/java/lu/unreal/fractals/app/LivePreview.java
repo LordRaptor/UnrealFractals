@@ -7,7 +7,10 @@ import lu.unreal.fractals.engine.PreviewListener;
 import lu.unreal.fractals.engine.PreviewRenderer;
 import lu.unreal.fractals.engine.PreviewRequest;
 import lu.unreal.fractals.engine.RenderEngine;
+import lu.unreal.fractals.engine.SampleGrid;
+import lu.unreal.fractals.engine.Tile;
 import lu.unreal.fractals.engine.TileKernel;
+import lu.unreal.fractals.engine.TileRegion;
 
 import java.util.Collections;
 import java.util.Map;
@@ -54,8 +57,15 @@ final class LivePreview implements AutoCloseable {
     // What the next delivery will bring.
     private boolean deliveryPending;
     private PaintedFrame newFrame;
+    private PreviewFrame newValues;
     private Throwable calculationFailure;
     private Throwable paintingFailure;
+
+    /**
+     * The values of the picture in {@link #frame}, only used on the JavaFX thread. Before values with supersampling are calculated,
+     * a smaller picture replaces the older ones here, too.
+     */
+    private PreviewFrame shownValues;
 
     private volatile boolean closed;
 
@@ -74,6 +84,28 @@ final class LivePreview implements AutoCloseable {
     /** The newest picture; null until there is one. */
     ReadOnlyObjectProperty<PaintedFrame> frameProperty() {
         return frame.getReadOnlyProperty();
+    }
+
+    /**
+     * What was calculated for this place in the picture being shown, or null if it is not in there.
+     *
+     * @param re in the complex plane, because the picture may be older than the view
+     */
+    CalculatedSample sampleAt(double re, double im) {
+        if (shownValues == null) {
+            return null;
+        }
+        SampleGrid grid = shownValues.grid();
+        double x = Math.floor((re - grid.centerRe()) / grid.unitsPerSample() + grid.width() / 2.0);
+        double y = Math.floor((grid.centerIm() - im) / grid.unitsPerSample() + grid.height() / 2.0);
+        for (Tile tile : shownValues.tiles()) {
+            TileRegion region = tile.region();
+            if (x >= region.x() && x < region.x() + region.width() && y >= region.y() && y < region.y() + region.height()) {
+                return new CalculatedSample(frame.get().source(), tile.data(),
+                        ((int) y - region.y()) * region.width() + (int) x - region.x());
+            }
+        }
+        return null;
     }
 
     /** Why the latest calculation or coloring failed; null if it did not. */
@@ -144,7 +176,7 @@ final class LivePreview implements AutoCloseable {
                     paintedColoring = colors;
                 }
                 paintingFailure = problem;
-                deliverLater(painted);
+                deliverLater(painted, values);
             }
         }
     }
@@ -162,9 +194,11 @@ final class LivePreview implements AutoCloseable {
         recolorer.close();
     }
 
-    private synchronized void deliverLater(PaintedFrame finished) {
+    /** @param values those of the picture, if there is one */
+    private synchronized void deliverLater(PaintedFrame finished, PreviewFrame values) {
         if (finished != null) {
             newFrame = finished;
+            newValues = values;
         }
         if (!deliveryPending) {
             deliveryPending = true;
@@ -184,17 +218,21 @@ final class LivePreview implements AutoCloseable {
 
     private void deliver() {
         PaintedFrame finished;
+        PreviewFrame values;
         Throwable cause;
         synchronized (this) {
             deliveryPending = false;
             finished = newFrame;
+            values = newValues;
             cause = calculationFailure != null ? calculationFailure : paintingFailure;
             newFrame = null;
+            newValues = null;
         }
         if (closed) {
             return;
         }
         if (finished != null) {
+            shownValues = values;
             frame.set(finished);
         }
         failure.set(cause);
@@ -221,7 +259,7 @@ final class LivePreview implements AutoCloseable {
         public void failed(PreviewRequest request, Throwable cause) {
             synchronized (LivePreview.this) {
                 calculationFailure = cause;
-                deliverLater(null);
+                deliverLater(null, null);
             }
         }
     }

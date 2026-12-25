@@ -1,5 +1,6 @@
 package lu.unreal.fractals.app;
 
+import lu.unreal.fractals.fractal.newton.NewtonKernel;
 
 import java.util.List;
 
@@ -48,6 +49,22 @@ interface RootsContent extends FractalContent {
     /** The place of a root in the list, beginning with 1; 0 if there is no such root. */
     default int number(int id) {
         return roots().entries().stream().map(RootEntry::id).toList().indexOf(id) + 1;
+    }
+
+    /** The colors of the picture stand for the same, but not everybody can tell them apart. */
+    @Override
+    default String describe(CalculatedSample sample) {
+        byte root = sample.values().bytes(NewtonKernel.ROOT)[sample.index()];
+        if (root < 0) {
+            return root == NewtonKernel.NOT_CONVERGED ? "never settles" : "not defined";
+        }
+        return roots().find(sample.source().parts().get(root).id())
+                .map(entry -> "ends " + whereItEnds() + " root " + number(entry.id()) + "  " + ColorCodes.hex(entry.rgb())).orElse("");
+    }
+
+    /** Before the name of a root. */
+    default String whereItEnds() {
+        return "at";
     }
 
     @Override

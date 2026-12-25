@@ -183,11 +183,17 @@ record NovaContent(boolean isMap, RootList roots, Factor factor, double epsilon,
 
     @Override
     public String summary() {
-        return isMap ? "Map of c, " + describeRoots() : describeRoots() + ", " + status();
+        return isMap ? "Map of c, " + describeRoots() : describeRoots() + ", c = " + Numbers.exact(c.re(), c.im());
+    }
+
+    /** Because of c, it is not the root itself. */
+    @Override
+    public String whereItEnds() {
+        return "near";
     }
 
     @Override
     public String status() {
-        return "c = " + Numbers.exact(c.re(), c.im());
+        return "c = " + Numbers.brief(c.re(), c.im());
     }
 }

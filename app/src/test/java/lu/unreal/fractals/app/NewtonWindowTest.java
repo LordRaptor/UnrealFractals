@@ -6,6 +6,7 @@ import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TitledPane;
 import javafx.scene.control.ToggleButton;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.OptionalInt;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -442,6 +444,96 @@ class NewtonWindowTest extends WindowTest {
             assertNull(mapOf().getValue());
         });
         waitForFinalPicture();
+    }
+
+    // The status bar
+
+    private String resultAt(double re, double im) {
+        mouse(pane, MouseEvent.MOUSE_MOVED, model.geometry().x(re), model.geometry().y(im), 0, false, true);
+        return text("#pointer-result");
+    }
+
+    private String nameOf(int id) {
+        return "root " + newton.content().number(id) + "  " + ColorCodes.hex(newton.roots().find(id).orElseThrow().rgb());
+    }
+
+    @Test
+    void theStatusBarSaysWhereThePointUnderThePointerEnds() throws Exception {
+        Fx.run(() -> {
+            assertEquals("", text("#pointer-result"));
+            assertEquals("ends at " + nameOf(1), resultAt(1.2, 0.1));
+            assertEquals("ends at " + nameOf(2), resultAt(-0.6, 0.9));
+            newton.setRootColor(2, 0x123456);
+            assertEquals("ends at root 2  #123456", text("#pointer-result"));
+            newton.removeRoot(1);
+            assertEquals("ends at root 1  #123456", text("#pointer-result"), "the picture still has the old numbers");
+            assertEquals("", resultAt(1.2, 0.1), "that root is gone");
+            model.undo();
+            mouse(pane, MouseEvent.MOUSE_EXITED, 5, 5, 0, false, true);
+            assertEquals("", text("#pointer-result"));
+            newton.moveRoot(1, -1, 0);
+            newton.moveRoot(2, 1, 0);
+            newton.moveRoot(3, 0, 2.95);
+            newton.selectRoot(3);
+            showMap();
+            assertEquals("", resultAt(0, 0), "there is only the picture of the other side");
+            model.setPreviewQuality(new Quality(300, 2));
+        });
+        waitForFinalPicture();
+        Fx.run(() -> {
+            assertEquals("never settles", resultAt(0, 2.95));
+            assertEquals("ends at " + nameOf(3), resultAt(0, 0.1));
+            assertEquals("ends at " + nameOf(1), resultAt(-1.5, 0.1));
+            newton.removeRoot(1);
+        });
+        waitForFinalPicture();
+        Fx.run(() -> assertEquals("not defined", resultAt(0, 0.1)));
+    }
+
+    /** Beside each other, everything has its place, whatever is under the pointer. */
+    @Test
+    void nothingInTheStatusBarJumpsOrIsCutOff() throws Exception {
+        for (FractalModule module : FractalModules.OF_THE_APP.all()) {
+            for (int side = 0; side < 2; side++) {
+                boolean turn = side == 1;
+                Fx.run(() -> {
+                    chooseFractal(module);
+                    if (turn) {
+                        model.showOtherSide(model.content());
+                    }
+                    if (model.content() instanceof RootsContent) {
+                        for (int i = 0; i < 9; i++) {
+                            menuItem("Edit", "Add root").fire();
+                        }
+                    }
+                });
+                waitForFinalPicture();
+                Fx.run(() -> {
+                    mouse(pane, MouseEvent.MOUSE_EXITED, 5, 5, 0, false, true);
+                    layout();
+                    List<Double> places = places();
+                    for (int i = 0; i < 40; i++) {
+                        mouse(pane, MouseEvent.MOUSE_MOVED, 20 + i * 23, 10 + i * 19, 0, false, true);
+                        layout();
+                        assertEquals(places, places(), module.displayName() + ": " + text("#pointer-result"));
+                    }
+                    model.refuse(ExplorerModel.Limit.PRECISION);
+                    layout();
+                    assertEquals(places.subList(0, 4), places().subList(0, 4));
+                    for (Node label : find(".status-bar", Node.class).lookupAll(".label")) {
+                        if (label.isVisible()) {
+                            assertTrue(((Label) label).getWidth() >= label.prefWidth(-1) - 0.5, label.getId());
+                            assertTrue(label.getBoundsInParent().getMaxX() <= view.scene().getWidth(), label.getId());
+                        }
+                    }
+                });
+            }
+        }
+    }
+
+    private List<Double> places() {
+        return Stream.of("cursor-position", "pointer-result", "fractal-state", "zoom-factor", "render-state")
+                .map(id -> find("#" + id, Node.class).getLayoutX()).toList();
     }
 
     /** Otherwise the map would change at once, although only a color or another root was meant. */

@@ -2,6 +2,7 @@ package lu.unreal.fractals.app;
 
 import lu.unreal.fractals.engine.Viewport;
 import lu.unreal.fractals.fractal.FractalDefinition;
+import lu.unreal.fractals.fractal.escape.EscapeTime;
 import lu.unreal.fractals.fractal.mandelbrot.JuliaFractal;
 import lu.unreal.fractals.fractal.mandelbrot.JuliaFractal.Parameter;
 import lu.unreal.fractals.fractal.mandelbrot.MandelbrotFractal;
@@ -64,11 +65,17 @@ record MandelbrotContent(boolean isMap, Parameter c, Viewport otherViewport) imp
 
     @Override
     public String summary() {
-        return isMap ? "Mandelbrot set" : "Julia set of " + status();
+        return isMap ? "Mandelbrot set" : "Julia set of c = " + Numbers.exact(c.re(), c.im());
     }
 
     @Override
     public String status() {
-        return "c = " + Numbers.exact(c.re(), c.im());
+        return "c = " + Numbers.brief(c.re(), c.im());
+    }
+
+    @Override
+    public String describe(CalculatedSample sample) {
+        int iterations = Short.toUnsignedInt(sample.values().shorts(EscapeTime.ITERATIONS)[sample.index()]);
+        return iterations == EscapeTime.NEVER ? "inside" : iterations == 1 ? "1 iteration" : iterations + " iterations";
     }
 }

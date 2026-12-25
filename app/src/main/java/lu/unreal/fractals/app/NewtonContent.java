@@ -209,6 +209,6 @@ record NewtonContent(boolean isMap, RootList roots, Factor factor, double epsilo
             return "";
         }
         Root position = roots.find(varied).orElseThrow().position();
-        return "Root " + number(varied) + " = " + Numbers.exact(position.re(), position.im());
+        return "Root " + number(varied) + " = " + Numbers.brief(position.re(), position.im());
     }
 }

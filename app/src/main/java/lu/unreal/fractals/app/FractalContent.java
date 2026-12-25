@@ -67,6 +67,11 @@ interface FractalContent {
         throw new UnsupportedOperationException("There is only one side");
     }
 
+    /** What became of a point of the picture, for the status bar. Empty if that says nothing about this content any more. */
+    default String describe(CalculatedSample sample) {
+        return "";
+    }
+
     /**
      * This content, if the selected part decides what the other side is about. Called before that side is shown or changed.
      *

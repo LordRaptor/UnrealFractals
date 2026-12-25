@@ -57,7 +57,7 @@ final class ExplorerModel {
 
         static final Limit NONE = new Limit("");
         static final Limit PRECISION =
-                new Limit("Zoom limit reached: neighbouring pixels are too close for the precision of the numbers");
+                new Limit("Zoom limit reached: the numbers are not precise enough");
         static final Limit RANGE = new Limit("That is outside the range that can be used");
     }
 

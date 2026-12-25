@@ -593,6 +593,22 @@ class NewtonSidesTest {
         assertEquals(formula, model.state().definition().parameters());
     }
 
+    /** The status bar has less space than the fields, which have all digits. */
+    @Test
+    void theStatusHasFewerDigits() {
+        newton.selectRoot(3);
+        showMap();
+        assertEquals("Root 3 = -0.5 - 0.866025i", model.content().status());
+        newton.moveTo(1.23456789e-7, -123456789);
+        assertEquals("Root 3 = 1.23457e-7 - 1.23457e8i", model.content().status());
+        choose(NovaModule.INSTANCE);
+        nova.moveTo(-0.123456789, 1.0 / 3);
+        assertEquals("c = -0.123457 + 0.333333i", model.content().status());
+        assertTrue(model.content().summary().startsWith("Map of c"));
+        nova.showOtherSide();
+        assertTrue(model.content().summary().endsWith("c = -0.123456789 + 0.3333333333333333i"), model.content().summary());
+    }
+
     @Test
     void mapsWithFewRootsCanBeSaved() {
         showMap();

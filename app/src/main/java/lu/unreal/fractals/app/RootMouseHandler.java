@@ -146,7 +146,7 @@ final class RootMouseHandler implements EventHandler<MouseEvent> {
 
     private void showHovered(int root) {
         hovered = root;
-        handles.setHovered(root);
+        handles.setHovered(root, dragged == RootList.NONE);
         pane.updateCursor();
     }
 

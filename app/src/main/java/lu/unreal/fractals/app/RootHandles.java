@@ -2,6 +2,7 @@ package lu.unreal.fractals.app;
 
 import javafx.css.PseudoClass;
 import javafx.scene.Group;
+import javafx.scene.control.Label;
 import javafx.scene.layout.Pane;
 import javafx.scene.shape.Circle;
 
@@ -20,6 +21,9 @@ final class RootHandles extends Pane {
     /** By the id of the root. */
     private final Map<Integer, Handle> handles = new HashMap<>();
     private int hovered = RootList.NONE;
+    private boolean isNamed;
+    /** Of the canvas. This pane itself has no size. */
+    private double width;
 
     RootHandles() {
         setMouseTransparent(true);
@@ -27,12 +31,19 @@ final class RootHandles extends Pane {
 
     /** @param id the root under the pointer, or {@link RootList#NONE} */
     void setHovered(int id) {
+        setHovered(id, true);
+    }
+
+    /** @param named whether its number is shown, too, which would be in the way while it is dragged */
+    void setHovered(int id, boolean named) {
         hovered = id;
-        handles.forEach((root, handle) -> handle.setHovered(root == id));
+        isNamed = named;
+        handles.forEach((root, handle) -> handle.setHovered(root == id, named, width));
     }
 
     /** Puts all handles where their roots are now. */
     void update(RootList roots, int selected, CanvasGeometry geometry) {
+        width = geometry.width();
         List<RootEntry> entries = roots.entries();
         entries.forEach(entry -> handles.computeIfAbsent(entry.id(), id -> new Handle()));
         handles.keySet().removeIf(id -> roots.find(id).isEmpty());
@@ -43,9 +54,11 @@ final class RootHandles extends Pane {
         for (RootEntry entry : entries) {
             Handle handle = handles.get(entry.id());
             handle.show(entry, geometry);
-            handle.setHovered(entry.id() == hovered);
+            handle.setName("Root " + (entries.indexOf(entry) + 1) + "  " + ColorCodes.hex(entry.rgb()));
+            handle.setHovered(entry.id() == hovered, isNamed, width);
             handle.setSelected(entry.id() == selected);
-            handle.setViewOrder(entry.id() == selected ? -1 : 0); // the lowest is drawn on top
+            // The lowest is drawn on top. The one under the pointer is that which would be grabbed.
+            handle.setViewOrder(entry.id() == hovered ? -2 : entry.id() == selected ? -1 : 0);
         }
     }
 
@@ -54,6 +67,8 @@ final class RootHandles extends Pane {
 
         private static final double RADIUS = 5.5;
         private static final double HOVERED_RADIUS = 7;
+        /** From the middle to the text. */
+        private static final double NAME_DISTANCE = 18;
 
         /** The rings of a selected handle, from below to the top. */
         private final Circle haloEdge = circle("halo-edge");
@@ -61,11 +76,20 @@ final class RootHandles extends Pane {
         private final Circle edge = circle("edge");
         private final Circle ring = circle("ring");
         private final Circle disc = circle("disc");
+        /** Says which root it is, because the color is not enough for everybody. */
+        private final Label name = new Label();
 
         Handle() {
             getStyleClass().add("root-handle");
             setManaged(false);
-            getChildren().addAll(haloEdge, halo, edge, ring, disc);
+            name.getStyleClass().add("root-hint");
+            name.setManaged(false);
+            name.setVisible(false);
+            getChildren().addAll(haloEdge, halo, edge, ring, disc, name);
+        }
+
+        void setName(String text) {
+            name.setText(text);
         }
 
         void setSelected(boolean selected) {
@@ -74,7 +98,15 @@ final class RootHandles extends Pane {
             halo.setVisible(selected);
         }
 
-        void setHovered(boolean hovered) {
+        /** @param width that of the canvas, so that the name finds a place inside of it */
+        void setHovered(boolean hovered, boolean named, double width) {
+            name.setVisible(hovered && named);
+            if (name.isVisible()) {
+                name.applyCss();
+                name.autosize();
+                boolean fits = getLayoutX() + NAME_DISTANCE + name.getWidth() <= width;
+                name.relocate(fits ? NAME_DISTANCE : -NAME_DISTANCE - name.getWidth(), -name.getHeight() / 2);
+            }
             double radius = hovered ? HOVERED_RADIUS : RADIUS;
             disc.setRadius(radius);
             ring.setRadius(radius + 2);

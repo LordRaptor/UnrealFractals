@@ -131,6 +131,18 @@ class JuliaWindowTest extends WindowTest {
     }
 
     @Test
+    void theStatusBarSaysWhatIsUnderThePointer() throws Exception {
+        waitForFinalPicture();
+        Fx.run(() -> {
+            CanvasGeometry geometry = model.geometry();
+            mouse(pane, MouseEvent.MOUSE_MOVED, geometry.x(0), geometry.y(0), 0, false, true);
+            assertEquals("inside", text("#pointer-result"));
+            mouse(pane, MouseEvent.MOUSE_MOVED, geometry.x(0.5), geometry.y(1), 0, false, true);
+            assertTrue(text("#pointer-result").matches("[1-9]\\d* iterations"), text("#pointer-result"));
+        });
+    }
+
+    @Test
     void aDoubleClickOpensTheJuliaSetOfThatPlace() throws Exception {
         Fx.run(() -> {
             double x = model.geometry().x(-1);
