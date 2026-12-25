@@ -38,6 +38,7 @@ signed, so Windows or an antivirus program may warn about it or block it; `./gra
 | Add several roots at random places | **Add random roots** in the sidebar |
 | Type positions of roots as distance and angle | **distance ∠ angle°** above the list of roots |
 | Arrange roots in a circle or another pattern | **Arrange roots** in the sidebar; Escape cancels |
+| Copy roots between Newton and Nova | **Copy roots and A from ...** in the sidebar |
 | Move a root | Drag its handle |
 | Snap a root to the grid | Hold Shift while dragging it |
 | Select a root | Click its handle or its row in the sidebar |
@@ -97,13 +98,16 @@ turns black, A is so close to 0 or to the edge of the disc that the roots are no
 **Fractal** at the top of the sidebar changes between **Newton**, **Nova** and **Mandelbrot / Julia**. While the app is open, each keeps its view, colors, quality and
 file as you left them, and undo also brings back the other fractal.
 
-Only the roots with their colors and A go along when you change between Newton and Nova, in both directions, and undo takes them back. They never replace work of
-the other fractal: they go along if it has no file and no unsaved changes that the app would ask about, or if its roots, colors and A are still those that last went
-along between the two.
-Otherwise both stay as you left them. After **New scene**, or after opening a file or a render, nothing counts as having gone along yet.
+Newton and Nova each have their own roots. To continue with those of the other one, click **Copy roots and A from Newton** (or **from Nova**)
+in the section **Roots**. That replaces the roots with their colors and A by what the other fractal has now, saved or not. Everything
+else stays, also the other fractal, and undo brings the old roots back. The button is disabled if both have the same already.
 
-A scene file contains only the fractal that is shown, and each needs a file of its own. When you close the app,
-it asks about unsaved changes of all of them. If you only looked around in a new scene, it does not ask, unless you moved c, or zoomed
+A scene file contains only the fractal that is shown, and each needs a file of its own. The open list shows the name of each file, with
+a star for unsaved changes, or **not saved yet** if there are changes without a file. The line **Also unsaved** below it names the other
+fractals with unsaved changes; click a name to show that fractal.
+
+When you close the app, it asks once about all unsaved changes: tick what you want to save. The changes of the others are lost, but only
+if the app really closes. If you only looked around in a new scene, it does not ask, unless you moved c, or zoomed
 into a map or its picture at least 10 times or changed the iteration limit there. A Newton fractal itself does not count, only its map.
 The same goes for **New scene**, for opening a file and for opening a render. **New scene** and opening a file cannot be undone, but they only replace one fractal.
 

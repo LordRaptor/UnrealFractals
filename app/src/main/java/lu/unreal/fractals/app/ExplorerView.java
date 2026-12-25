@@ -8,12 +8,14 @@ import javafx.geometry.Dimension2D;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.control.Label;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
 import javafx.stage.PopupWindow;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
@@ -25,6 +27,7 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 /** Puts the parts of the window together. Close it to stop calculating. */
 final class ExplorerView implements AutoCloseable {
@@ -48,6 +51,8 @@ final class ExplorerView implements AutoCloseable {
     private final PreviewPane previewPane;
     private final MainMenu menu;
     private final Sidebar sidebar;
+    private final StatusBar statusBar;
+    private final BorderPane root;
     private final Scene scene;
     /** Whether the Delete key is still down. It repeats then, but should only delete one thing. */
     private boolean deleteHeld;
@@ -76,15 +81,16 @@ final class ExplorerView implements AutoCloseable {
         previewPane = new PreviewPane(model, preview, controls);
         NavigationHandler.install(previewPane, model);
 
-        BorderPane root = new BorderPane(previewPane);
+        root = new BorderPane(previewPane);
         menu = new MainMenu(model, document, new MainMenu.Actions(this::undo, this::redo, this::exportImage, this::openRender,
                 () -> this.dialogs.showControls(controls.help()), this::exit));
         menu.show(controls);
         root.setTop(menu);
-        sidebar = new Sidebar(model, settings, this::window, this::exportImage, new JobPanel(exports, files));
+        sidebar = new Sidebar(model, document, settings, this::window, this::exportImage, new JobPanel(exports, files));
         sidebar.show(controls);
         root.setRight(sidebar);
-        root.setBottom(new StatusBar(model, preview, previewPane));
+        statusBar = new StatusBar(model, preview, previewPane);
+        root.setBottom(statusBar);
 
         scene = new Scene(root, 1280, 860);
         scene.getStylesheets().add(ExplorerView.class.getResource("explorer.css").toExternalForm());
@@ -211,9 +217,42 @@ final class ExplorerView implements AutoCloseable {
         if (!dialogs.askToStopRender()) {
             return false;
         }
-        closing = true;
-        exports.shutDown().thenRun(() -> Platform.runLater(stage::close));
+        closeAfter(exports.shutDown(), stage);
         return false;
+    }
+
+    /**
+     * Until then nothing can be changed any more, because the question about unsaved changes was already answered. Should stopping
+     * fail, everything can be used again.
+     */
+    void closeAfter(CompletableFuture<Void> stopped, Stage stage) {
+        setClosing(true);
+        stopped.whenComplete((nothing, problem) -> Platform.runLater(() -> {
+            if (problem == null) {
+                stage.close();
+            } else {
+                setClosing(false);
+            }
+        }));
+    }
+
+    private void setClosing(boolean now) {
+        closing = now;
+        model.endGesture();
+        exportDialog.close();
+        openRenderDialog.close();
+        for (Node part : List.of(previewPane, menu, sidebar)) {
+            part.setDisable(now);
+        }
+        root.setBottom(now ? closingNote() : statusBar);
+    }
+
+    private static Node closingNote() {
+        Label text = new Label("Closing as soon as the render has stopped. Finished tiles are kept...");
+        text.setId("closing-note");
+        HBox note = new HBox(text);
+        note.getStyleClass().add("status-bar");
+        return note;
     }
 
     Scene scene() {
@@ -274,6 +313,10 @@ final class ExplorerView implements AutoCloseable {
     }
 
     private void keyPressed(KeyEvent event) {
+        if (closing) {
+            event.consume(); // a disabled menu would still react to its keys
+            return;
+        }
         boolean typing = event.getTarget() instanceof TextInputControl;
         if (UndoKeys.handle(event, scene, model)) {
             event.consume();

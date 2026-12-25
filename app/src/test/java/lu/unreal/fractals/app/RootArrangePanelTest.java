@@ -382,7 +382,7 @@ class RootArrangePanelTest extends WindowTest {
             openPanel();
             stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST));
             assertOpen(false);
-            assertEquals(List.of("unsaved Untitled"), dialogs.calls);
+            assertEquals(List.of("unsaved your Newton scene"), dialogs.calls);
             assertEquals(new Root(1.5, 0), newton.roots().positions().getFirst());
         });
     }
@@ -448,7 +448,7 @@ class RootArrangePanelTest extends WindowTest {
             set("arrange-radius", "1.5");
             choose(NovaModule.INSTANCE);
             assertOpen(false);
-            assertEquals(new Root(1.5, 0), nova.roots().positions().getFirst());
+            assertEquals(NovaContent.START.roots(), nova.roots());
             assertTrue(nova.isMapShown());
             openPanel();
             set("arrange-radius", "2");

@@ -14,6 +14,7 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.stage.Screen;
+import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
 import lu.unreal.fractals.app.JobStatus.Phase;
@@ -35,6 +36,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -488,7 +490,7 @@ class ExportWindowTest extends WindowTest {
 
         openRenders(1);
         Fx.run(() -> button(OPEN_RENDER, "render-load-scene").fire());
-        assertEquals(List.of("unsaved Untitled"), dialogs.calls);
+        assertEquals(List.of("unsaved your Newton scene"), dialogs.calls);
         assertEquals(3, newton.roots().positions().get(1).re(), "the answer was to stay");
         dialogs.answer = Dialogs.UnsavedChanges.DISCARD;
         openRenders(1);
@@ -523,6 +525,42 @@ class ExportWindowTest extends WindowTest {
         Fx.waitFor("the window has closed", () -> !stage.isShowing());
         assertEquals(Phase.CANCELLED, Fx.call(this::phase));
         assertEquals(1, StoredRender.open(renderFolder.resolve("gated"), List.of(gated)).tilesDone());
+    }
+
+    /** The question about unsaved changes was already answered, so there must be no new ones. */
+    @Test
+    void nothingCanBeChangedWhileTheWindowWaitsForTheRender() throws Exception {
+        startGated();
+        gated.permits.release(1);
+        Fx.waitFor("a tile is finished", () -> phase() == Phase.CALCULATING && view.exports().status().done() == 1);
+        Fx.run(() -> {
+            menuItem("File", "Export image...").fire();
+            model.zoomAt(10, 10, 1.5);
+            SceneState before = model.state();
+            CompletableFuture<Void> stopped = new CompletableFuture<>();
+            view.closeAfter(stopped, stage);
+            assertTrue(pane.isDisabled() && find("#fractal", Node.class).isDisabled() && find(".menu-bar", Node.class).isDisabled());
+            assertTrue(text("#closing-note").startsWith("Closing as soon as"));
+            assertFalse(find("#closing-note", Node.class).isDisabled());
+            assertEquals(1, Window.getWindows().stream().filter(Stage.class::isInstance).count(), "the dialog is closed, too");
+            press(view.scene().getRoot(), KeyCode.Z, true, false);
+            press(view.scene().getRoot(), KeyCode.HOME, false, false);
+            press(view.scene().getRoot(), KeyCode.N, true, false);
+            assertEquals(before, model.state());
+            stopped.completeExceptionally(new IllegalStateException("for this test"));
+        });
+        Fx.waitFor("it can be used again", () -> !pane.isDisabled());
+        Fx.run(() -> {
+            assertTrue(stage.isShowing());
+            assertFalse(find("#fractal", Node.class).isDisabled());
+            assertFalse(text("#zoom-factor").isEmpty());
+            press(view.scene().getRoot(), KeyCode.Z, true, false);
+            assertFalse(model.canUndoProperty().get());
+            dialogs.stopRender = true;
+            requestClose();
+            assertTrue(pane.isDisabled());
+        });
+        Fx.waitFor("the window has closed", () -> !stage.isShowing());
     }
 
     private void requestClose() {

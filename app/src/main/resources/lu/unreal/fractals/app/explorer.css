@@ -177,6 +177,28 @@
     -fx-pref-width: 400;
 }
 
+.save-chooser {
+    -fx-spacing: 14;
+}
+
+/* A fractal in the list for choosing one, with the name of its file. */
+.fractal-cell .content {
+    -fx-spacing: 12;
+    -fx-alignment: center-left;
+}
+
+.also-unsaved {
+    -fx-hgap: 6;
+    -fx-alignment: center-left;
+}
+
+.also-unsaved .hyperlink {
+    -fx-text-fill: #9ecbf5;
+    -fx-underline: true;
+    -fx-padding: 1 2 1 2;
+    -fx-font-size: 12px;
+}
+
 .controls-table {
     -fx-hgap: 28;
     -fx-vgap: 7;

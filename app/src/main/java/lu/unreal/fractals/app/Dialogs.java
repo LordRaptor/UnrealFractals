@@ -16,12 +16,21 @@ interface Dialogs {
     /** @param folder where to start, or null for the default */
     Optional<Path> chooseFileToOpen(Path folder);
 
-    Optional<Path> chooseFileToSave(Path folder, String name);
+    /** @param fractal the name of the one whose scene is saved */
+    Optional<Path> chooseFileToSave(String fractal, Path folder, String name);
 
     /** @param folder where to start; the nearest one that exists is used */
     Optional<Path> chooseFolder(String title, Path folder);
 
-    UnsavedChanges askAboutUnsavedChanges(String sceneName);
+    /** @param scene what may be saved, see {@link SceneFile#description} */
+    UnsavedChanges askAboutUnsavedChanges(String scene);
+
+    /**
+     * One question about all unsaved scenes before the app closes.
+     *
+     * @return those to save, while the changes of the others are lost, or nothing if the app has to stay open
+     */
+    Optional<List<SceneFile>> askWhatToSave(List<SceneFile> unsaved);
 
     /** @return true to stop the final render and to close the app */
     boolean askToStopRender();

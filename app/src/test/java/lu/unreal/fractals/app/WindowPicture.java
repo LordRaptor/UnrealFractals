@@ -1,5 +1,6 @@
 package lu.unreal.fractals.app;
 
+import javafx.application.Platform;
 import javafx.event.Event;
 import javafx.event.EventType;
 import javafx.geometry.Point2D;
@@ -17,6 +18,7 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TitledPane;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.control.skin.ComboBoxListViewSkin;
 import javafx.scene.image.WritableImage;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -74,6 +76,14 @@ final class WindowPicture {
             saveDragging(directory);
             System.exit(0);
         }
+        if (args.length > 1 && args[1].equals("unsaved")) {
+            saveUnsaved(directory);
+            System.exit(0);
+        }
+        if (args.length > 1 && args[1].equals("copying")) {
+            saveCopying(directory);
+            System.exit(0);
+        }
         if (args.length > 1 && args[1].equals("arranging")) {
             saveArranging(directory);
             System.exit(0);
@@ -123,6 +133,8 @@ final class WindowPicture {
         saveArranging(directory);
         savePolar(directory);
         saveDragging(directory);
+        saveUnsaved(directory);
+        saveCopying(directory);
         saveNewtonMap(directory);
         saveMandelbrot(directory);
         saveJulia(directory);
@@ -232,6 +244,70 @@ final class WindowPicture {
         Event.fireEvent(pane, new MouseEvent(type, place.getX(), place.getY(), 0, 0, MouseButton.PRIMARY, 1, shift, false, false,
                 false, true, false, false, false, false, type == MouseEvent.MOUSE_PRESSED,
                 new PickResult(view.scene().getRoot(), place.getX(), place.getY())));
+    }
+
+    /** The button for copying the roots of the other fractal, before and after. */
+    private static void saveCopying(File directory) throws Exception {
+        for (boolean isCopied : new boolean[]{false, true}) {
+            save(new File(directory, "copy-roots-" + (isCopied ? "after" : "before") + ".png"), model -> {
+                new NewtonModel(model).moveRoot(1, 1.5, 0.5);
+                showNova(model).showOtherSide();
+            }, (model, view) -> {
+                if (isCopied) {
+                    ((Button) view.scene().lookup("#copy-roots")).fire();
+                }
+                ((ScrollPane) view.scene().lookup("#sections")).setVvalue(0.45);
+            });
+        }
+    }
+
+    /** The marks of unsaved scenes, and the question before the app closes. */
+    private static void saveUnsaved(File directory) throws Exception {
+        Path files = Files.createTempDirectory(directory.toPath(), "scenes-");
+        ExplorerModel model = new ExplorerModel();
+        FakeDialogs answers = new FakeDialogs();
+        ExplorerView view = Fx.call(() -> new ExplorerView(model, UserSettings.temporary(files), answers, new FakeFileViewer()));
+        Stage stage = Fx.call(() -> {
+            Stage created = new Stage();
+            view.attachTo(created);
+            created.show();
+            new NewtonModel(model).moveRoot(1, 1.5, 0.5);
+            answers.file = files.resolve("a-spiral-with-eight-roots-and-a-very-long-name-for-a-file.json");
+            view.document().saveAs();
+            new NewtonModel(model).moveRoot(1, 1.5, 0.6);
+            showMandelbrot(model);
+            new MandelbrotModel(model).moveTo(-0.1, 0.7);
+            showNova(model).moveRoot(1, 1.5, 0.7);
+            answers.file = files.resolve("flower.json");
+            view.document().saveAs();
+            return created;
+        });
+        waitForPicture(model, view);
+        write(new File(directory, "unsaved-line.png"), stage.getScene());
+        write(new File(directory, "unsaved-list.png"), Fx.call(() -> {
+            ComboBox<?> chooser = (ComboBox<?>) view.scene().lookup("#fractal");
+            chooser.show();
+            return ((ComboBoxListViewSkin<?>) chooser.getSkin()).getPopupContent().getScene();
+        }));
+        Fx.run(() -> {
+            ((ComboBox<?>) view.scene().lookup("#fractal")).hide();
+            new NovaModel(model).moveRoot(1, 1.5, 0.8);
+        });
+        Platform.runLater(() -> new WindowDialogs(() -> stage).askWhatToSave(
+                view.document().filesProperty().get().stream().filter(SceneFile::isUnsaved).toList()));
+        Fx.waitFor("the question is shown", () -> question() != null);
+        write(new File(directory, "unsaved-question.png"), Fx.call(() -> question().getScene()));
+        Fx.run(() -> {
+            question().getScene().getWindow().hide();
+            stage.close();
+            view.close();
+        });
+    }
+
+    /** Null if there is none. */
+    private static DialogPane question() {
+        return Window.getWindows().stream().map(window -> window.getScene().getRoot()).filter(DialogPane.class::isInstance)
+                .map(DialogPane.class::cast).findFirst().orElse(null);
     }
 
     private static void showPolar(ExplorerView view) {

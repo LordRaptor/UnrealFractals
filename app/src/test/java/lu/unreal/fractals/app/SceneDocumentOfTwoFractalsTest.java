@@ -66,7 +66,7 @@ class SceneDocumentOfTwoFractalsTest {
         model.setViewport(DEEP);
         assertFalse(document.mayLeave());
         document.newScene();
-        assertEquals(List.of("unsaved Untitled", "unsaved Untitled"), dialogs.calls);
+        assertEquals(List.of("unsaved your Mandelbrot / Julia scene", "unsaved your Mandelbrot / Julia scene"), dialogs.calls);
         assertEquals(DEEP, model.viewport());
 
         chooseNewton();
@@ -165,7 +165,7 @@ class SceneDocumentOfTwoFractalsTest {
         chooseNewton();
         assertEquals("*Untitled - Unreal Fractals", title(), "it is in no file any more");
         assertFalse(document.mayLeave());
-        assertEquals("unsaved Untitled", dialogs.calls.getLast());
+        assertEquals("unsaved your Newton scene", dialogs.calls.getLast());
         dialogs.file = null;
         assertFalse(document.save(), "asks for a name");
         assertEquals(replaced, Files.readString(file));
@@ -189,7 +189,7 @@ class SceneDocumentOfTwoFractalsTest {
         model.setViewport(DEEP);
         chooseNewton();
         document.open();
-        assertEquals("unsaved m.json", dialogs.calls.getLast());
+        assertEquals("unsaved m.json (Mandelbrot / Julia)", dialogs.calls.getLast());
         assertEquals(DEEP, model.viewport(), "it is shown, and was kept");
     }
 

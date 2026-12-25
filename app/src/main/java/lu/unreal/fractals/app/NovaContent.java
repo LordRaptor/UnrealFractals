@@ -167,14 +167,6 @@ record NovaContent(boolean isMap, RootList roots, Factor factor, double epsilon,
         return new NovaContent(!isMap, roots, factor, epsilon, c, start, left);
     }
 
-    /** The map only keeps its start if it is the same root there, and not another one that happens to have this id. */
-    @Override
-    public NovaContent takeOver(FractalContent other, boolean isContinued) {
-        NovaContent changed = (NovaContent) RootsContent.super.takeOver(other, isContinued);
-        return start.other() != null || isSameRoot(start.root(), changed, isContinued) ? changed
-                : changed.withStart(Start.ofRoot(FIRST_ID));
-    }
-
     @Override
     public NovaContent withViewOf(FractalContent other) {
         NovaContent that = (NovaContent) other;
