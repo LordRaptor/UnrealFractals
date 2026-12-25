@@ -4,6 +4,8 @@ import lu.unreal.fractals.app.RootPattern.Field;
 import lu.unreal.fractals.app.RootPattern.Kind;
 import lu.unreal.fractals.fractal.newton.NewtonParameters;
 import lu.unreal.fractals.fractal.newton.Root;
+import lu.unreal.fractals.math.Complex;
+import lu.unreal.fractals.math.ComplexPolynomial;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -177,8 +179,64 @@ class RootPatternTest {
                 }
             }
         }
-        assertEquals(new Root(0.5, 0.866025403784), pattern(Kind.CIRCLE).places(6).get(1));
+        assertEquals(0.5, pattern(Kind.CIRCLE).places(6).get(1).re());
         assertEquals(0.3, pattern(Kind.CIRCLE, Field.CENTER_RE, 0.1, Field.RADIUS, 0.2).places(1).getFirst().re());
+    }
+
+    /** Rounding more than the errors of the calculation would show in the polynomial. */
+    @Test
+    void rootsOnACircleGiveAPolynomialWithOnlyTwoTerms() {
+        for (int count = 2; count <= MAX; count++) {
+            for (double radius : new double[]{1, 0.3, 2, 7}) {
+                for (double angle : new double[]{0, 10, 45, 90, 123.4}) {
+                    RootPattern circle = pattern(Kind.CIRCLE, Field.RADIUS, radius, Field.FIRST_ANGLE, angle);
+                    Complex[] coefficients = coefficients(circle.places(count));
+                    for (int i = 1; i < count; i++) {
+                        assertTrue(coefficients[i].getReal() == 0 && coefficients[i].getImaginary() == 0,
+                                count + " roots, power " + i + ", " + circle);
+                    }
+                }
+            }
+            Complex last = coefficients(pattern(Kind.CIRCLE).places(count))[0];
+            assertEquals(-1, last.getReal(), 1e-13);
+            assertEquals(0, last.getImaginary());
+        }
+        assertEquals("z³ − 1", PolynomialSection.describe(RootList.of(pattern(Kind.CIRCLE).places(3))));
+        assertEquals("z⁶⁴ − 1", PolynomialSection.describe(RootList.of(pattern(Kind.CIRCLE).places(MAX))));
+    }
+
+    private static Complex[] coefficients(List<Root> roots) {
+        return ComplexPolynomial.createFromRoots(roots.stream().map(root -> new Complex(root.re(), root.im()))
+                .toArray(Complex[]::new)).getCoefficients();
+    }
+
+    @Test
+    void nothingIsAlmostZero() {
+        for (Kind kind : Kind.values()) {
+            for (double size : new double[]{0.1, 0.3, 1, Math.sqrt(2), 7, 1e6}) {
+                for (double angle : new double[]{0, 15, 30, 45, 60, 82.8, 90, 135, 180, 270, 345, -45, 720}) {
+                    for (double turns : new double[]{0.25, 2, 20.5, 1000}) {
+                        RootPattern pattern = pattern(kind, kind.fields().getFirst(), size, Field.FIRST_ANGLE, angle, Field.ANGLE, angle,
+                                Field.TURNS, turns, Field.RINGS, 3, Field.COLUMNS, 8);
+                        for (int count = 1; count <= MAX; count++) {
+                            for (Root place : pattern.places(count)) {
+                                assertNotAlmostZero(place.re() / size, pattern);
+                                assertNotAlmostZero(place.im() / size, pattern);
+                            }
+                            // The outermost root of a circle, moved back to 0.
+                            Root shifted = pattern.with(Field.CENTER_RE, -size).places(count).getFirst();
+                            if (kind == Kind.CIRCLE && angle % 360 == 0) {
+                                assertEquals(new Root(0, 0), shifted);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static void assertNotAlmostZero(double value, RootPattern pattern) {
+        assertTrue(value == 0 || Math.abs(value) > 1e-9, () -> value + " in " + pattern);
     }
 
     /** What was typed is not rounded, however large the pattern is. */

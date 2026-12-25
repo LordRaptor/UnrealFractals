@@ -93,20 +93,46 @@ record RootPattern(Kind kind, Map<Field, Double> values) {
     private static final int MAX_TURNS = 1000;
     /** So large that no pattern with more than one place fits into the range of roots. Even larger numbers could overflow. */
     private static final double MAX_SIZE = 1e10;
-    /** Places are rounded to this many digits of the size, which hides that sines and cosines are not exact. */
+    /** If a place is a number with at most this many digits of the size, apart from an error of the calculation, that is meant. */
     private static final int DIGITS = 12;
+    /**
+     * The largest error of a calculated offset, relative to its size. Nothing is rounded by more than that, because the polynomial
+     * would show it.
+     */
+    private static final double ERROR = 2e-15;
 
     /** Relative to the center, before rounding. */
     private record Offset(double x, double y) {
 
-        static Offset polar(double radius, double radians) {
-            return new Offset(radius * Math.cos(radians), radius * Math.sin(radians));
+        /** Exact at right angles, however many turns there are. */
+        static Offset polar(double radius, double degrees) {
+            double withinTurn = degrees % 360;
+            int quarters = (int) Math.round(withinTurn / 90);
+            double rest = Math.toRadians(withinTurn - quarters * 90);
+            double cos = radius * Math.cos(rest);
+            double sin = radius * Math.sin(rest);
+            return switch (Math.floorMod(quarters, 4)) {
+                case 0 -> new Offset(cos, sin);
+                case 1 -> new Offset(-sin, cos);
+                case 2 -> new Offset(-cos, -sin);
+                default -> new Offset(sin, -cos);
+            };
         }
 
-        Offset rotated(double radians) {
-            double cos = Math.cos(radians);
-            double sin = Math.sin(radians);
-            return new Offset(x * cos - y * sin, x * sin + y * cos);
+        Offset rotated(double degrees) {
+            Offset direction = polar(1, degrees);
+            return new Offset(x * direction.x - y * direction.y, x * direction.y + y * direction.x);
+        }
+
+        /** @param decimals of the numbers that are probably meant */
+        Offset withoutError(double size, int decimals) {
+            double error = ERROR * Math.max(size, Math.hypot(x, y));
+            return new Offset(withoutError(x, error, decimals), withoutError(y, error, decimals));
+        }
+
+        private static double withoutError(double value, double error, int decimals) {
+            double rounded = BigDecimal.valueOf(value).setScale(decimals, RoundingMode.HALF_EVEN).doubleValue();
+            return Math.abs(rounded - value) <= error ? rounded : value;
         }
     }
 
@@ -150,22 +176,18 @@ record RootPattern(Kind kind, Map<Field, Double> values) {
             case SPIRAL -> spiral(size, count);
         };
         int decimals = DIGITS - (int) Math.floor(Math.log10(size));
-        return offsets.stream().map(offset -> new Root(plus(value(Field.CENTER_RE), offset.x(), decimals),
-                plus(value(Field.CENTER_IM), offset.y(), decimals))).toList();
+        return offsets.stream().map(offset -> offset.withoutError(size, decimals))
+                .map(offset -> new Root(plus(value(Field.CENTER_RE), offset.x()), plus(value(Field.CENTER_IM), offset.y()))).toList();
     }
 
-    /** Adds as on paper, so that 0.1 and 0.2 are 0.3. Only the offset is rounded, because the center was typed. */
-    private static double plus(double center, double offset, int decimals) {
-        return BigDecimal.valueOf(center).add(BigDecimal.valueOf(offset).setScale(decimals, RoundingMode.HALF_EVEN)).doubleValue();
-    }
-
-    private double radians(Field angle) {
-        return Math.toRadians(value(angle) % 360); // sines of large numbers are less exact
+    /** Adds as on paper, so that 0.1 and 0.2 are 0.3. */
+    private static double plus(double center, double offset) {
+        return BigDecimal.valueOf(center).add(BigDecimal.valueOf(offset)).doubleValue();
     }
 
     private List<Offset> ring(double radius, int count) {
-        double first = radians(Field.FIRST_ANGLE);
-        return IntStream.range(0, count).mapToObj(i -> Offset.polar(radius, first + 2 * Math.PI * i / count)).toList();
+        double first = value(Field.FIRST_ANGLE) % 360; // the sum with a large number would be less exact
+        return IntStream.range(0, count).mapToObj(i -> Offset.polar(radius, first + 360.0 * i / count)).toList();
     }
 
     /**
@@ -190,7 +212,7 @@ record RootPattern(Kind kind, Map<Field, Double> values) {
     }
 
     private List<Offset> line(double length, int count) {
-        double angle = radians(Field.ANGLE);
+        double angle = value(Field.ANGLE);
         return IntStream.range(0, count)
                 .mapToObj(i -> Offset.polar(count == 1 ? 0 : length * ((double) i / (count - 1) - 0.5), angle)).toList();
     }
@@ -199,7 +221,7 @@ record RootPattern(Kind kind, Map<Field, Double> values) {
     private List<Offset> grid(double distance, int count) {
         int columns = (int) value(Field.COLUMNS);
         int rows = (count + columns - 1) / columns;
-        double angle = radians(Field.ANGLE);
+        double angle = value(Field.ANGLE);
         return IntStream.range(0, count).mapToObj(i -> {
             int row = i / columns;
             int inThisRow = Math.min(columns, count - row * columns);
@@ -209,15 +231,17 @@ record RootPattern(Kind kind, Map<Field, Double> values) {
 
     /** The radius grows evenly with the angle. */
     private List<Offset> spiral(double outerRadius, int count) {
-        double first = radians(Field.FIRST_ANGLE);
-        double end = 2 * Math.PI * value(Field.TURNS);
+        double first = value(Field.FIRST_ANGLE) % 360;
+        double turns = value(Field.TURNS);
+        double end = 2 * Math.PI * turns;
         return IntStream.range(0, count).mapToObj(i -> {
-            double angle = count == 1 ? 0 : angleAt(spiralLength(end) * i / (count - 1), end);
-            return Offset.polar(outerRadius * (angle / end), first + angle);
+            // Exact at both ends.
+            double part = i == 0 ? 0 : i == count - 1 ? 1 : angleAt(spiralLength(end) * i / (count - 1), end) / end;
+            return Offset.polar(outerRadius * part, first + 360 * turns * part);
         }).toList();
     }
 
-    /** From the center to this angle, for a radius that is the same as the angle. */
+    /** From the center to this angle in radians, for a radius that is the same as the angle. */
     private static double spiralLength(double angle) {
         double root = Math.sqrt(1 + angle * angle);
         // The second part is the inverse hyperbolic sine, written so that it is exact for small angles.
