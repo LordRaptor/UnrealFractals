@@ -91,8 +91,13 @@ final class ExplorerView implements AutoCloseable {
         // A filter sees keys before the control that has the focus.
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::keyPressed);
         scene.addEventFilter(KeyEvent.KEY_RELEASED, event -> deleteHeld &= event.getCode() != KeyCode.DELETE);
-        // The key may be released where the window cannot see it.
-        scene.windowProperty().flatMap(Window::focusedProperty).orElse(false).subscribe(focused -> deleteHeld &= focused);
+        // The key or the mouse button may be released where the window cannot see it.
+        scene.windowProperty().flatMap(Window::focusedProperty).orElse(false).subscribe(focused -> {
+            deleteHeld &= focused;
+            if (!focused) {
+                controls.windowLeft();
+            }
+        });
         // Enter in a field ends the input, so that keys such as Delete are meant for the picture again.
         scene.addEventHandler(ActionEvent.ACTION, event -> {
             if (event.getTarget() instanceof NumberField) {

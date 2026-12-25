@@ -16,9 +16,12 @@ import static lu.unreal.fractals.app.Settings.rows;
 /** What every fractal with roots and A has in the window: the sections, the menu items and the Delete key. */
 final class RootsControls {
 
+    static final FractalControls.InputHelp SNAP_HELP =
+            new FractalControls.InputHelp("Snap a root to the grid", "Hold Shift while dragging it");
     static final List<FractalControls.InputHelp> HELP = List.of(
             new FractalControls.InputHelp("Add a root", "Double-click an empty place"),
             new FractalControls.InputHelp("Move a root", "Drag its handle"),
+            SNAP_HELP,
             new FractalControls.InputHelp("Delete the selected root", "Delete"));
 
     private final RootsModel rootsModel;

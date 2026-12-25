@@ -21,8 +21,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Shows the fractal, and on top of it the frame of a fixed aspect ratio, the handles of the fractal and
- * the zoom rectangle.
+ * Shows the fractal, and on top of it the frame of a fixed aspect ratio, the grid of a drag, the handles of the fractal and the
+ * zoom rectangle.
  *
  * <p>JavaFX calls {@link #layoutChildren} at most once per screen update, after {@link #requestLayout}. That is where the
  * picture is put in its place and a new one is requested, so that any number of changes in between costs only one
@@ -44,6 +44,7 @@ final class PreviewPane extends Region {
     private final Rectangle dimAfter = createRectangle("frame-outside");
     private final Rectangle frameOutline = createRectangle("frame-outline");
     private final Pane overlay = new Pane();
+    private final DragGridView dragGrid = new DragGridView();
     private final Label emptyHint = new Label();
     private final Rectangle draggedRectangle = createRectangle("zoom-dragged");
     private final Rectangle zoomRectangle = createRectangle("zoom-target");
@@ -59,7 +60,7 @@ final class PreviewPane extends Region {
         setFocusTraversable(true);
 
         overlay.setPickOnBounds(false); // only its contents receive the mouse
-        overlay.getChildren().addAll(controls.handles(), draggedRectangle, zoomRectangle);
+        overlay.getChildren().addAll(dragGrid.lines(), controls.handles(), dragGrid.position(), draggedRectangle, zoomRectangle);
         emptyHint.setId("empty-hint");
         emptyHint.setMouseTransparent(true);
         emptyHint.visibleProperty().bind(emptyHint.textProperty().isNotEmpty());
@@ -79,6 +80,11 @@ final class PreviewPane extends Region {
         model.previewRequestProperty().subscribe(this::requestLayout);
         model.sceneColoringProperty().subscribe(this::requestLayout);
         model.selectedPartProperty().subscribe(selected -> requestLayout());
+        model.gestureProperty().subscribe(active -> {
+            if (!active) {
+                dragGrid.hide(); // whatever ended the drag
+            }
+        });
         preview.frameProperty().subscribe(this::showPicture);
 
         addEventFilter(MouseEvent.ANY, event -> pointer.set(
@@ -92,7 +98,7 @@ final class PreviewPane extends Region {
         controls = ofFractal;
         mouseHandlers.computeIfAbsent(ofFractal, created -> created.mouseHandler(this));
         ofFractal.handles().visibleProperty().bind(model.handlesVisibleProperty());
-        overlay.getChildren().set(0, ofFractal.handles());
+        overlay.getChildren().set(1, ofFractal.handles());
         emptyHint.setText(ofFractal.hint());
         updateCursor();
         requestLayout();
@@ -126,6 +132,25 @@ final class PreviewPane extends Region {
         zoomRectangle.setVisible(false);
     }
 
+    /**
+     * Shows a grid over the picture until the drag ends, and the position of what is dragged beside it. Call it whenever that has
+     * moved.
+     *
+     * @param isExact whether it is on a crossing of the grid. Otherwise only the digits are shown that make a difference
+     */
+    void showDragGrid(double re, double im, boolean isExact, Notation notation) {
+        dragGrid.show(re, im, isExact, notation);
+        requestLayout();
+    }
+
+    void hideDragGrid() {
+        dragGrid.hide();
+    }
+
+    DragGridView dragGrid() {
+        return dragGrid;
+    }
+
     @Override
     protected void layoutChildren() {
         clip.setWidth(getWidth());
@@ -137,6 +162,7 @@ final class PreviewPane extends Region {
         picture.place(model.geometry(), model.state().definition().fractal());
         placeFrame();
         controls.placeHandles(model.geometry());
+        dragGrid.place(model.geometry());
         layoutInArea(emptyHint, 0, 0, getWidth(), getHeight(), 0, HPos.CENTER, VPos.CENTER);
         if (model.sceneColoring() != colored) { // before calculating, so that the new picture has the new colors
             colored = model.sceneColoring();

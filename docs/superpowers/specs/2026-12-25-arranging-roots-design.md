@@ -1,6 +1,6 @@
 # Arranging roots
 
-Status: approved on 2026-12-25, steps 1 and 2 are done. Extends the [first design](2026-12-23-fractal-explorer-design.md) and
+Status: approved on 2026-12-25, all three steps are done. Extends the [first design](2026-12-23-fractal-explorer-design.md) and
 [more fractals](2026-12-24-more-fractals-design.md). Decisions marked **(call)** were made by Claude and are open to change.
 
 ## 1. Intent
@@ -93,3 +93,22 @@ Decided while building it, all **(call)**:
   rectangle, also on top of a handle.
 - A small label beside the root says its exact position, in the chosen notation.
 - The grid is never part of an export.
+
+Decided while building it, all **(call)**:
+
+- The grid appears with the first real movement of a root in the large picture, also on the map of a root. A click, an unsteady press, dragging
+  c, the small pictures, the zoom rectangle and panning have none. It disappears with the drag, whatever ends that.
+- Lines are 40 to 100 points apart. They are light with a thin dark edge on both sides, all half transparent. The two axes are stronger.
+- Close to 0, every second ray and then all but the axes are left out. All are there from the first circle on.
+- Shift snaps to the nearest crossing **in sight**, so the root never jumps out of the picture. 0 is a crossing, too. Far from 0, the picture can lie
+  between two rays that are 15° apart. Then there is no crossing, and Shift does nothing.
+- Shift has an effect at once when it is pressed or released, without moving the mouse. Letting go of Shift before the mouse button puts the
+  root back at the pointer.
+- If the view changes while Shift holds the root on a crossing, for example with the mouse wheel, the root moves to the nearest crossing of the
+  new grid.
+- When the window loses the focus, the drag goes on, because the button can still be down. But then neither Shift nor a change of the view
+  moves the root until the mouse moves, which also shows whether the button was released meanwhile.
+- In polar notation, a crossing with the same numbers as another root is exactly the position of that root, as when typing. The same is
+  true for the place where the drag began.
+- The label has as many digits as make a difference at this zoom. On a crossing it has all, which are few.
+- A crossing outside the allowed range is refused, and the root stays where it was.

@@ -72,8 +72,16 @@ final class Numbers {
 
     /** A complex number with just enough digits to tell points at this distance apart. */
     static String complex(double re, double im, double resolution) {
-        int decimals = (int) Math.max(0, Math.ceil(-Math.log10(resolution)));
-        return withDecimals(re, decimals) + (im < 0 ? " - " : " + ") + withDecimals(Math.abs(im), decimals) + "i";
+        return text(re, resolution) + (im < 0 ? " - " : " + ") + text(Math.abs(im), resolution) + "i";
+    }
+
+    /** A number with just enough digits to tell numbers at this distance apart. */
+    static String text(double value, double resolution) {
+        return withDecimals(value, decimals(resolution));
+    }
+
+    static int decimals(double resolution) {
+        return (int) Math.max(0, Math.ceil(-Math.log10(resolution)));
     }
 
     /** Small numbers with many decimals are written like {@code 1.25e-21}, because the first digits would all be zeros. */
