@@ -46,8 +46,11 @@ First angle [ 0 ] °
 - Anything else that changes or needs the scene (editing a root or A, another fractal or side, new, open, save, export, closing) first
   applies the trial, so what is seen is what is used. **(call)**
 - A refused value, for example too many roots, is marked and explained as in all other fields. The last valid result stays.
-- Positions are rounded so far that the fields show 0 and not 6.1e-17.
-- The panel starts with what was last used while the app is open. **(call)**
+- The fields show 0 and not 6.1e-17. Positions are only corrected by the tiny error of the calculation, not rounded further: otherwise the
+  polynomial of 3 roots on a circle would not be z³ − 1.
+- The panel starts with what was last used while the app is open **(call)**, but always with *all* if there are roots: *new* ones would be exactly
+  on those that were added the last time.
+- Folding the section of the roots applies the trial and closes the panel, because undo would cancel something that is out of sight.
 
 Decided while building it, all **(call)**:
 
@@ -55,7 +58,7 @@ Decided while building it, all **(call)**:
 - The color of a root belongs to the root, so changing it applies the trial. The color model and its settings do not.
 - Zooming the small map and choosing the root that a map is about only change the view, so they do not end the trial.
 - Redo is not possible during a trial, but again after Cancel.
-- Escape first ends a zoom rectangle, or input in a field outside the panel.
+- Escape first closes an open menu, ends a zoom rectangle, or ends input in a field outside the panel.
 - Newton and Nova each remember their own last values.
 - A size that does not fit any more when the panel opens, because there are more roots now, starts again with the first values.
 

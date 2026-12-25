@@ -62,7 +62,7 @@ A, epsilon, the view and the coloring. A scene is a JSON file with everything ne
 **Arrange roots** puts roots in a circle, in rings, on a line, in a grid or along a spiral. Choose whether all existing roots move there, in the order of the
 list, or new ones are added, so that patterns can be combined. The picture shows the result at once, but it is only a trial: **Apply** keeps it as one step
 for undo, and **Cancel**, Escape or undo takes it back. Zooming, panning and the coloring do not end the trial. Anything else that changes or uses the scene, such as dragging a root,
-changing the color of one, saving or exporting, applies it first. Afterwards every root is independent again.
+changing the color of one, saving or exporting, applies it first, and so does folding the section. Afterwards every root is independent again.
 
 The status bar says what the picture shows under the pointer: at which root the point ends, with its number and the code of its color,
 or after how many iterations it escapes. Rest the pointer on a handle to see which root it is.
