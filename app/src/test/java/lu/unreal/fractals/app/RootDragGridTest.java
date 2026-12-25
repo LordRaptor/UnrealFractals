@@ -10,8 +10,6 @@ import lu.unreal.fractals.engine.Viewport;
 import lu.unreal.fractals.fractal.newton.Root;
 import org.junit.jupiter.api.Test;
 
-import java.util.Optional;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -275,18 +273,14 @@ class RootDragGridTest extends WindowTest {
     }
 
     private void assertIsOnCrossingNear(double x, double y) {
-        Optional<Offset> nearest = new DragGrid(model.geometry(), settings.notation())
-                .nearest(model.geometry().re(x), model.geometry().im(y));
+        Offset nearest = new DragGrid(model.geometry(), settings.notation()).nearest(model.geometry().re(x), model.geometry().im(y))
+                .orElseThrow();
         Root now = position(1);
-        // Far into a zoom there may be no crossing between two rays.
-        assertEquals(nearest.map(place -> new Root(place.x(), place.y())).orElseGet(() -> newton.rootAt(x, y)), now);
+        assertEquals(new Root(nearest.x(), nearest.y()), now);
         assertTrue(now.re() >= model.geometry().re(0) && now.re() <= model.geometry().re(pane.getWidth()), "in sight");
         assertTrue(now.im() <= model.geometry().im(0) && now.im() >= model.geometry().im(pane.getHeight()), "in sight");
         assertEquals(model.geometry(), pane.dragGrid().grid().geometry());
         assertEquals(x(now.re()), handles().getChildren().getFirst().getLayoutX(), 1e-6);
-        if (nearest.isEmpty()) {
-            return;
-        }
         assertEquals(settings.notation() == Notation.POLAR ? PolarPoint.of(now.re(), now.im()).toString()
                 : Numbers.exact(now.re(), now.im()), label());
         if (settings.notation() == Notation.CARTESIAN) {
@@ -294,9 +288,9 @@ class RootDragGridTest extends WindowTest {
         }
     }
 
-    /** Between two rays there is no crossing, so it is where the pointer holds it. */
+    /** The finer rays get exact numbers, too. */
     @Test
-    void withoutACrossingInSightTheRootIsAtThePointer() throws Exception {
+    void farIntoAZoomTheRootSnapsToFinerRays() throws Exception {
         Fx.run(() -> {
             settings.notationProperty().set(Notation.POLAR);
             double x = x(0.71);
@@ -305,7 +299,10 @@ class RootDragGridTest extends WindowTest {
             move(0.71, 0.29, true);
             scroll(x, y, 0, 40 * 30);
             layout();
-            assertEquals(newton.rootAt(x, y), position(1));
+            assertIsOnCrossingNear(x, y);
+            assertTrue(pane.dragGrid().grid().angleStep() < 1);
+            assertEquals(label(), text("#root-1-distance") + " ∠ " + text("#root-1-angle") + "°");
+            assertTrue(label().length() < 25, label());
             letGo();
         });
     }
