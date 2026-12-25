@@ -92,7 +92,7 @@ See the [design](superpowers/specs/2026-12-25-arranging-roots-design.md).
 
 16. Arrange roots: circle, rings, line, grid and spiral, as a one-time action. Done.
 17. Roots in polar coordinates. Done.
-18. Grid while dragging a root, with snapping.
+18. Grid while dragging a root, with snapping. Done.
 
 ## Later, not planned
 - Path of a point: its steps as connected dots
