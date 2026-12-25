@@ -1,6 +1,7 @@
 package lu.unreal.fractals.app;
 
 import javafx.event.Event;
+import javafx.event.EventType;
 import javafx.geometry.Point2D;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;
@@ -69,6 +70,10 @@ final class WindowPicture {
             savePolar(directory);
             System.exit(0);
         }
+        if (args.length > 1 && args[1].equals("dragging")) {
+            saveDragging(directory);
+            System.exit(0);
+        }
         if (args.length > 1 && args[1].equals("arranging")) {
             saveArranging(directory);
             System.exit(0);
@@ -117,6 +122,7 @@ final class WindowPicture {
                 (model, view) -> new NewtonModel(model).selectRoot(64)); // shows the end of the list
         saveArranging(directory);
         savePolar(directory);
+        saveDragging(directory);
         saveNewtonMap(directory);
         saveMandelbrot(directory);
         saveJulia(directory);
@@ -163,6 +169,57 @@ final class WindowPicture {
             showPolar(view);
             ((ScrollPane) view.scene().lookup("#sections")).setVvalue(0.4);
         });
+    }
+
+    /** The grid during a drag, on pictures as different as possible. */
+    private static void saveDragging(File directory) throws Exception {
+        for (Notation notation : Notation.values()) {
+            String name = "drag-" + notation.name().toLowerCase(Locale.ROOT);
+            save(new File(directory, name + ".png"), model -> addFiveRoots(model),
+                    (model, view) -> dragRoot(model, view, notation, 1, 0.64, -0.37, false));
+            save(new File(directory, name + "-snapped.png"), model -> addFiveRoots(model),
+                    (model, view) -> dragRoot(model, view, notation, 1, 0.64, -0.37, true));
+            save(new File(directory, name + "-far.png"), model -> {
+                new NewtonModel(model).moveRoot(1, 1.7012, 0.2034);
+                model.setViewport(new Viewport(1.7, 0.2, 0.01));
+            }, (model, view) -> dragRoot(model, view, notation, 1, 1.7027, 0.2011, false));
+            save(new File(directory, name + "-beside-zero.png"), model -> {
+                new NewtonModel(model).moveRoot(1, 3.2, 1.1);
+                model.setViewport(new Viewport(4, 1.5, 4));
+            }, (model, view) -> dragRoot(model, view, notation, 1, 3.7, 1.4, false));
+            // White without an edge, and black.
+            for (int rgb : new int[]{0xFFFFFF, 0x000000}) {
+                save(new File(directory, name + (rgb == 0 ? "-dark.png" : "-light.png")), model -> {
+                    NewtonModel newton = new NewtonModel(model);
+                    model.setColorModel(model.coloring().models().getFirst());
+                    for (int id = 1; id <= 3; id++) {
+                        newton.setRootColor(id, rgb);
+                    }
+                }, (model, view) -> dragRoot(model, view, notation, 1, 1.23, 0.41, false));
+            }
+            save(new File(directory, name + "-map.png"), model -> showMapOfThird(model),
+                    (model, view) -> dragRoot(model, view, notation, 3, 0.4, 0.9, false));
+        }
+    }
+
+    /** The button stays down. */
+    private static void dragRoot(ExplorerModel model, ExplorerView view, Notation notation, int id, double re, double im,
+                                 boolean shift) {
+        ((ToggleButton) view.scene().lookup("#notation-" + notation.name().toLowerCase(Locale.ROOT))).fire();
+        Root from = new NewtonModel(model).roots().find(id).orElseThrow().position();
+        drag(model, view, MouseEvent.MOUSE_PRESSED, from.re(), from.im(), false);
+        drag(model, view, MouseEvent.MOUSE_DRAGGED, re, im, shift);
+        view.scene().getRoot().applyCss();
+        view.scene().getRoot().layout();
+    }
+
+    private static void drag(ExplorerModel model, ExplorerView view, EventType<MouseEvent> type, double re, double im,
+                             boolean shift) {
+        PreviewPane pane = view.previewPane();
+        Point2D place = pane.localToScene(model.geometry().x(re), model.geometry().y(im));
+        Event.fireEvent(pane, new MouseEvent(type, place.getX(), place.getY(), 0, 0, MouseButton.PRIMARY, 1, shift, false, false,
+                false, true, false, false, false, false, type == MouseEvent.MOUSE_PRESSED,
+                new PickResult(view.scene().getRoot(), place.getX(), place.getY())));
     }
 
     private static void showPolar(ExplorerView view) {

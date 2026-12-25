@@ -243,7 +243,12 @@ final class PreviewSpeed {
                 double angle = (System.nanoTime() - start) / 1e9 * 3;
                 switch (dragged) {
                     case PICTURE -> model.pan(4 * Math.cos(angle), 4 * Math.sin(angle));
-                    case ROOT -> roots.moveRoot(1, 1 + 0.4 * Math.cos(angle), 0.4 * Math.sin(angle));
+                    case ROOT -> {
+                        double re = 1 + 0.4 * Math.cos(angle);
+                        double im = 0.4 * Math.sin(angle);
+                        roots.moveRoot(1, re, im);
+                        view.previewPane().showDragGrid(re, im, false, Notation.POLAR); // as with the real mouse
+                    }
                     case COLOR_SETTING -> model.setColorSetting(ByRootModel.INSTANCE, contrast, 2 + Math.sin(angle));
                     case C, C_ON_THE_MAP -> moveC(angle / 3);
                 }
