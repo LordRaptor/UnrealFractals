@@ -8,6 +8,7 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TitledPane;
 import javafx.scene.image.PixelReader;
+import javafx.scene.control.Label;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.paint.Color;
@@ -209,6 +210,59 @@ class RootEditingTest extends WindowTest {
             assertTrue(newton.roots().find(2).isEmpty());
             assertNull(view.scene().lookup("#root-2-re"));
         });
+    }
+
+    /** On the map, another root is selected after each, so that a key held too long would delete all of them. */
+    @Test
+    void holdingDeleteRemovesOnlyOneRoot() throws Exception {
+        Fx.run(() -> {
+            newton.showOtherSide();
+            for (int i = 0; i < 5; i++) {
+                hold(pane, KeyCode.DELETE, false, false);
+            }
+            assertEquals(2, count());
+            press(pane, KeyCode.DELETE);
+            assertEquals(2, count(), "this was only the release");
+            press(pane, KeyCode.DELETE);
+            assertEquals(1, count());
+            newton.showOtherSide();
+            newton.selectRoot(newton.roots().entries().getFirst().id());
+            NumberField field = field("root-" + newton.selectedRoot() + "-re");
+            field.requestFocus();
+            hold(field, KeyCode.DELETE, false, false);
+            hold(pane, KeyCode.DELETE, false, false);
+            assertEquals(1, count(), "it began while typing");
+        });
+    }
+
+    @Test
+    void theHandleUnderThePointerSaysWhichRootItIs() throws Exception {
+        Fx.run(() -> {
+            newton.removeRoot(1);
+            layout();
+            assertFalse(rootHint(3).isVisible());
+            mouse(pane, MouseEvent.MOUSE_MOVED, x(3), y(3), 0, false, true);
+            assertTrue(rootHint(3).isVisible());
+            assertEquals("Root 2  " + ColorCodes.hex(newton.roots().colors().getLast()), rootHint(3).getText());
+            assertFalse(rootHint(2).isVisible());
+            assertTrue(rootHint(3).localToScene(rootHint(3).getLayoutBounds()).getMinX() > x(3), "right of the handle");
+            mouse(pane, MouseEvent.MOUSE_PRESSED, x(3), y(3), 1, false, true);
+            assertFalse(rootHint(3).isVisible(), "it would hide what changes while dragging");
+            mouse(pane, MouseEvent.MOUSE_RELEASED, x(3), y(3), 1, false, true);
+            assertTrue(rootHint(3).isVisible());
+            // At the right edge there is only space on the other side.
+            newton.moveRoot(3, model.geometry().re(pane.getWidth() - 10), 0);
+            layout();
+            mouse(pane, MouseEvent.MOUSE_MOVED, x(3), y(3), 0, false, true);
+            layout();
+            Label hint = rootHint(3);
+            assertTrue(hint.getWidth() > 50);
+            assertTrue(hint.localToScene(hint.getLayoutBounds()).getMaxX() <= x(3));
+        });
+    }
+
+    private Label rootHint(int id) {
+        return (Label) handles().getChildren().get(newton.content().number(id) - 1).lookup(".root-hint");
     }
 
     @Test

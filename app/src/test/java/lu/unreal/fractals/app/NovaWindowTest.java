@@ -317,6 +317,35 @@ class NovaWindowTest extends WindowTest {
         });
     }
 
+    /** With c, a point ends near a root but not at it. */
+    @Test
+    void theStatusBarSaysWhereThePointUnderThePointerEnds() throws Exception {
+        Fx.run(() -> {
+            nova.moveTo(0.05, 0);
+            showPicture();
+            move(x(1), y(1));
+            assertEquals("", text("#pointer-result"), "nothing was calculated yet");
+        });
+        waitForFinalPicture();
+        Fx.run(() -> {
+            assertEquals("ends near root 1  #52B6FF", text("#pointer-result"));
+            nova.showOtherSide();
+            layout();
+            mouse(pane, MouseEvent.MOUSE_MOVED, 5, 5, 0, false, true);
+        });
+        waitForFinalPicture();
+        Fx.run(() -> {
+            // All over the map, everywhere is a result.
+            for (int x = 5; x < pane.getWidth(); x += 50) {
+                for (int y = 5; y < pane.getHeight(); y += 50) {
+                    move(x, y);
+                    assertTrue(text("#pointer-result").matches("ends near root [123]  #[0-9A-F]{6}|never settles"),
+                            x + ", " + y + ": " + text("#pointer-result"));
+                }
+            }
+        });
+    }
+
     // The small picture
 
     @Test

@@ -101,3 +101,12 @@ On 2026-12-24, after Nova was added, at 1200x800, with `-Ponly=nova`. The point 
 | Full resolution after the last change, median / longest of 5 | 330 / 374 ms | 224 / 225 ms | 458 / 545 ms | 408 / 534 ms |
 
 All are far above 30 pictures per second. While a root is dragged, the large picture and the small map are both calculated.
+
+On 2026-12-25, after the map of a root was added, at 1200x800, with `-Ponly=newton-map`. The root went around the black areas at about 2.05:
+
+| | Degree 3, map | Degree 3, root, small picture | Degree 8, map | Degree 8, root, small picture |
+|---|---|---|---|---|
+| New pictures per second | 95 | 92 | 56 | 89 |
+| Resolution while dragging | 1/2 | 1 | 1/2 | 1 |
+| Latency, median / 95% below | 19 / 27 ms | 11 / 16 ms | 31 / 42 ms | 23 / 30 ms |
+| Full resolution after the last change, median / longest of 5 | 188 / 195 ms | 12 / 15 ms | 223 / 229 ms | 24 / 33 ms |

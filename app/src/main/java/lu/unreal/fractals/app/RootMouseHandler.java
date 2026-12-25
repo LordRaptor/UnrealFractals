@@ -21,6 +21,8 @@ final class RootMouseHandler implements EventHandler<MouseEvent> {
     private final ExplorerModel model;
     /** The root being dragged, or {@link RootList#NONE}. */
     private int dragged = RootList.NONE;
+    /** Whether that was there before the button was pressed, and was not added with a double click. */
+    private boolean wasThere;
     /** Whether the button was pressed here and not on something else, or before the picture with the roots was shown. */
     private boolean isPressed;
     /** From the pointer to the center of the handle, so that a handle does not jump when it is grabbed at its edge. */
@@ -96,12 +98,15 @@ final class RootMouseHandler implements EventHandler<MouseEvent> {
         pane.requestFocus();
         model.beginGesture(); // moving a root that was just added belongs to the same step
         if (hit != RootList.NONE) {
-            rootsModel.selectRoot(hit);
+            if (!rootsModel.isAboutSelectedRoot()) { // otherwise only when it is clear that this is no drag
+                rootsModel.selectRoot(hit);
+            }
         } else if (!rootsModel.addRoot(rootsModel.rootAt(event.getX(), event.getY()))) {
             model.endGesture();
             return;
         }
-        dragged = rootsModel.selectedRoot();
+        wasThere = hit != RootList.NONE;
+        dragged = wasThere ? hit : rootsModel.roots().entries().getLast().id();
         Root position = rootsModel.roots().find(dragged).orElseThrow().position();
         offsetX = model.geometry().x(position.re()) - event.getX();
         offsetY = model.geometry().y(position.im()) - event.getY();
@@ -127,8 +132,12 @@ final class RootMouseHandler implements EventHandler<MouseEvent> {
         isPressed = false;
         if (dragged != RootList.NONE) {
             event.consume();
+            int clicked = wasThere && event.isStillSincePress() ? dragged : RootList.NONE;
             dragged = RootList.NONE;
             model.endGesture();
+            if (rootsModel.isAboutSelectedRoot() && clicked != RootList.NONE) {
+                rootsModel.selectRoot(clicked);
+            }
             showHovered(find(event.getX(), event.getY()));
         } else if (wasPressed && event.isStillSincePress() && !event.isShiftDown()) {
             rootsModel.selectRoot(RootList.NONE); // a click on empty space
@@ -137,7 +146,7 @@ final class RootMouseHandler implements EventHandler<MouseEvent> {
 
     private void showHovered(int root) {
         hovered = root;
-        handles.setHovered(root);
+        handles.setHovered(root, dragged == RootList.NONE);
         pane.updateCursor();
     }
 

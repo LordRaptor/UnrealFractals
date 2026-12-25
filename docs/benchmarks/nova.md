@@ -27,3 +27,16 @@ The preview starts with 500 and the final render with 2000. That is more than fo
 less than for the Mandelbrot set, because each step costs more.
 
 See [preview](preview.md) for how fluid dragging is.
+
+## Map of a root
+
+It has the same loop. Measured on 2026-12-25 in the same way, with `"-PjmhInclude=NewtonMapBenchmark"`:
+
+| | Limit 300 | Limit 1000 |
+|---|---|---|
+| 3 roots | 10 ms | 11 ms |
+| 8 roots | 20 ms | 20 ms |
+| Black area at 2.95i, 3 roots | about 160 ms | about 330 ms |
+
+The black area was unsteady, by up to half of the value or more. For the map, each calculation got roots of its own, because one of them moves with the pixel. That made the Nova kernels no slower: old and new in
+turns, twice each, took 59 to 60 ms for the map with 3 roots, 198 to 205 ms with 8, and 90 to 91 and 191 to 193 ms for the picture.

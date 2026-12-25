@@ -55,6 +55,14 @@ final class WindowPicture {
             saveNova(directory);
             System.exit(0);
         }
+        if (args.length > 1 && args[1].equals("status")) {
+            saveStatus(directory);
+            System.exit(0);
+        }
+        if (args.length > 1 && args[1].equals("newton-map")) {
+            saveNewtonMap(directory);
+            System.exit(0);
+        }
         save(new File(directory, "start.png"), model -> { }, (model, view) -> { });
         save(new File(directory, "zoomed.png"), model -> {
             model.setFrameShape(FrameShape.SQUARE);
@@ -97,9 +105,11 @@ final class WindowPicture {
         }, (model, view) -> ((ScrollPane) view.scene().lookup("#sections")).setVvalue(1));
         save(new File(directory, "sixty-four-roots-list.png"), model -> new NewtonModel(model).addRandomRoots(61, new Random(1)),
                 (model, view) -> new NewtonModel(model).selectRoot(64)); // shows the end of the list
+        saveNewtonMap(directory);
         saveMandelbrot(directory);
         saveJulia(directory);
         saveNova(directory);
+        saveStatus(directory);
         saveColorPopup(new File(directory, "color-popup.png"), 0x2A9D8F);
         saveColorPopup(new File(directory, "color-popup-palette.png"), 0xFF8000);
         saveExport(directory);
@@ -137,14 +147,86 @@ final class WindowPicture {
         savePaletteMenu(new File(directory, "mandelbrot-palette-menu.png"));
     }
 
+    /** The status bar on all sides, with the longest texts, and the names of the handles. */
+    private static void saveStatus(File directory) throws Exception {
+        save(new File(directory, "status-newton.png"), model -> addFiveRoots(model), (model, view) -> {
+            Root last = new NewtonModel(model).roots().positions().getLast();
+            hover(model, view, last.re(), last.im());
+        });
+        save(new File(directory, "status-newton-map.png"), model -> {
+            showMapOfThird(model).moveTo(-0.123456789, -2.123456789);
+            model.setViewport(new Viewport(-0.1, -2.1, 0.0001));
+        }, (model, view) -> hover(model, view, -0.10002, -2.10002));
+        save(new File(directory, "status-newton-map-black.png"), model -> showMapOfThird(model).moveTo(-1, 2),
+                (model, view) -> hover(model, view, 0, 2.95));
+        save(new File(directory, "status-nova-map.png"), model -> showNova(model).moveTo(-0.123456789, -0.123456789),
+                (model, view) -> hover(model, view, 0.7, 0.5));
+        save(new File(directory, "status-nova.png"), model -> showNova(model).open(-0.123456789, -0.123456789),
+                (model, view) -> hover(model, view, -0.9, -0.9));
+        save(new File(directory, "status-mandelbrot.png"), model -> {
+            showMandelbrot(model);
+            model.setPreviewQuality(new Quality(5000, 2));
+            model.setViewport(new Viewport(-0.7436438870371587, 0.13182590420531198, 1e-6));
+        }, (model, view) -> hover(model, view, -0.7436438870371587, 0.13182590420531198));
+        save(new File(directory, "status-julia.png"), model -> {
+            showMandelbrot(model);
+            new MandelbrotModel(model).open(-0.123456789, -0.745123456);
+        }, (model, view) -> hover(model, view, 0, 0));
+    }
+
     /** Puts the pointer on the marked point. */
     private static void hover(MarkedPoint c, ExplorerView view) {
-        CanvasGeometry geometry = c.explorer().geometry();
+        hover(c.explorer(), view, c.re(), c.im());
+    }
+
+    private static void hover(ExplorerModel model, ExplorerView view, double re, double im) {
+        CanvasGeometry geometry = model.geometry();
         PreviewPane pane = view.previewPane();
-        Point2D place = pane.localToScene(geometry.x(c.re()), geometry.y(c.im()));
+        Point2D place = pane.localToScene(geometry.x(re), geometry.y(im));
         Event.fireEvent(pane, new MouseEvent(MouseEvent.MOUSE_MOVED, place.getX(), place.getY(), 0, 0, MouseButton.NONE,
                 0, false, false, false, false, false, false, false, false, false, true,
                 new PickResult(view.scene().getRoot(), place.getX(), place.getY())));
+    }
+
+    private static void saveNewtonMap(File directory) throws Exception {
+        save(new File(directory, "newton-map.png"), model -> new NewtonModel(model).showOtherSide(), (model, view) -> { });
+        save(new File(directory, "newton-map-mockup.png"), model -> showMapOfThird(model).moveTo(0, 2.95), (model, view) -> { });
+        save(new File(directory, "newton-map-black.png"), model -> {
+            showMapOfThird(model).moveTo(0, 2.95);
+            model.setPreviewQuality(new Quality(1000, 2));
+            model.setViewport(new Viewport(0, 2.95, 0.2));
+        }, (model, view) -> { });
+        save(new File(directory, "newton-map-black-picture.png"), model -> showMapOfThird(model).open(0, 2.95),
+                (model, view) -> { });
+        save(new File(directory, "newton-map-eight-roots.png"), model -> {
+            NewtonModel newton = addFiveRoots(model);
+            newton.selectRoot(4);
+            newton.showOtherSide();
+        }, (model, view) -> { });
+        save(new File(directory, "newton-map-other-factor.png"), model -> {
+            NewtonModel newton = showMapOfThird(model);
+            newton.setFactor(1.3, 0);
+        }, (model, view) -> { });
+        save(new File(directory, "newton-map-two-roots.png"), model -> {
+            NewtonModel newton = new NewtonModel(model);
+            newton.removeRoot(3);
+            newton.showOtherSide();
+        }, (model, view) -> { });
+        save(new File(directory, "newton-small-map.png"), model -> new NewtonModel(model).selectRoot(2), (model, view) -> {
+            ((TitledPane) view.scene().lookup("#section-newton-map")).setExpanded(true);
+            view.scene().getRoot().layout();
+            ((ScrollPane) view.scene().lookup("#sections")).setVvalue(0.6);
+        });
+    }
+
+    /** With the others at -1 and 1, as in the mockup of the design. */
+    private static NewtonModel showMapOfThird(ExplorerModel model) {
+        NewtonModel newton = new NewtonModel(model);
+        newton.moveRoot(1, -1, 0);
+        newton.moveRoot(2, 1, 0);
+        newton.selectRoot(3);
+        newton.showOtherSide();
+        return newton;
     }
 
     private static void saveNova(File directory) throws Exception {
@@ -378,6 +460,8 @@ final class WindowPicture {
         if (Fx.call(view::controls) instanceof MandelbrotControls controls) {
             Fx.waitFor("the small picture is final", () -> controls.otherSide().isFinal());
         } else if (Fx.call(view::controls) instanceof NovaControls controls) {
+            Fx.waitFor("the small picture is final", () -> controls.otherSide().isFinal());
+        } else if (Fx.call(view::controls) instanceof NewtonControls controls && new NewtonModel(model).isMapShown()) {
             Fx.waitFor("the small picture is final", () -> controls.otherSide().isFinal());
         }
     }

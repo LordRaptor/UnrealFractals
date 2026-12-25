@@ -22,11 +22,23 @@ final class EvenedIterations {
     private static final double NEAR = 0.25;
 
     private final NewtonFormula formula;
+    /** The index of a root that is not in the formula, because it is somewhere else in every sample, or -1. */
+    private final int varied;
     /** The smallest distance that is not yet close enough to a simple root, compared with the distance between roots. */
     private final double target;
 
     EvenedIterations(NewtonFormula formula) {
+        this(formula, NewtonMapFormula.NONE);
+    }
+
+    /** The root that is not fixed counts as a simple one. */
+    EvenedIterations(NewtonMapFormula map) {
+        this(map.fixed(), map.root());
+    }
+
+    private EvenedIterations(NewtonFormula formula, int varied) {
         this.formula = formula;
+        this.varied = varied;
         target = formula.epsilon() / typicalDistance(formula.roots());
     }
 
@@ -53,8 +65,9 @@ final class EvenedIterations {
     /** How many roots are at the same place as this one; 1 if there is no such root. */
     int multiplicity(int root) {
         List<Root> roots = formula.roots();
-        return root >= roots.size() ? 1
-                : (int) roots.stream().filter(other -> distance(other, roots.get(root)) == 0).count();
+        int index = varied >= 0 && root > varied ? root - 1 : root;
+        return root == varied || index >= roots.size() ? 1
+                : (int) roots.stream().filter(other -> distance(other, roots.get(index)) == 0).count();
     }
 
     /** For all samples that end at a root of this multiplicity. */

@@ -178,7 +178,14 @@ abstract class WindowTest {
         press(target, key, false, false);
     }
 
+    /** Presses a key and releases it. The control that had the focus may be gone by then. */
     void press(Node target, KeyCode key, boolean control, boolean shift) {
+        hold(target, key, control, shift);
+        Event.fireEvent(view.scene().getRoot(), new KeyEvent(KeyEvent.KEY_RELEASED, "", "", key, shift, control, false, false));
+    }
+
+    /** As often as this is called, the key repeats. */
+    void hold(Node target, KeyCode key, boolean control, boolean shift) {
         Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", key, shift, control, false, false));
     }
 

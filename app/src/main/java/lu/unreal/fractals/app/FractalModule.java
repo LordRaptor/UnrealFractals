@@ -50,10 +50,13 @@ interface FractalModule {
      * iteration limit. A first look around is not worth a question.
      */
     default boolean wasAPlaceFound(SceneState before, SceneState now) {
-        return fractals().stream().anyMatch(side -> wasAPlaceFound(side, before.side(side), now.side(side)));
+        return fractals().stream().anyMatch(side -> wasAPlaceFoundOn(side, before, now));
     }
 
-    private static boolean wasAPlaceFound(Fractal<?> fractal, SceneState.Side before, SceneState.Side now) {
+    /** The same for only one of the sides. */
+    static boolean wasAPlaceFoundOn(Fractal<?> fractal, SceneState sceneBefore, SceneState sceneNow) {
+        SceneState.Side before = sceneBefore.side(fractal);
+        SceneState.Side now = sceneNow.side(fractal);
         boolean zoomed = !now.viewport().equals(before.viewport())
                 && now.viewport().height() * WORTH_KEEPING_ZOOM <= fractal.startViewport().height();
         return zoomed || now.previewQuality().iterationLimit() != before.previewQuality().iterationLimit()

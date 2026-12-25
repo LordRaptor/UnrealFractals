@@ -20,7 +20,7 @@ import java.util.List;
  *
  * <p>There is only one loop, for complex A, because it costs little here. See docs/benchmarks/nova.md.
  */
-abstract sealed class NewtonStepKernel implements TileKernel permits NovaKernel, NovaMapKernel {
+abstract sealed class NewtonStepKernel implements TileKernel permits NovaKernel, NovaMapKernel, NewtonMapKernel {
 
     /** Below this, the squared sum of reciprocals has underflowed or is about to. */
     private static final double SMALLEST_SAFE_SQUARE = 1e-280;
@@ -55,7 +55,7 @@ abstract sealed class NewtonStepKernel implements TileKernel permits NovaKernel,
             throw new IllegalArgumentException("Data is " + out.width() + "x" + out.height() + ", but the region is "
                     + region.width() + "x" + region.height());
         }
-        Output output = new Output(out);
+        Output output = new Output(out, rootsRe.clone(), rootsIm.clone());
         for (int row = 0; row < region.height(); row++) {
             if (cancel.isCancelled()) {
                 return false;
@@ -70,8 +70,8 @@ abstract sealed class NewtonStepKernel implements TileKernel permits NovaKernel,
 
     /** Follows a single orbit from this z and stores what becomes of it. */
     final void iterate(double zRe, double zIm, double cRe, double cIm, Output out, int index) {
-        final double[] rootsRe = this.rootsRe;
-        final double[] rootsIm = this.rootsIm;
+        final double[] rootsRe = out.rootsRe;
+        final double[] rootsIm = out.rootsIm;
         final double aRe = this.aRe;
         final double aIm = this.aIm;
         final double epsilonSquared = this.epsilonSquared;
@@ -119,7 +119,7 @@ abstract sealed class NewtonStepKernel implements TileKernel permits NovaKernel,
             double leftRe = qRe - restRe;
             double leftIm = qIm - restIm;
             if (leftRe * leftRe + leftIm * leftIm <= epsilonSquared) {
-                result = nearestRoot(zRe, zIm);
+                result = nearestRoot(rootsRe, rootsIm, zRe, zIm);
                 break;
             }
             if (n == limit) {
@@ -158,7 +158,9 @@ abstract sealed class NewtonStepKernel implements TileKernel permits NovaKernel,
      *
      * @return whether it is defined, with the quotient in {@code out}
      */
-    private boolean evaluateSafely(double zRe, double zIm, Output out) {
+    private static boolean evaluateSafely(double zRe, double zIm, Output out) {
+        final double[] rootsRe = out.rootsRe;
+        final double[] rootsIm = out.rootsIm;
         double sumRe = 0;
         double sumIm = 0;
         for (int k = 0; k < rootsRe.length; k++) {
@@ -186,7 +188,7 @@ abstract sealed class NewtonStepKernel implements TileKernel permits NovaKernel,
     }
 
     /** Equal roots share the lowest index. */
-    private byte nearestRoot(double zRe, double zIm) {
+    private static byte nearestRoot(double[] rootsRe, double[] rootsIm, double zRe, double zIm) {
         int nearest = 0;
         double smallest = Double.POSITIVE_INFINITY;
         for (int k = 0; k < rootsRe.length; k++) {
@@ -201,9 +203,11 @@ abstract sealed class NewtonStepKernel implements TileKernel permits NovaKernel,
         return (byte) nearest;
     }
 
-    /** The arrays of one tile, and room for a quotient. Belongs to a single call. */
+    /** The arrays of one tile, the roots, and room for a quotient. Belongs to a single call. */
     static final class Output {
 
+        private final double[] rootsRe;
+        private final double[] rootsIm;
         private final byte[] root;
         private final short[] iterations;
         private final float[] zRe;
@@ -212,7 +216,9 @@ abstract sealed class NewtonStepKernel implements TileKernel permits NovaKernel,
         private double qRe;
         private double qIm;
 
-        private Output(TileData data) {
+        private Output(TileData data, double[] rootsRe, double[] rootsIm) {
+            this.rootsRe = rootsRe;
+            this.rootsIm = rootsIm;
             root = data.bytes(NewtonKernel.ROOT);
             iterations = data.shorts(NewtonKernel.ITERATIONS);
             zRe = data.floats(NewtonKernel.Z_RE);
@@ -220,7 +226,13 @@ abstract sealed class NewtonStepKernel implements TileKernel permits NovaKernel,
             maxAbs = data.floats(NewtonKernel.MAX_ABS);
         }
 
-        private void store(int index, byte result, int n, double re, double im, double maxSquare) {
+        /** Puts a root elsewhere for the samples that follow. */
+        void moveRoot(int index, double re, double im) {
+            rootsRe[index] = re;
+            rootsIm[index] = im;
+        }
+
+        void store(int index, byte result, int n, double re, double im, double maxSquare) {
             root[index] = result;
             iterations[index] = (short) n;
             zRe[index] = toFloat(re);

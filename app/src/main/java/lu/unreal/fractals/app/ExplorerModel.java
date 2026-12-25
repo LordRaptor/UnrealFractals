@@ -57,7 +57,7 @@ final class ExplorerModel {
 
         static final Limit NONE = new Limit("");
         static final Limit PRECISION =
-                new Limit("Zoom limit reached: neighbouring pixels are too close for the precision of the numbers");
+                new Limit("Zoom limit reached: the numbers are not precise enough");
         static final Limit RANGE = new Limit("That is outside the range that can be used");
     }
 
@@ -390,12 +390,12 @@ final class ExplorerModel {
             return;
         }
         endGesture();
-        changeDesign(new Design(content.turned(viewport()), content.otherSide().viewport(), coloring()));
+        changeDesign(new Design(content.linkedTo(selectedPart()).turned(viewport()), content.otherSide().viewport(), coloring()));
     }
 
-    /** @param id of a part of the content; selects nothing if there is no such part */
+    /** @param id of a part of the content; usually selects nothing if there is no such part, see {@link FractalContent#selectable} */
     void selectPart(int id) {
-        selectedPart.set(content().parts().stream().anyMatch(part -> part.id() == id) ? id : ColoredPart.NONE);
+        selectedPart.set(content().selectable(id));
     }
 
     // Colors

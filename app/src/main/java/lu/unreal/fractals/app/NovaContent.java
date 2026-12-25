@@ -9,10 +9,8 @@ import lu.unreal.fractals.fractal.newton.NovaFractal;
 import lu.unreal.fractals.fractal.newton.NovaMapFormula;
 import lu.unreal.fractals.fractal.newton.NovaMapFractal;
 import lu.unreal.fractals.fractal.newton.NovaStart;
-import lu.unreal.fractals.fractal.newton.Root;
 
 import java.util.List;
-import java.util.Optional;
 
 /**
  * The roots and A of a Newton fractal with a marked point c, and the map of all c.
@@ -173,12 +171,8 @@ record NovaContent(boolean isMap, RootList roots, Factor factor, double epsilon,
     @Override
     public NovaContent takeOver(FractalContent other, boolean isContinued) {
         NovaContent changed = (NovaContent) RootsContent.super.takeOver(other, isContinued);
-        boolean isSameRoot = isContinued || position(start.root()).equals(changed.position(start.root()));
-        return start.other() != null || isSameRoot ? changed : changed.withStart(Start.ofRoot(FIRST_ID));
-    }
-
-    private Optional<Root> position(int id) {
-        return roots.find(id).map(RootEntry::position);
+        return start.other() != null || isSameRoot(start.root(), changed, isContinued) ? changed
+                : changed.withStart(Start.ofRoot(FIRST_ID));
     }
 
     @Override
@@ -189,11 +183,17 @@ record NovaContent(boolean isMap, RootList roots, Factor factor, double epsilon,
 
     @Override
     public String summary() {
-        return isMap ? "Map of c, " + describeRoots() : describeRoots() + ", " + status();
+        return isMap ? "Map of c, " + describeRoots() : describeRoots() + ", c = " + Numbers.exact(c.re(), c.im());
+    }
+
+    /** Because of c, it is not the root itself. */
+    @Override
+    public String whereItEnds() {
+        return "near";
     }
 
     @Override
     public String status() {
-        return "c = " + Numbers.exact(c.re(), c.im());
+        return "c = " + Numbers.brief(c.re(), c.im());
     }
 }

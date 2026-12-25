@@ -41,6 +41,8 @@ final class ExplorerView implements AutoCloseable {
     private final MainMenu menu;
     private final Sidebar sidebar;
     private final Scene scene;
+    /** Whether the Delete key is still down. It repeats then, but should only delete one thing. */
+    private boolean deleteHeld;
     /** Whether the window closes as soon as the final render has stopped. */
     private boolean closing;
 
@@ -78,6 +80,9 @@ final class ExplorerView implements AutoCloseable {
         scene.getStylesheets().add(ExplorerView.class.getResource("explorer.css").toExternalForm());
         // A filter sees keys before the control that has the focus.
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::keyPressed);
+        scene.addEventFilter(KeyEvent.KEY_RELEASED, event -> deleteHeld &= event.getCode() != KeyCode.DELETE);
+        // The key may be released where the window cannot see it.
+        scene.windowProperty().flatMap(Window::focusedProperty).orElse(false).subscribe(focused -> deleteHeld &= focused);
         // Enter in a field ends the input, so that keys such as Delete are meant for the picture again.
         scene.addEventHandler(ActionEvent.ACTION, event -> {
             if (event.getTarget() instanceof NumberField) {
@@ -238,8 +243,15 @@ final class ExplorerView implements AutoCloseable {
         }
         if (event.getCode() == KeyCode.HOME && !typing) {
             model.resetViewport();
-        } else if (event.getCode() == KeyCode.DELETE && !typing) {
-            controls.deleteSelected();
+        } else if (event.getCode() == KeyCode.DELETE) {
+            boolean repeated = deleteHeld;
+            deleteHeld = true;
+            if (typing) {
+                return;
+            }
+            if (!repeated) {
+                controls.deleteSelected();
+            }
         } else {
             return;
         }

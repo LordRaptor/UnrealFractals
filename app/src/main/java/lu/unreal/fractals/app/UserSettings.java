@@ -40,7 +40,7 @@ final class UserSettings implements AutoCloseable {
      * Sections that came after the first version and are folded until the user unfolds them. The settings of older versions do not
      * mention them, so it is the unfolded ones that are written.
      */
-    private static final Set<String> FOLDED_AT_FIRST = Set.of("nova-factor", "nova-polynomial");
+    private static final Set<String> FOLDED_AT_FIRST = Set.of("nova-factor", "nova-polynomial", "newton-map");
 
     private static final double MAX_WINDOW_SIDE = 100_000;
     /** The only fractal of older versions, which saved a single quality for the final render. */

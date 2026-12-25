@@ -131,6 +131,18 @@ class JuliaWindowTest extends WindowTest {
     }
 
     @Test
+    void theStatusBarSaysWhatIsUnderThePointer() throws Exception {
+        waitForFinalPicture();
+        Fx.run(() -> {
+            CanvasGeometry geometry = model.geometry();
+            mouse(pane, MouseEvent.MOUSE_MOVED, geometry.x(0), geometry.y(0), 0, false, true);
+            assertEquals("inside", text("#pointer-result"));
+            mouse(pane, MouseEvent.MOUSE_MOVED, geometry.x(0.5), geometry.y(1), 0, false, true);
+            assertTrue(text("#pointer-result").matches("[1-9]\\d* iterations"), text("#pointer-result"));
+        });
+    }
+
+    @Test
     void aDoubleClickOpensTheJuliaSetOfThatPlace() throws Exception {
         Fx.run(() -> {
             double x = model.geometry().x(-1);
@@ -439,7 +451,8 @@ class JuliaWindowTest extends WindowTest {
             assertTrue(map.isSelected());
             assertFalse(julia.isSelected());
             chooseFractal(NewtonModule.INSTANCE);
-            assertFalse(find("#side-switch", Node.class).isVisible());
+            assertTrue(find("#side-newton", ToggleButton.class).isSelected());
+            assertFalse(find("#side-newton-map", ToggleButton.class).isSelected());
             assertNull(view.scene().lookup("#side-julia"));
             assertFalse(find("#fractal-state", Node.class).isVisible());
             chooseFractal(MandelbrotModule.INSTANCE);

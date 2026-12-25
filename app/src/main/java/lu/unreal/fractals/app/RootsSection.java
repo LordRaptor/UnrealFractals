@@ -3,7 +3,9 @@ package lu.unreal.fractals.app;
 import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.css.PseudoClass;
+import javafx.event.EventTarget;
 import javafx.geometry.Bounds;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
@@ -79,12 +81,9 @@ final class RootsSection extends VBox {
 
         model.stateProperty().subscribe(state -> {
             showRoots(rootsModel.roots());
-            // What the picture can do is not visible in it.
-            boolean shown = rootsModel.areRootsShown();
-            mouseHint.setText(shown ? "In the picture, drag a root to move it, or double-click to add one. F1 shows more."
-                    : "The roots have no place on this map. Open the picture of c to drag them.");
-            addTooltip.setText(shown ? "Or double-click in the picture" : "In the middle of the picture of c");
-            randomTooltip.setText("At random places in the picture" + (shown ? "" : " of c"));
+            mouseHint.setText(rootsModel.mouseHint());
+            addTooltip.setText(rootsModel.addHint());
+            randomTooltip.setText("At random places in the picture" + (rootsModel.areRootsShown() ? "" : " of c"));
         });
         rootsModel.selectedRootProperty().subscribe(selected -> showSelected(rootsModel.selectedRoot()));
     }
@@ -173,13 +172,27 @@ final class RootsSection extends VBox {
             delete.setTooltip(new Tooltip("Delete this root"));
             delete.setOnAction(event -> rootsModel.removeRoot(id));
             getChildren().addAll(number, color, re, new Label("+"), im, new Label("i"), delete);
-            // Whatever is clicked or reached with the Tab key in this row, its root is selected.
-            addEventFilter(MouseEvent.MOUSE_PRESSED, event -> rootsModel.selectRoot(id));
-            focusWithinProperty().subscribe((before, focused) -> {
-                if (focused) {
+            // Whatever is clicked or reached with the Tab key in this row, its root is selected. If the picture is about that root,
+            // only a click beside the controls does that. Otherwise the picture would change while something else is meant.
+            List<Node> controls = List.of(color, re, im, delete);
+            addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
+                if (!rootsModel.isAboutSelectedRoot() || controls.stream().noneMatch(control -> isIn(event.getTarget(), control))) {
                     rootsModel.selectRoot(id);
                 }
             });
+            focusWithinProperty().subscribe((before, focused) -> {
+                if (focused && !rootsModel.isAboutSelectedRoot()) {
+                    rootsModel.selectRoot(id);
+                }
+            });
+        }
+
+        private static boolean isIn(EventTarget target, Node parent) {
+            Node node = target instanceof Node hit ? hit : null;
+            while (node != null && node != parent) {
+                node = node.getParent();
+            }
+            return node != null;
         }
 
         private NumberField coordinate(String name, ToDoubleFunction<Root> get, DoubleFunction<Root> change) {

@@ -5,6 +5,7 @@ import javafx.stage.Stage;
 import lu.unreal.fractals.coloring.NumberSetting;
 import lu.unreal.fractals.engine.Viewport;
 import lu.unreal.fractals.fractal.newton.ByRootModel;
+import lu.unreal.fractals.fractal.newton.NewtonFractal;
 import lu.unreal.fractals.fractal.newton.NovaMapFractal;
 import lu.unreal.fractals.fractal.newton.Root;
 import lu.unreal.fractals.scene.ImageSize;
@@ -28,7 +29,8 @@ import java.util.stream.Stream;
 /**
  * Measures how fluid the preview is in the real window: the viewport, a root or a color setting is changed before every screen update, as
  * if it was dragged, and every new picture on the screen is counted. Run it with {@code gradlew :app:previewSpeed}; it takes about
- * two and a half minutes, or less for only Nova with {@code -Ponly=nova}. See docs/benchmarks/preview.md.
+ * three minutes, or less for only one fractal with {@code -Ponly=nova} or {@code -Ponly=newton-map}. See
+ * docs/benchmarks/preview.md.
  *
  * <p>Latency is from the change until JavaFX starts drawing the picture that shows it. The graphics card and the screen
  * add their own delay, which cannot be seen from here.
@@ -46,7 +48,7 @@ final class PreviewSpeed {
         /** On the Julia side, this changes the large picture. */
         C("c"),
         /** On the map, only the small picture changes, and is what is measured. */
-        C_ON_THE_MAP("c, small picture");
+        C_ON_THE_MAP("the marked point, small picture");
 
         final String text;
 
@@ -106,7 +108,20 @@ final class PreviewSpeed {
         new PreviewSpeed(picture, Dragged.ROOT, null).measure("Nova");
     }
 
+    /** The root of the map goes around the black areas at about 2.05, and in the picture around where it is at first. */
+    private static void measureNewtonMap() throws Exception {
+        for (int degree : new int[]{3, 8}) {
+            NewtonContent map = rootsOnACircle(degree).turned(NewtonFractal.INSTANCE.startViewport());
+            new PreviewSpeed(map, Dragged.PICTURE, null).measure("Map of a root, degree " + degree);
+            new PreviewSpeed(map, Dragged.C_ON_THE_MAP, null).measure("Map of a root, degree " + degree);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
+        if (args.length > 0 && args[0].equals("newton-map")) {
+            measureNewtonMap();
+            System.exit(0);
+        }
         if (args.length > 0 && args[0].equals("nova")) {
             measureNova();
             System.exit(0);
@@ -121,6 +136,7 @@ final class PreviewSpeed {
         MandelbrotContent map = MandelbrotContent.START;
         new PreviewSpeed(map, Dragged.C_ON_THE_MAP, null).measure("Mandelbrot");
         new PreviewSpeed(MandelbrotContent.of(map.otherSide().definition()), Dragged.C, null).measure("Julia");
+        measureNewtonMap();
         measureNova();
         for (int samples : new int[]{1, 4}) {
             new PreviewSpeed(8, Dragged.COLOR_SETTING).measureRecoloring(samples);
@@ -245,6 +261,8 @@ final class PreviewSpeed {
     private void moveC(double angle) {
         if (isNova) {
             new NovaModel(model).moveTo(-0.44 + 0.08 * Math.cos(angle), 0.08 * Math.sin(angle));
+        } else if (roots instanceof NewtonModel newton && newton.isShown()) {
+            newton.moveTo(2.05 + 0.3 * Math.cos(angle), 0.3 * Math.sin(angle));
         } else {
             new MandelbrotModel(model).moveTo(-1 + 0.27 * Math.cos(angle), 0.27 * Math.sin(angle));
         }
@@ -295,7 +313,12 @@ final class PreviewSpeed {
     }
 
     private OtherSidePicture smallPicture() {
-        return view.controls() instanceof NovaControls nova ? nova.otherSide() : ((MandelbrotControls) view.controls()).otherSide();
+        return switch (view.controls()) {
+            case NovaControls nova -> nova.otherSide();
+            case NewtonControls newton -> newton.otherSide();
+            case MandelbrotControls mandelbrot -> mandelbrot.otherSide();
+            default -> throw new IllegalStateException("There is no small picture");
+        };
     }
 
     private LivePreview watched() {

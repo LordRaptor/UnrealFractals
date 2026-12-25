@@ -75,6 +75,7 @@ final class OtherSidePicture extends Region implements AutoCloseable {
         outputScale = sceneProperty().flatMap(Scene::windowProperty).flatMap(Window::outputScaleXProperty).orElse(1.0);
         outputScale.subscribe(() -> requestLayout());
         model.stateProperty().subscribe(state -> requestLayout());
+        model.selectedPartProperty().subscribe(selected -> requestLayout()); // it can decide which point is meant
         // Without a scene, another fractal is shown.
         Runnable visibilityChanged = () -> setActive(getScene() != null && unfolded.getValue());
         sceneProperty().subscribe(visibilityChanged);
@@ -188,8 +189,7 @@ final class OtherSidePicture extends Region implements AutoCloseable {
 
     /** The map is as it was left, because the point can be moved precisely there. A picture always is shown as a whole. */
     private Viewport viewport() {
-        FractalContent.OtherSide side = point.otherSide();
-        return point.isMapShown() ? side.definition().fractal().startViewport() : side.viewport();
+        return point.isMapShown() ? point.pictureViewport() : point.otherSide().viewport();
     }
 
     private CanvasGeometry geometry() {
@@ -266,7 +266,8 @@ final class OtherSidePicture extends Region implements AutoCloseable {
         if (!next.isPrecise(1) && next.viewport().height() < viewport().height()) {
             return model.refuse(ExplorerModel.Limit.PRECISION);
         }
-        FractalContent content = model.stateOf(point.module()).design().content();
+        // What is zoomed is what is seen here, also if that is due to the selection, which is not saved.
+        FractalContent content = model.stateOf(point.module()).design().content().linkedTo(model.selectedPart());
         FractalContent zoomed = content.withOtherSide(
                 new FractalContent.OtherSide(content.otherSide().definition(), next.viewport()));
         return model.turnWheel(this, () -> {

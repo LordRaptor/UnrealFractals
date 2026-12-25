@@ -38,6 +38,7 @@ signed, so Windows or an antivirus program may warn about it or block it; `./gra
 | Add several roots at random places | **Add random roots** in the sidebar |
 | Move a root | Drag its handle |
 | Select a root | Click its handle or its row in the sidebar |
+| Choose the root that a map is about | On the map: click its handle or its number in the sidebar, or use **Map of** |
 | Delete the selected root | Delete |
 | Change c of a Julia set or a Nova fractal | Drag its handle on the map, or drag on the small map in the sidebar |
 | Open the picture of a point | Double-click the point on the map |
@@ -56,6 +57,9 @@ signed, so Windows or an antivirus program may warn about it or block it; `./gra
 The sidebar has the exact numbers and the colors of the roots, the expanded polynomial, the factor A with a small pad to
 drag it on, the quality of the preview and of the final render, and the coloring. Undo covers the roots with their colors,
 A, epsilon, the view and the coloring. A scene is a JSON file with everything needed to get the same picture again.
+
+The status bar says what the picture shows under the pointer: at which root the point ends, with its number and the code of its color,
+or after how many iterations it escapes. Rest the pointer on a handle to see which root it is.
 
 The view can also be typed as numbers in the sidebar. While you move, the preview is calculated at a reduced resolution;
 it becomes sharp once you pause.
@@ -85,7 +89,7 @@ Otherwise both stay as you left them. After **New scene**, or after opening a fi
 
 A scene file contains only the fractal that is shown, and each needs a file of its own. When you close the app,
 it asks about unsaved changes of all of them. If you only looked around in a new scene, it does not ask, unless you moved c, or zoomed
-into a map or its picture at least 10 times or changed the iteration limit there.
+into a map or its picture at least 10 times or changed the iteration limit there. A Newton fractal itself does not count, only its map.
 The same goes for **New scene**, for opening a file and for opening a render. **New scene** and opening a file cannot be undone, but they only replace one fractal.
 
 The **Mandelbrot set** is a map: every point c of it stands for a **Julia set**. Both repeat z² + c; the map starts at 0 everywhere and asks which c
@@ -94,6 +98,16 @@ well-known values, and a small picture of the other side, which follows while yo
 place c precisely. The good places are on the edge of the black area. Folding the section stops the small picture.
 
 Each side keeps its own view and quality; the colors are the same for both. A scene file contains both sides, and undo covers c and the side.
+
+### Map of a root
+
+A Newton fractal has a map, too: choose **Map of a root** under **Fractal**. Every point of it is a position of the selected root, while the others stay where they are. The color says at which root
+the average of all of them ends up, and black that it never settles. Put two roots at −1 and 1, select a third one and zoom in at 2.95i: there is a small Mandelbrot set.
+
+- Drag the selected root, and the small picture shows the Newton fractal of its position. Double-click a point to put the root there and open that fractal.
+- Click the handle or the number of another root to see its map, or choose it under **Map of**. Dragging a root that is not selected, or typing its position, changes the map.
+- The map needs at least 3 roots. Until then, a double-click adds one. With exactly 3 and A = 1, a Newton fractal has black areas exactly where the map is black, if the iteration limit is high enough. With more roots or another A, the map misses many of them.
+- While the Newton fractal is shown, the section **Map of root ...** has a small map, on which you can drag to move the root. It is that of the selected root, and stays with it once you drag or zoom there. It is folded at first.
 
 Black are the points of the Mandelbrot and the Julia sets that do not
 escape within the iteration limit. If details look filled up after zooming in, raise **Iteration limit** under **Preview quality**, and under
@@ -149,7 +163,7 @@ Requires JDK 25. The commands work as written in PowerShell; in cmd, use `gradle
 | `./gradlew build` | Compiles everything and runs the tests |
 | `./gradlew :app:run` | Opens the explorer |
 | `./gradlew :core:jmh` | Runs the benchmarks (not part of `build`) |
-| `./gradlew :app:previewSpeed` | Measures the preview in the real window, about two and a half minutes, or less for only Nova with `-Ponly=nova`; see [the results](docs/benchmarks/preview.md) |
+| `./gradlew :app:previewSpeed` | Measures the preview in the real window, about three minutes, or less for only one fractal with `-Ponly=nova` or `-Ponly=newton-map`; see [the results](docs/benchmarks/preview.md) |
 | `./gradlew :core:exportSpeed` | Measures calculating and exporting a large print, about a minute and 0.6 GB; see [the results](docs/benchmarks/export.md) |
 | `./gradlew :app:appImage` | Makes `Unreal Fractals.exe` with its own Java runtime, about 90 MB |
 | `./gradlew :app:appIcon` | Draws the icon again from the scenes in `app/src/icon` |

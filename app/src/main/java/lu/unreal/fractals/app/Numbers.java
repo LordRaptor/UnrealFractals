@@ -1,6 +1,7 @@
 package lu.unreal.fractals.app;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.math.RoundingMode;
 import java.util.Locale;
 import java.util.OptionalDouble;
@@ -52,6 +53,15 @@ final class Numbers {
     /** A complex number that reads back as exactly the same one. */
     static String exact(double re, double im) {
         return exact(re) + (im < 0 ? " - " : " + ") + exact(Math.abs(im)) + "i";
+    }
+
+    /** A complex number with at most six digits that count in each part, where there is little space. */
+    static String brief(double re, double im) {
+        return exact(brief(re), brief(im));
+    }
+
+    private static double brief(double value) {
+        return BigDecimal.valueOf(value).round(new MathContext(6)).doubleValue();
     }
 
     /** Rounds to a power of ten that is at most a tenth of the resolution, which cannot be seen but is easier to read. */

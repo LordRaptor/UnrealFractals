@@ -2,12 +2,12 @@ package lu.unreal.fractals.app;
 
 import lu.unreal.fractals.fractal.Fractal;
 import lu.unreal.fractals.fractal.FractalDefinition;
-import lu.unreal.fractals.fractal.newton.NewtonFormula;
 import lu.unreal.fractals.fractal.newton.NewtonFractal;
+import lu.unreal.fractals.fractal.newton.NewtonMapFractal;
 
 import java.util.List;
 
-/** Newton fractals in the app. Their classes begin with Newton, Root, Factor or Polynomial. */
+/** Newton fractals and the map of a root in the app. Their classes begin with Newton, Root, Factor or Polynomial. */
 final class NewtonModule implements FractalModule {
 
     static final NewtonModule INSTANCE = new NewtonModule();
@@ -22,7 +22,12 @@ final class NewtonModule implements FractalModule {
 
     @Override
     public List<Fractal<?>> fractals() {
-        return List.of(NewtonFractal.INSTANCE);
+        return List.of(NewtonMapFractal.INSTANCE, NewtonFractal.INSTANCE);
+    }
+
+    @Override
+    public List<String> sideNames() {
+        return List.of("Map of a root", "Newton fractal");
     }
 
     @Override
@@ -32,9 +37,13 @@ final class NewtonModule implements FractalModule {
 
     @Override
     public FractalContent read(FractalDefinition<?> definition, List<Integer> partColors) {
-        NewtonFormula formula = (NewtonFormula) definition.parameters();
-        RootList roots = partColors.isEmpty() ? RootList.of(formula.roots()) : RootList.of(formula.roots(), partColors);
-        return new NewtonContent(roots, new Factor(formula.aRe(), formula.aIm()), formula.epsilon());
+        return NewtonContent.of(definition, partColors);
+    }
+
+    /** Only finding a place on the map is work. */
+    @Override
+    public boolean isViewWorthKeeping(SceneState before, SceneState now) {
+        return FractalModule.wasAPlaceFoundOn(NewtonMapFractal.INSTANCE, before, now);
     }
 
     @Override
