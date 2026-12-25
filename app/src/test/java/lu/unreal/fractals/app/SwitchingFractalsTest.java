@@ -345,6 +345,8 @@ class SwitchingFractalsTest extends WindowTest {
             assertTrue(view.document().mayLeave());
             assertTrue(read(folder.resolve("newton.json")).contains("\"newton\""));
             assertTrue(read(folder.resolve("disc.json")).contains("\"disc\""), "it was not replaced");
+            assertEquals("disc.json - Unreal Fractals", stage.getTitle(), "shown again");
+            chooseNewton();
             assertEquals("newton.json - Unreal Fractals", stage.getTitle());
         });
     }

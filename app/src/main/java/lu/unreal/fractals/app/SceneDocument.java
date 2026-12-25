@@ -195,7 +195,7 @@ final class SceneDocument {
         if (file != null) {
             return saveTo(module, file);
         }
-        model.returnTo(module);
+        model.visit(module);
         return saveAs();
     }
 
@@ -248,15 +248,13 @@ final class SceneDocument {
         modules.remove(shown);
         modules.addFirst(shown);
         List<SceneFile> unsaved = modules.stream().map(this::fileOf).filter(SceneFile::isUnsaved).toList();
-        if (unsaved.size() < 2) {
-            return unsaved.stream().allMatch(scene -> mayLeave(scene.module()));
+        boolean leaves = unsaved.size() < 2 ? unsaved.stream().allMatch(scene -> mayLeave(scene.module()))
+                : dialogs().askWhatToSave(unsaved).map(toSave -> toSave.stream().allMatch(scene -> save(scene.module())))
+                        .orElse(false);
+        if (leaves) {
+            model.visit(shown);
         }
-        Optional<List<SceneFile>> toSave = dialogs().askWhatToSave(unsaved);
-        if (toSave.isEmpty() || !toSave.get().stream().allMatch(scene -> save(scene.module()))) {
-            return false;
-        }
-        model.returnTo(shown);
-        return true;
+        return leaves;
     }
 
     /** Asks before the scene of one fractal is lost, whatever the reason. */
@@ -281,7 +279,7 @@ final class SceneDocument {
 
     /** Shows the fractal first, because the question should be about what can be seen. */
     private boolean mayDiscard(FractalModule module) {
-        model.returnTo(module);
+        model.visit(module);
         return mayDiscard();
     }
 
@@ -308,7 +306,7 @@ final class SceneDocument {
         try {
             codec.save(state.toScene(), target);
         } catch (IOException e) {
-            model.returnTo(module);
+            model.visit(module);
             dialogs().showError("The scene could not be saved", target.getFileName() + "\n\n" + describe(e));
             return false;
         }

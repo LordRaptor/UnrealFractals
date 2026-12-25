@@ -334,6 +334,144 @@ class UnsavedScenesTest {
         assertEquals(List.of("* not saved yet", "a.json", "* not saved yet"), marks());
     }
 
+    // Undo after the question
+
+    /** Every state from here on with undo, and back with redo. Ends where it began. */
+    private List<SceneState> history() {
+        List<SceneState> states = new ArrayList<>();
+        int undone = 0;
+        for (; model.canUndoProperty().get(); undone++) {
+            model.undo();
+            states.add(model.state());
+        }
+        for (int i = 0; i < undone; i++) {
+            model.redo();
+            states.add(model.state());
+        }
+        int redone = 0;
+        for (; model.canRedoProperty().get(); redone++) {
+            model.redo();
+            states.add(model.state());
+        }
+        for (int i = 0; i < redone; i++) {
+            model.undo();
+        }
+        return states;
+    }
+
+    /** Whether everything, one or nothing is saved, and also if the app stays open because of a render. */
+    @Test
+    void askingLeavesUndoAndRedoAsTheyAre() {
+        changeAll();
+        nova.moveRoot(1, 4, 4);
+        model.undo();
+        List<SceneState> before = history();
+        SceneState shown = model.state();
+        for (UnsavedChanges answer : List.of(UnsavedChanges.CANCEL, UnsavedChanges.DISCARD, UnsavedChanges.SAVE)) {
+            dialogs.answer = answer;
+            dialogs.firstFiles.addAll(List.of(folder.resolve("nova.json"), folder.resolve("newton.json")));
+            dialogs.file = folder.resolve("m.json");
+            assertEquals(answer != UnsavedChanges.CANCEL, document.mayLeave());
+            assertEquals(shown, model.state());
+            assertTrue(model.canRedoProperty().get());
+            assertEquals(before, history(), answer.toString());
+        }
+        assertEquals(List.of("newton.json", "nova.json", "m.json"), marks());
+    }
+
+    @Test
+    void theShortQuestionAlsoLeavesThemAsTheyAre() {
+        change(NEWTON);
+        choose(MANDELBROT);
+        model.undo();
+        model.redo();
+        SceneState shown = model.state();
+        List<SceneState> before = history();
+        dialogs.answer = UnsavedChanges.DISCARD;
+        assertTrue(document.mayLeave());
+        assertEquals(shown, model.state(), "as before, if the app stays open because of a render");
+        assertEquals(before, history());
+        dialogs.answer = UnsavedChanges.CANCEL;
+        assertFalse(document.mayLeave());
+        assertEquals(NEWTON, model.module());
+        assertEquals(before.size(), history().size());
+    }
+
+    /** The app stays at another fractal than before. */
+    @Test
+    void undoGoesOnWhereItWasAfterACancelledFileDialog() {
+        changeAll();
+        nova.moveRoot(1, 4, 4);
+        nova.moveRoot(1, 5, 5);
+        model.undo();
+        dialogs.answer = UnsavedChanges.SAVE;
+        dialogs.unticked.add(NOVA);
+        dialogs.file = null;
+        for (int expected : new int[]{5, 4, 3}) {
+            assertFalse(document.mayLeave());
+            assertEquals(NEWTON, model.module());
+            if (expected == 5) {
+                model.redo();
+            } else {
+                model.undo();
+            }
+            assertEquals(NOVA, model.module());
+            assertEquals(new Root(expected, expected), nova.roots().positions().getFirst());
+        }
+    }
+
+    /** From then on, showing it is a step like choosing it. */
+    @Test
+    void aChangeAfterACancelledFileDialogCanBeUndone() {
+        changeAll();
+        SceneState last = model.state();
+        dialogs.answer = UnsavedChanges.SAVE;
+        dialogs.unticked.add(NOVA);
+        dialogs.file = null;
+        assertFalse(document.mayLeave());
+        assertEquals(NEWTON, model.module());
+        SceneState stopped = model.state();
+        newton.moveRoot(1, 2, 2);
+        model.undo();
+        assertEquals(NOVA, model.module(), "it was there already, so this was no change");
+        model.redo();
+        assertFalse(document.mayLeave());
+        newton.moveRoot(1, 6, 6);
+        model.undo();
+        assertEquals(stopped, model.state());
+        model.undo();
+        assertEquals(last, model.state());
+        model.redo();
+        model.redo();
+        assertEquals(new Root(6, 6), newton.roots().positions().getFirst());
+        assertFalse(model.canRedoProperty().get());
+    }
+
+    /** Also what begins with a trial, or with choosing another fractal. */
+    @Test
+    void everythingElseWorksWhereItStopped() {
+        for (int i = 0; i < 2; i++) {
+            changeAll();
+            SceneState last = model.state();
+            dialogs.answer = UnsavedChanges.SAVE;
+            dialogs.unticked.add(NOVA);
+            dialogs.file = null;
+            assertFalse(document.mayLeave());
+            SceneState stopped = model.state();
+            if (i == 0) {
+                assertTrue(newton.tryArrangement(RootArrangement.START.withPattern(RootPattern.of(RootPattern.Kind.LINE))));
+                model.cancelTrial();
+                assertEquals(stopped, model.state());
+            } else {
+                choose(MANDELBROT);
+                model.undo();
+                assertEquals(stopped, model.state());
+            }
+            model.undo();
+            assertEquals(last, model.state());
+        }
+    }
+
     @Test
     void aTrialIsAppliedAndSaved() {
         change(MANDELBROT);

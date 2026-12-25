@@ -87,6 +87,8 @@ final class ExplorerModel {
     private final History<Step> history;
     /** Whether a fractal has something that must not be replaced by what comes along from another one. */
     private Predicate<FractalModule> ownWork = remembered::containsKey;
+    /** Whether another fractal is shown than in the current step, see {@link #visit}. Never during a trial. */
+    private boolean visiting;
     private final ReadOnlyBooleanWrapper canUndo = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper canRedo = new ReadOnlyBooleanWrapper();
     /**
@@ -295,7 +297,7 @@ final class ExplorerModel {
 
     /** What {@link #cancelTrial} goes back to. The same as {@link #content} if there is no trial. */
     FractalContent contentWithoutTrial() {
-        return history.current().design().content();
+        return trial == null ? content() : history.current().design().content();
     }
 
     /**
@@ -307,6 +309,7 @@ final class ExplorerModel {
      */
     void tryContent(FractalContent content) {
         if (modules.of(content.definition()).equals(module())) {
+            endVisit();
             trial = content.withViewOf(content());
             show(state().withDesign(shownDesign()));
             trialActive.set(true);
@@ -347,7 +350,7 @@ final class ExplorerModel {
             cancelTrial();
             return;
         }
-        FractalModule before = module();
+        FractalModule before = moduleOf(history.current());
         if (gesture == null && history.undo()) {
             if (!isOf(before, history.current())) {
                 // It can have taken something over from the fractal that comes back, which is also undone.
@@ -367,12 +370,17 @@ final class ExplorerModel {
 
     /** If it is of another fractal than the one shown, everything that undo does not cover is as it was left there. */
     private void showCurrentDesign() {
+        visiting = false;
         Design design = history.current().design();
-        show(stateOf(modules.of(design.content().definition())).withDesign(design));
+        show(stateOf(moduleOf(history.current())).withDesign(design));
+    }
+
+    private FractalModule moduleOf(Step step) {
+        return modules.of(step.design().content().definition());
     }
 
     private boolean isOf(FractalModule module, Step step) {
-        return modules.of(step.design().content().definition()).equals(module);
+        return moduleOf(step).equals(module);
     }
 
     // Scenes
@@ -389,6 +397,7 @@ final class ExplorerModel {
         FractalModule module = modules.of(scene.definition());
         history.replace(new Step(scene.design(), null), step -> isOf(module, step));
         history.updateAll(step -> new Step(step.design(), null));
+        visiting = false;
         loadCount.set(loadCount.get() + 1);
         show(scene);
     }
@@ -416,6 +425,8 @@ final class ExplorerModel {
         if (module.equals(module())) {
             return;
         }
+        endGesture();
+        endVisit();
         SceneState next = remembered.containsKey(module) ? remembered.get(module)
                 : start.withFrameShape(state().frameShape()).withOutputSize(state().outputSize());
         FractalContent target = next.design().content();
@@ -427,21 +438,31 @@ final class ExplorerModel {
                 passed = content().shared();
             }
         }
-        change(next, passed);
+        applyTrial();
+        history.change(new Step(next.design(), passed), null);
+        show(next);
     }
 
-    /** Shows another fractal exactly as it was left. This can be undone. */
-    void returnTo(FractalModule module) {
+    /**
+     * Shows a fractal exactly as it was left, for a question about it. This is no step: undo and redo go on from where they were,
+     * whatever is shown. Only a change that is made here makes it one, before that of the change.
+     */
+    void visit(FractalModule module) {
+        endGesture();
+        applyTrial();
         if (!module.equals(module())) {
-            change(stateOf(module), history.current().passed());
+            visiting = !isOf(module, history.current());
+            show(stateOf(module));
         }
     }
 
-    private void change(SceneState ofOtherFractal, Object passed) {
-        endGesture();
-        applyTrial();
-        history.change(new Step(ofOtherFractal.design(), passed), null);
-        show(ofOtherFractal);
+    /** From now on, the fractal being shown is what undo and redo are about. */
+    private void endVisit() {
+        if (visiting) {
+            visiting = false;
+            history.change(new Step(state().design(), history.current().passed()), null);
+            historyChanged();
+        }
     }
 
     /**
@@ -610,6 +631,10 @@ final class ExplorerModel {
     }
 
     private void changeDesign(Design design) {
+        if (visiting && design.equals(state().design())) {
+            return;
+        }
+        endVisit();
         if (trial != null && !design.content().differsOnlyInView(trial)) {
             applyTrial();
         }

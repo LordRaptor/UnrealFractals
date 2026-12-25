@@ -52,15 +52,11 @@ class NovaSidesTest {
         return ofFractal.roots().colors();
     }
 
-    /** The questions when leaving the app, all answered with "do not save". Afterwards, there is nothing to redo. */
+    /** The questions when leaving the app, all answered with "do not save". */
     private List<String> questions() {
         dialogs.calls.clear();
         dialogs.answer = UnsavedChanges.DISCARD;
-        SceneState shown = model.state();
         assertTrue(document.mayLeave());
-        while (!model.state().equals(shown)) {
-            model.undo(); // a question shows its fractal, which is a step of its own
-        }
         return List.copyOf(dialogs.calls);
     }
 
