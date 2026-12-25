@@ -39,6 +39,10 @@ interface FractalControls {
      */
     EventHandler<MouseEvent> mouseHandler(PreviewPane pane);
 
+    /** The window lost the focus. If the mouse button is released now, nobody may see it. */
+    default void windowLeft() {
+    }
+
     /** For what is under the mouse, or null. Call {@link PreviewPane#updateCursor} when it changes. */
     default Cursor cursor() {
         return null;

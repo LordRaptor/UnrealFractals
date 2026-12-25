@@ -87,6 +87,13 @@ final class NewtonControls implements FractalControls {
     }
 
     @Override
+    public void windowLeft() {
+        if (mouse != null) {
+            mouse.windowLeft();
+        }
+    }
+
+    @Override
     public Cursor cursor() {
         return mouse == null ? null : mouse.cursor();
     }

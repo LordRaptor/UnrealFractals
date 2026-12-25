@@ -37,9 +37,14 @@ final class RootMouseHandler implements EventHandler<MouseEvent> {
     private double offsetY;
     /** Where the dragged root was in the beginning. */
     private Root start;
-    /** Where the dragged root would be on the canvas without snapping, or null before the first movement. */
+    /**
+     * Where the dragged root would be on the canvas without snapping, or null as long as only a movement of the mouse can tell: before
+     * the first one, and after {@link #windowLeft}.
+     */
     private Point2D wanted;
     private boolean isSnapping;
+    /** The view for which the crossing was looked for. */
+    private CanvasGeometry snappedIn;
     /** Whether the dragged root is on a crossing of the grid because of that. */
     private boolean isOnCrossing;
     private int hovered = RootList.NONE;
@@ -67,6 +72,12 @@ final class RootMouseHandler implements EventHandler<MouseEvent> {
             }
         });
         pane.addEventFilter(KeyEvent.ANY, this::keyChanged);
+        // This changes last, so everything else already fits the new view. Moving the root changes it again, but not the view.
+        model.previewRequestProperty().subscribe(request -> {
+            if (dragged != RootList.NONE && wanted != null && isSnapping && !model.geometry().equals(snappedIn)) {
+                moveDragged();
+            }
+        });
         // Handles can also come and go while the pointer rests.
         model.stateProperty().subscribe(this::updateHover);
         model.geometryProperty().subscribe(this::updateHover);
@@ -163,7 +174,16 @@ final class RootMouseHandler implements EventHandler<MouseEvent> {
         }
     }
 
+    /**
+     * From now on, the button may be released without this being told. The next movement of the mouse says whether it was, and until then
+     * nothing else moves the root. The drag does not end here, because the button can still be down.
+     */
+    void windowLeft() {
+        wanted = null;
+    }
+
     private void moveDragged() {
+        snappedIn = model.geometry();
         Root free = rootsModel.rootAt(wanted.getX(), wanted.getY());
         Optional<Root> crossing = isSnapping ? crossingNear(free) : Optional.empty();
         Root target = crossing.orElse(free);

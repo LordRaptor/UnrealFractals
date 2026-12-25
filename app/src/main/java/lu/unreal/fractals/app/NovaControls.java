@@ -102,6 +102,13 @@ final class NovaControls implements FractalControls {
     }
 
     @Override
+    public void windowLeft() {
+        if (rootMouse != null) {
+            rootMouse.windowLeft();
+        }
+    }
+
+    @Override
     public Cursor cursor() {
         Cursor ofPoint = pointMouse == null ? null : pointMouse.cursor();
         return ofPoint != null || rootMouse == null ? ofPoint : rootMouse.cursor();

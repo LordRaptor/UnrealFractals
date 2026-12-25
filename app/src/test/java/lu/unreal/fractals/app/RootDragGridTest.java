@@ -4,10 +4,13 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.Region;
 import javafx.event.Event;
 import lu.unreal.fractals.engine.Viewport;
 import lu.unreal.fractals.fractal.newton.Root;
 import org.junit.jupiter.api.Test;
+
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -222,6 +225,128 @@ class RootDragGridTest extends WindowTest {
             letGo();
             shift(true);
             assertEquals(free, position(1), "nothing is dragged");
+        });
+    }
+
+    /** Also if the mouse does not move, so that the root is always on the grid being shown. */
+    @Test
+    void aSnappedRootFollowsEveryChangeOfTheView() throws Exception {
+        Fx.run(() -> {
+            Region root = (Region) view.scene().getRoot();
+            double width = root.getWidth();
+            double height = root.getHeight();
+            for (Notation notation : Notation.values()) {
+                settings.notationProperty().set(notation);
+                model.load(model.state());
+                layout();
+                SceneState before = model.state();
+                double x = x(0.7137);
+                double y = y(0.2871);
+                press(1, 0);
+                move(0.7137, 0.2871, true);
+                assertIsOnCrossingNear(x, y);
+                for (double wheel : new double[]{40, -40}) {
+                    for (int i = 0; i < 20; i++) {
+                        scroll(x, y, 0, wheel);
+                        layout();
+                        assertIsOnCrossingNear(x, y);
+                    }
+                }
+                scroll(x, y, 0, -200);
+                layout();
+                assertIsOnCrossingNear(x, y);
+                press(pane, KeyCode.HOME);
+                layout();
+                assertIsOnCrossingNear(x, y);
+                model.setViewport(new Viewport(0.5, 0.5, 1.5));
+                layout();
+                assertIsOnCrossingNear(x, y);
+                for (double factor : new double[]{0.8, 0.9, 1}) {
+                    root.resize(width * factor, height * factor);
+                    layout();
+                    assertIsOnCrossingNear(x, y);
+                }
+                letGo();
+                model.undo();
+                assertEquals(before, model.state(), "one step");
+                assertFalse(model.canUndoProperty().get());
+            }
+        });
+    }
+
+    private void assertIsOnCrossingNear(double x, double y) {
+        Optional<Offset> nearest = new DragGrid(model.geometry(), settings.notation())
+                .nearest(model.geometry().re(x), model.geometry().im(y));
+        Root now = position(1);
+        // Far into a zoom there may be no crossing between two rays.
+        assertEquals(nearest.map(place -> new Root(place.x(), place.y())).orElseGet(() -> newton.rootAt(x, y)), now);
+        assertTrue(now.re() >= model.geometry().re(0) && now.re() <= model.geometry().re(pane.getWidth()), "in sight");
+        assertTrue(now.im() <= model.geometry().im(0) && now.im() >= model.geometry().im(pane.getHeight()), "in sight");
+        assertEquals(model.geometry(), pane.dragGrid().grid().geometry());
+        assertEquals(x(now.re()), handles().getChildren().getFirst().getLayoutX(), 1e-6);
+        if (nearest.isEmpty()) {
+            return;
+        }
+        assertEquals(settings.notation() == Notation.POLAR ? PolarPoint.of(now.re(), now.im()).toString()
+                : Numbers.exact(now.re(), now.im()), label());
+        if (settings.notation() == Notation.CARTESIAN) {
+            assertEquals(Numbers.exact(now.re()), text("#root-1-re"));
+        }
+    }
+
+    /** Between two rays there is no crossing, so it is where the pointer holds it. */
+    @Test
+    void withoutACrossingInSightTheRootIsAtThePointer() throws Exception {
+        Fx.run(() -> {
+            settings.notationProperty().set(Notation.POLAR);
+            double x = x(0.71);
+            double y = y(0.29);
+            press(1, 0);
+            move(0.71, 0.29, true);
+            scroll(x, y, 0, 40 * 30);
+            layout();
+            assertEquals(newton.rootAt(x, y), position(1));
+            letGo();
+        });
+    }
+
+    @Test
+    void withoutShiftZoomingDoesNotMoveTheRoot() throws Exception {
+        Fx.run(() -> {
+            press(1, 0);
+            move(0.71, 0.29, false);
+            Root before = position(1);
+            scroll(50, 50, 0, 200);
+            layout();
+            assertEquals(before, position(1));
+            letGo();
+            model.zoomAt(50, 50, 2);
+            assertEquals(before, position(1));
+        });
+    }
+
+    /** The button may have been released where the window could not see it. */
+    @Test
+    void whileTheWindowHasNoFocusOnlyAMovementContinuesTheDrag() throws Exception {
+        Fx.run(() -> {
+            press(1, 0);
+            move(0.53, 0.33, false);
+            Root free = position(1);
+            view.controls().windowLeft();
+            shift(true);
+            assertEquals(free, position(1));
+            move(0.53, 0.33, true);
+            Root onCrossing = position(1);
+            assertEquals(snapped(free), onCrossing);
+            view.controls().windowLeft();
+            shift(false);
+            scroll(50, 50, 0, 200);
+            assertEquals(onCrossing, position(1));
+            move(0.53, 0.33, false);
+            assertEquals(newton.rootAt(x(0.53), y(0.33)), position(1), "the button was still down");
+            shift(true);
+            assertEquals(snapped(free), position(1));
+            letGo();
         });
     }
 
