@@ -149,6 +149,47 @@ class ExportWindowTest extends WindowTest {
         assertEquals(120, ImageIO.read(image.toFile()).getWidth());
     }
 
+    /** The dialog leaves the main window usable, so roots can still be arranged then. */
+    @Test
+    void startingARenderAppliesATrialFromAfterTheDialogWasOpened() throws Exception {
+        openExportDialog();
+        Fx.run(() -> {
+            fire("arrange-roots");
+            find("#arrange-radius", TextField.class).setText("1.5");
+            assertTrue(model.trialProperty().get());
+        });
+        waitForAnswer();
+        SceneState seen = model.state();
+        Fx.run(() -> button(EXPORT, "export-start").fire());
+        assertFalse(model.trialProperty().get());
+        assertEquals(seen.definition(), model.state().definition());
+        waitFor(Phase.FINISHED);
+        Fx.run(() -> {
+            model.undo();
+            assertFalse(model.canUndoProperty().get());
+        });
+        openRenders(1);
+        assertEquals(seen.definition(), Fx.call(() -> list().getItems().getFirst().render().settings().definition()));
+    }
+
+    @Test
+    void openingAStoredRenderAppliesATrial() throws Exception {
+        export();
+        Fx.run(() -> fire("arrange-roots"));
+        SceneState seen = model.state();
+        openRenders(1);
+        assertFalse(model.trialProperty().get());
+        assertEquals(seen, model.state());
+        Fx.run(() -> { // the dialog leaves the main window usable, too
+            model.undo();
+            fire("arrange-roots");
+            dialogs.answer = Dialogs.UnsavedChanges.CANCEL;
+            button(OPEN_RENDER, "render-load-scene").fire();
+            assertFalse(model.trialProperty().get());
+            assertEquals(seen, model.state());
+        });
+    }
+
     /** What somebody does who sees the app for the first time, only with the mouse and keyboard. */
     @Test
     void aFirstVisit() throws Exception {
