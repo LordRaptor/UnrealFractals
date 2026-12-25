@@ -66,7 +66,7 @@ counterclockwise from the right. For example, `1 ∠ 90°` is i. Changing this n
 Rest the pointer on a field to see the whole position in both ways.
 
 While you drag a root in the large picture, a faint grid appears, and the position is shown beside the root. The grid has squares, or circles and rays every
-15° with **distance ∠ angle°**. Hold **Shift** to put the root exactly on the nearest crossing in sight. The grid is never part of an exported image.
+15° with **distance ∠ angle°**. The lines become finer as you zoom in, and so do the rays once 0 is far enough outside the picture. Hold **Shift** to put the root exactly on the nearest crossing in sight. The grid is never part of an exported image.
 
 **Arrange roots** puts roots in a circle, in rings, on a line, in a grid or along a spiral. Choose whether all existing roots move there, in the order of the
 list, or new ones are added, so that patterns can be combined. The picture shows the result at once, but it is only a trial: **Apply** keeps it as one step
