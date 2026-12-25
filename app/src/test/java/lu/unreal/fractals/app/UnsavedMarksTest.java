@@ -136,7 +136,7 @@ class UnsavedMarksTest extends WindowTest {
                         view.document().filesProperty().get().stream().map(SceneFile::mark).toList());
             }
             assertEquals("stop render", dialogs.calls.getLast());
-            assertFalse(view.exports().status().toString().isEmpty());
+            assertTrue(view.exports().isBusy());
             view.exports().cancel();
         });
     }
