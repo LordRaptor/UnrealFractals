@@ -3,6 +3,7 @@ package lu.unreal.fractals.app;
 import lu.unreal.fractals.engine.Viewport;
 import org.junit.jupiter.api.Test;
 
+import java.awt.geom.Line2D;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -111,6 +112,95 @@ class DragGridTest {
         }
     }
 
+    /** In points of the canvas, from 0 to the nearest place in sight and to the middle. */
+    private static double distanceOfZero(DragGrid grid, boolean toMiddle) {
+        CanvasGeometry geometry = grid.geometry();
+        double x = geometry.x(0);
+        double y = geometry.y(0);
+        return toMiddle ? Math.hypot(x - geometry.width() / 2, y - geometry.height() / 2)
+                : Math.hypot(x - Math.clamp(x, 0, geometry.width()), y - Math.clamp(y, 0, geometry.height()));
+    }
+
+    @Test
+    void raysAreFinerFarFromZero() {
+        assertEquals(15, grid(Notation.POLAR, 0, 0, 4).angleStep());
+        assertEquals(15, grid(Notation.POLAR, 2.5, 0, 4).angleStep(), "0 is just outside");
+        assertEquals(5, grid(Notation.POLAR, 4, 0, 4).angleStep());
+        assertEquals(0.02, grid(Notation.POLAR, 1.7, 0.2, 0.01).angleStep());
+        int fine = 0;
+        for (DragGrid grid : atRandom(Notation.POLAR)) {
+            double step = grid.angleStep();
+            double nearest = distanceOfZero(grid, false) * Math.toRadians(step);
+            double middle = distanceOfZero(grid, true) * Math.toRadians(step);
+            if (step == 15) {
+                assertTrue(nearest < 60.1 || middle < 120.1, grid + ": " + nearest + ", " + middle);
+                continue;
+            }
+            fine++;
+            assertTrue(step <= 5 && List.of("1", "2", "5").contains(
+                    BigDecimal.valueOf(step).stripTrailingZeros().unscaledValue().toString()), step + "");
+            assertTrue(nearest > 19.99 && middle > 39.99, grid + ": " + nearest + ", " + middle);
+            assertTrue(nearest < 50.1 || middle < 100.1, "not finer than needed: " + grid + ": " + nearest + ", " + middle);
+        }
+        assertTrue(fine > 1500, fine + "");
+    }
+
+    @Test
+    void raysAre15DegreesApartWheneverZeroIsInSight() {
+        for (DragGrid grid : atRandom(Notation.POLAR)) {
+            if (distanceOfZero(grid, false) < 200) {
+                assertEquals(15, grid.angleStep(), grid.toString());
+            }
+        }
+    }
+
+    /** Whatever place is looked at, the ray and the circle next to it are drawn there. */
+    @Test
+    void noLineIsMissing() {
+        Random random = new Random(11);
+        for (DragGrid grid : atRandom(Notation.POLAR)) {
+            CanvasGeometry geometry = grid.geometry();
+            List<DragGrid.Line> lines = grid.lines();
+            for (int i = 0; i < 5; i++) {
+                double re = geometry.re(random.nextDouble(geometry.width()));
+                double im = geometry.im(random.nextDouble(geometry.height()));
+                double radius = Math.hypot(re, im);
+                double degrees = Math.toDegrees(Math.atan2(im, re));
+                Offset onRay = Offset.polar(radius, Math.rint(degrees / grid.angleStep()) * grid.angleStep());
+                if (isInside(grid, onRay, 1) && radius * pointsPerUnit(grid) > 41) {
+                    assertTrue(isOnLine(grid, lines, onRay), grid + ": ray at " + onRay);
+                }
+                Offset onCircle = Offset.polar(Math.rint(radius / grid.step()) * grid.step(), degrees);
+                if (isInside(grid, onCircle, 1) && Math.hypot(onCircle.x(), onCircle.y()) > 0) {
+                    assertTrue(isOnLine(grid, lines, onCircle), grid + ": circle at " + onCircle);
+                }
+            }
+        }
+    }
+
+    private static boolean isOnLine(DragGrid grid, List<DragGrid.Line> lines, Offset place) {
+        double x = grid.geometry().x(place.x());
+        double y = grid.geometry().y(place.y());
+        return lines.stream().map(DragGrid.Line::points).anyMatch(points -> {
+            for (int i = 0; i + 3 < points.length; i += 2) {
+                if (Line2D.ptSegDist(points[i], points[i + 1], points[i + 2], points[i + 3], x, y) < 0.8) {
+                    return true;
+                }
+            }
+            return false;
+        });
+    }
+
+    @Test
+    void theAxesAreStrongerAtEveryZoom() {
+        DragGrid grid = grid(Notation.POLAR, 0, -300, 1);
+        assertTrue(grid.angleStep() < 0.1);
+        List<DragGrid.Line> axes = grid.lines().stream().filter(DragGrid.Line::isAxis).toList();
+        assertEquals(1, axes.size());
+        assertEquals(450, axes.getFirst().points()[0], 1e-6);
+        assertTrue(grid(Notation.POLAR, 212, -212.3, 0.1).lines().stream().noneMatch(DragGrid.Line::isAxis));
+    }
+
     @Test
     void onlyAFewLinesAreDrawnAndNoneFarOutside() {
         for (Notation notation : Notation.values()) {
@@ -118,7 +208,7 @@ class DragGridTest {
                 CanvasGeometry geometry = grid.geometry();
                 double diagonal = Math.hypot(geometry.width(), geometry.height());
                 List<DragGrid.Line> lines = grid.lines();
-                assertTrue(lines.size() <= 2 * diagonal / 39 + 26, grid + ": " + lines.size());
+                assertTrue(lines.size() <= 3 * diagonal / 39 + 26, grid + ": " + lines.size());
                 int numbers = lines.stream().mapToInt(line -> line.points().length).sum();
                 assertTrue(numbers < 120_000, grid + ": " + numbers);
                 assertTrue(lines.stream().flatMapToDouble(line -> DoubleStream.of(line.points()))
@@ -157,6 +247,9 @@ class DragGridTest {
         assertEquals(new PolarPoint(0.5, 45).toOffset(), polar.nearest(0.36, 0.34).orElseThrow());
         assertEquals(new PolarPoint(1.5, -90).toOffset(), polar.nearest(0.1, -1.4).orElseThrow());
         assertEquals(new Offset(0, 0), polar.nearest(-0.01, 0.1).orElseThrow());
+        assertEquals(new PolarPoint(1.7145, 6.74).toOffset(),
+                grid(Notation.POLAR, 1.7, 0.2, 0.01).nearest(1.7027, 0.2011).orElseThrow());
+        assertEquals("1.7145 ∠ 6.74°", new PolarPoint(1.7145, 6.74).toString());
     }
 
     @Test
@@ -167,7 +260,10 @@ class DragGridTest {
             grid.nearest(geometry.re(random.nextDouble(geometry.width())), geometry.im(random.nextDouble(geometry.height())))
                     .ifPresent(place -> {
                         PolarPoint numbers = PolarPoint.of(place.x(), place.y());
-                        assertTrue(numbers.degrees() % 15 == 0, numbers.toString());
+                        for (double[] part : new double[][]{{numbers.degrees(), grid.angleStep()}, {numbers.distance(), grid.step()}}) {
+                            assertEquals(0, BigDecimal.valueOf(part[0]).remainder(BigDecimal.valueOf(part[1])).signum(),
+                                    grid + ": " + numbers);
+                        }
                         assertEquals(place, numbers.toOffset());
                     });
         }
@@ -176,28 +272,21 @@ class DragGridTest {
     @Test
     void theNearestCrossingInSightIsFound() {
         Random random = new Random(7);
-        int found = 0;
         for (Notation notation : Notation.values()) {
-            for (DragGrid grid : atRandom(notation)) {
+            for (DragGrid grid : atRandom(notation).subList(0, 1000)) {
                 CanvasGeometry geometry = grid.geometry();
                 double x = random.nextDouble(-0.2, 1.2) * geometry.width();
                 double y = random.nextDouble(-0.2, 1.2) * geometry.height();
                 List<Offset> all = crossings(grid);
                 double smallest = all.stream().filter(place -> isInside(grid, place, 1))
                         .mapToDouble(place -> distance(geometry, place, x, y)).min().orElse(Double.POSITIVE_INFINITY);
-                Offset nearest = grid.nearest(geometry.re(x), geometry.im(y)).orElse(null);
-                if (nearest == null) {
-                    assertEquals(Double.POSITIVE_INFINITY, smallest, grid.toString());
-                    continue;
-                }
-                found++;
+                Offset nearest = grid.nearest(geometry.re(x), geometry.im(y)).orElseThrow(() -> new AssertionError(grid));
                 assertTrue(isInside(grid, nearest, -1), grid.toString());
                 assertTrue(distance(geometry, nearest, x, y) <= smallest + 0.5, grid.toString());
                 assertTrue(all.stream().anyMatch(place -> distance(geometry, place, geometry.x(nearest.x()), geometry.y(nearest.y()))
                         < 0.7), grid + " " + nearest);
             }
         }
-        assertTrue(found > 4000, found + "");
     }
 
     private static double distance(CanvasGeometry geometry, Offset place, double x, double y) {
@@ -223,21 +312,30 @@ class DragGridTest {
             double farthest = DoubleStream.of(Math.hypot(left, top), Math.hypot(right, top), Math.hypot(left, bottom),
                     Math.hypot(right, bottom)).max().orElseThrow();
             double diagonal = Math.hypot(right - left, top - bottom);
+            double middle = Math.toDegrees(Math.atan2(geometry.viewport().centerIm(), geometry.viewport().centerRe()));
+            double toMiddle = Math.hypot(geometry.viewport().centerRe(), geometry.viewport().centerIm());
+            double aside = toMiddle > diagonal / 2 ? Math.toDegrees(Math.asin(diagonal / 2 / toMiddle)) : 180;
+            double from = middle - aside;
+            double to = middle + aside;
             for (long i = Math.max(0, (long) ((farthest - diagonal) / step) - 1); i <= farthest / step + 1; i++) {
-                for (int degrees = 0; degrees < 360; degrees += 15) {
-                    all.add(Offset.polar(i * step, degrees));
+                for (long k = (long) (from / grid.angleStep()) - 1; k <= to / grid.angleStep() + 1; k++) {
+                    all.add(Offset.polar(i * step, k * grid.angleStep()));
                 }
             }
         }
         return all.stream().filter(place -> isInside(grid, place, -2)).toList();
     }
 
-    /** Far from 0, the rays are far apart. Then nothing in sight is a crossing. */
+    /** There is always a crossing in a canvas of the usual size, but one that is smaller than a cell can lie between the lines. */
     @Test
-    void thereCanBeNoCrossingInSight() {
-        DragGrid grid = grid(Notation.POLAR, 1.7, 0.2, 0.01);
-        assertTrue(grid.nearest(1.7, 0.2).isEmpty());
-        assertTrue(!grid.lines().isEmpty());
+    void onlyATinyCanvasCanHaveNoCrossing() {
+        for (Notation notation : Notation.values()) {
+            for (DragGrid grid : atRandom(notation)) {
+                assertTrue(grid.nearest(0, 0).isPresent(), grid.toString());
+            }
+            CanvasGeometry tiny = new CanvasGeometry(new Viewport(1.703, 0.213, 0.001), AspectRatio.MATCH_WINDOW, 5, 5, 1);
+            assertTrue(new DragGrid(tiny, notation).nearest(1.703, 0.213).isEmpty());
+        }
     }
 
     @Test

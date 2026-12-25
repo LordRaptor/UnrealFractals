@@ -87,7 +87,8 @@ Decided while building it, all **(call)**:
 
 - On every drag of a root, a faint coordinate grid appears over the picture. It disappears when the root is let go.
 - It fits the switch of step 2: circles and rays for polar, squares for re/im. The distance between lines is 1, 2 or 5 times a power of
-  ten, so that they stay readable at every zoom. Rays are 15° apart.
+  ten, so that they stay readable at every zoom. Rays are 15° apart near 0, and finer when zoomed in away
+  from it (decided by the user on 2026-12-25; at first they were always 15° apart).
 - Lines are visible on light and dark pictures without relying on a color.
 - Holding **Shift** during the drag snaps the root to the nearest crossing. Pressing Shift before the drag still draws a zoom
   rectangle, also on top of a handle.
@@ -100,8 +101,11 @@ Decided while building it, all **(call)**:
   c, the small pictures, the zoom rectangle and panning have none. It disappears with the drag, whatever ends that.
 - Lines are 40 to 100 points apart. They are light with a thin dark edge on both sides, all half transparent. The two axes are stronger.
 - Close to 0, every second ray and then all but the axes are left out. All are there from the first circle on.
-- Shift snaps to the nearest crossing **in sight**, so the root never jumps out of the picture. 0 is a crossing, too. Far from 0, the picture can lie
-  between two rays that are 15° apart. Then there is no crossing, and Shift does nothing.
+- Shift snaps to the nearest crossing **in sight**, so the root never jumps out of the picture. 0 is a crossing, too. There is
+  always one in sight, unless the picture is hardly larger than a cell of the grid. Then Shift does nothing.
+- Finer rays are 5°, 2°, 1°, 0.5° and so on apart. The finest are chosen that are at least 40 points apart in the middle of the picture, like the
+  circles, and at least 20 points at the place closest to 0. The first makes the cells about square, and the second keeps rays from
+  crowding at the side towards 0. So they stay 15° apart until 0 is about 230 points outside the picture.
 - Shift has an effect at once when it is pressed or released, without moving the mouse. Letting go of Shift before the mouse button puts the
   root back at the pointer.
 - If the view changes while Shift holds the root on a crossing, for example with the mouse wheel, the root moves to the nearest crossing of the
